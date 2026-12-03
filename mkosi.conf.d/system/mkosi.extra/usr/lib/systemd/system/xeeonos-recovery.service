@@ -9,6 +9,8 @@ Conflicts=getty@tty1.service
 
 [Service]
 Type=idle
+# The boot screen covers the console: close it before the dialogs.
+ExecStartPre=-/usr/bin/plymouth quit
 ExecStart=/usr/bin/xctl recovery
 Restart=always
 Environment=TERM=linux

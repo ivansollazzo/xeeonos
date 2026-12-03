@@ -1,0 +1,5 @@
+# XeeonOS: its own boot screen (branding/plymouth), shown at once.
+[Daemon]
+Theme=xeeonos
+ShowDelay=0
+DeviceTimeout=8

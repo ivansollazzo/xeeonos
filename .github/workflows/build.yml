@@ -312,6 +312,7 @@ jobs:
           - {test: base, artifacts: disk-image}
           - {test: snapshots, artifacts: disk-image}
           - {test: hibernate, artifacts: disk-image}
+          - {test: branding, artifacts: disk-image}
           - {test: desktop, artifacts: disk-image}
           - {test: tools, artifacts: disk-image}
           - {test: flatpak, artifacts: disk-image}

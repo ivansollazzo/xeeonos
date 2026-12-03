@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# The boot screen and the silent start (docs/branding.md).
+# One boot with Plymouth on (the other tests turn it off): the kernel command
+# line asks for a silent start, Plymouth runs with the XeeonOS theme, and the
+# screen shows the logo and nothing else. Then the shutdown screen: black.
+# While Plymouth runs it owns the console, so the answers go straight to the
+# serial port. plymouth.ignore-serial-consoles: draw on the screen although
+# the console is the serial port (as on a real computer).
+source "$(dirname "$0")/common.sh"
+fresh_disk
+
+tools/boot-test.sh --plymouth \
+    --cmdline "plymouth.ignore-serial-consoles" \
+    --screenshot "SHOW-BOOT-SCREEN" out/screen-boot.ppm \
+    --screenshot "SHOW-SHUTDOWN-SCREEN" out/screen-shutdown.ppm \
+    --run "/bin/sh -c 'exec > /dev/ttyS0 2>&1; \
+grep -q quiet.splash.loglevel=3 /proc/cmdline && echo CMDLINE-SILENT; \
+sed s,^,PRINTK-, /proc/sys/kernel/printk; \
+plymouth --ping && echo PLYMOUTH-RUNNING; \
+plymouth-set-default-theme | sed s,^,THEME-,; \
+echo SHOW-BOOT-SCREEN; sleep 20; \
+plymouth quit; plymouthd --mode=shutdown && plymouth show-splash; \
+echo SHOW-SHUTDOWN-SCREEN; sleep 20; plymouth quit; echo SCREENS-DONE'" \
+    --expect "CMDLINE-SILENT" \
+    --expect "PRINTK-3\\s" \
+    --expect "PLYMOUTH-RUNNING" \
+    --expect "THEME-xeeonos" \
+    --expect "SCREENS-DONE" \
+    out/disk.raw out/serial-branding.log
+
+python3 tools/ci/check-screen.py out/screen-boot.ppm logo
+python3 tools/ci/check-screen.py out/screen-shutdown.ppm black

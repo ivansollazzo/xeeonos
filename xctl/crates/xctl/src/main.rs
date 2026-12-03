@@ -1,7 +1,7 @@
 //! xctl - the XeeonOS system tool.
 //!
 //! Commands: `status`, `update`, `rollback`, `channel`, `packages`, `setup`,
-//! `extensions`, `boot-menu`, `install-system`, `recovery`, `network`, `encryption`, `firewall`, `snapshots`,
+//! `extensions`, `boot-menu`, `power`, `install-system`, `recovery`, `network`, `encryption`, `firewall`, `snapshots`,
 //! `report`. The commands live in the crates of the workspace (crates/):
 //! xctl-core (shared pieces), xctl-fetch (downloads, signed manifests, the
 //! registry), xctl-extensions, xctl-update (updates, channels) and
@@ -10,8 +10,8 @@
 use xctl_core::{boot, snapshots, ui, util};
 use xctl_extensions::ext;
 use xctl_system::{
-    bootmenu, encryption, firewall, health, install, network, packages, recovery, report, setup,
-    ssh, status,
+    bootmenu, encryption, firewall, health, install, network, packages, power, recovery, report,
+    setup, ssh, status,
 };
 use xctl_update::{channel, update};
 
@@ -90,6 +90,10 @@ Commands:
                          Show, or change, how long the boot menu is shown
                          at power on (default 2 seconds; 1 to 30), or hide
                          it (a key held at power on shows it).
+  power [--set-hibernate-delay <hours>]
+                         Show, or change, what Suspend does: suspend, then
+                         hibernate after <hours> asleep (default 3; 1 to
+                         48), or only suspend (0).
   packages [<name>]      List the packages of this version (and their
                          versions); with <name>, only those containing it.
   setup                  First-boot setup: language, keyboard, time zone,
@@ -171,6 +175,7 @@ fn main() {
         "firewall" => firewall::run_firewall(rest),
         "ssh-server" => ssh::run_ssh_server(rest),
         "boot-menu" => bootmenu::run_boot_menu(rest),
+        "power" => power::run_power(rest),
         "snapshots" => snapshots::run_snapshots(rest),
         "health" => health::run_health(rest),
         "report" => report::run_report(rest),

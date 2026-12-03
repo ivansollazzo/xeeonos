@@ -138,9 +138,11 @@ In ordine (deciso il 3 dicembre 2026):
 1. **Menu di avvio sul ThinkPad**: fatto nella PR #62 (loader.conf di
    XeeonOS, menu visibile 2 secondi, `xctl boot-menu`,
    [boot-menu.md](boot-menu.md)); resta da provare sul PC vero.
-2. **App "Aggiornamento XeeonOS"**: fatta nella PR #62 (GTK 4 +
-   libadwaita, notifica, barra di avanzamento, [update-app.md](update-app.md));
-   più avanti una pagina in Impostazioni di GNOME e le traduzioni.
+2. **App "Aggiornamenti XeeonOS"** ("XeeonOS Updates"): fatta (GTK 4 +
+   libadwaita, notifica, barra di avanzamento, Annulla, aggiornamento delle
+   sole estensioni di sistema, preferenze canale e intervallo, inglese +
+   italiano, password sempre chiesta; [update-app.md](update-app.md)). Più
+   avanti: una pagina in Impostazioni di GNOME.
 3. **Aggiornamenti delta**: oggi ogni aggiornamento scarica circa 1,7 GB;
    con `zstd --patch-from` in CI e in `xctl update` molto meno.
 4. **Controllo sicurezza**: ogni notte, contro security.archlinux.org; avvisa

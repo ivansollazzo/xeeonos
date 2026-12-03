@@ -14,6 +14,10 @@ pub const CACHE: &str = "/var/cache/xctl/update";
 /// Written by `xctl update --check` (as root) when a newer version is
 /// available: shown at login and by `xctl status`.
 pub const UPDATE_AVAILABLE: &str = "/var/lib/xeeonos/update-available";
+/// Written by `xctl update --extensions --check` (as root): the extensions
+/// turned on that have a newer build, one per line ("<name> <reason>"), for
+/// the app XeeonOS Updates. Absent: none.
+pub const EXT_UPDATE_AVAILABLE: &str = "/var/lib/xeeonos/extensions-update-available";
 /// Disk problems found by the last `xctl health` (xeeonos-health.timer).
 pub const HEALTH: &str = "/var/lib/xeeonos/health";
 /// Update settings written by the administrator (docs/updates.md).

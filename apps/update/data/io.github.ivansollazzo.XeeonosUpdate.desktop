@@ -1,8 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Aggiornamento XeeonOS
-Comment=Installa le nuove versioni di XeeonOS
-Keywords=aggiornamenti;update;sistema;system;xeeonos;
+Name=XeeonOS Updates
+Name[it]=Aggiornamenti XeeonOS
+Comment=Install new versions of XeeonOS and of its system extensions
+Comment[it]=Installa le nuove versioni di XeeonOS e delle sue estensioni di sistema
+Keywords=update;upgrade;system;extensions;xeeonos;
+Keywords[it]=aggiornamenti;aggiornamento;sistema;estensioni;xeeonos;
 Exec=xeeonos-update
 Icon=software-update-available
 Categories=GTK;System;Settings;

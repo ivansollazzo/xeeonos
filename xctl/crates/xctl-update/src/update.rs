@@ -60,6 +60,9 @@ fn run_update(args: &[String]) -> Result<()> {
             }
             "--check" => check = true,
             "--extensions" => extensions = true,
+            "--set-check-interval" => {
+                return crate::interval::set(it.next().map(String::as_str));
+            }
             "--keyring" => keyrings.push(PathBuf::from(
                 it.next().ok_or_else(|| err("--keyring needs a file"))?,
             )),
@@ -237,6 +240,8 @@ fn run_update(args: &[String]) -> Result<()> {
         let keep: Vec<String> = entries.into_iter().map(|e| e.version).collect();
         crate::ext::prune(&keep);
     }
+    // The extensions of the new version are installed with it.
+    crate::ext::set_update_note(&[]);
     progress::status("done", Some(&new), "");
     println!("XeeonOS {new} is installed. Restart to start using it.");
     Ok(())

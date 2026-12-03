@@ -1,0 +1,11 @@
+# Switch the update channel (`xctl channel set <name>`), from the
+# preferences of the app XeeonOS Updates (polkit decides who may).
+[Unit]
+Description=Switch the XeeonOS update channel to %i
+Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/update-app.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/xctl channel set %i

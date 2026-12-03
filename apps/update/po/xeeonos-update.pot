@@ -1,0 +1,203 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the xeeonos-update package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: xeeonos-update\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-03 20:17+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "A newer build is available"
+msgstr ""
+
+msgid "Not downloaded yet"
+msgstr ""
+
+msgid "{done} MB of {total} MB"
+msgstr ""
+
+msgid "{time} left"
+msgstr ""
+
+#. Translators: the decimal separator, "." in English.
+msgid "decimal-separator"
+msgstr ""
+
+msgid "{name} ({i} of {n})"
+msgstr ""
+
+msgid "Could not look for updates."
+msgstr ""
+
+msgid "The password of an administrator is needed."
+msgstr ""
+
+msgid "It did not work (see journalctl -u {unit})."
+msgstr ""
+
+msgid "What is new in this version"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Preferences"
+msgstr ""
+
+msgid "Main Menu"
+msgstr ""
+
+msgid "XeeonOS Updates"
+msgstr ""
+
+msgid "Version {version}"
+msgstr ""
+
+msgid "Looking for updates…"
+msgstr ""
+
+msgid "XeeonOS is up to date"
+msgstr ""
+
+msgid "Check Again"
+msgstr ""
+
+msgid "XeeonOS {version} is available"
+msgstr ""
+
+msgid ""
+"Installed now: {current}. The update installs while you use the computer and "
+"starts with the next restart, together with the system extensions turned on."
+msgstr ""
+
+msgid "Install"
+msgstr ""
+
+msgid "System extension updates available"
+msgstr ""
+
+msgid "New builds for XeeonOS {version}: {count}"
+msgstr ""
+
+msgid "Update System Extensions"
+msgstr ""
+
+msgid "Updating XeeonOS…"
+msgstr ""
+
+msgid "You can keep using the computer, and close this window too."
+msgstr ""
+
+msgid "Updating system extensions…"
+msgstr ""
+
+msgid "XeeonOS {version} is ready"
+msgstr ""
+
+msgid "Restart the computer to start using it."
+msgstr ""
+
+msgid "Restart Now"
+msgstr ""
+
+msgid "System extensions updated"
+msgstr ""
+
+msgid "They are already in use."
+msgstr ""
+
+msgid "Restart the computer to use the new build of: {names}."
+msgstr ""
+
+msgid "XeeonOS {version} cannot be installed yet"
+msgstr ""
+
+msgid ""
+"The system extensions turned on ({names}) are not ready for this version "
+"yet: they usually follow shortly. Try again later."
+msgstr ""
+
+msgid "Try Again"
+msgstr ""
+
+msgid "The update did not work"
+msgstr ""
+
+msgid "Nothing was changed on the system."
+msgstr ""
+
+msgid "The update stopped (see journalctl -u {unit})."
+msgstr ""
+
+msgid "Starting…"
+msgstr ""
+
+msgid "Updates"
+msgstr ""
+
+msgid "Changing these settings asks for the password of an administrator."
+msgstr ""
+
+msgid "Stable"
+msgstr ""
+
+msgid "Testing"
+msgstr ""
+
+msgid "Channel"
+msgstr ""
+
+msgid "Stable: fixed versions. Testing: what comes next."
+msgstr ""
+
+msgid "Every 6 hours"
+msgstr ""
+
+msgid "Every day"
+msgstr ""
+
+msgid "Every week"
+msgstr ""
+
+msgid "Never (only by hand)"
+msgstr ""
+
+msgid "Look for updates"
+msgstr ""
+
+msgid "Saved"
+msgstr ""
+
+msgid "Checking the version…"
+msgstr ""
+
+msgid "Downloading {item}…"
+msgstr ""
+
+msgid "Downloading…"
+msgstr ""
+
+msgid "Checking the files…"
+msgstr ""
+
+msgid "Installing…"
+msgstr ""
+
+msgid "Open XeeonOS Updates to install it."
+msgstr ""
+
+msgid "New builds of: {names}."
+msgstr ""
+
+msgid "Open"
+msgstr ""

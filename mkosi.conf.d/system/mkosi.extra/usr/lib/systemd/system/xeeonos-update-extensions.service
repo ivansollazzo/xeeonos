@@ -1,0 +1,18 @@
+# Download the newer builds of the system extensions turned on, for the
+# running version (`xctl update --extensions`), started by the app XeeonOS
+# Updates through systemd (polkit decides who may, see docs/update-app.md).
+# The progress goes to /run/xeeonos-update/status, as for a system update.
+[Unit]
+Description=Update the XeeonOS system extensions
+Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/update-app.md
+Wants=network-online.target
+After=network-online.target
+Conflicts=xeeonos-update.service
+
+[Service]
+Type=oneshot
+Environment=XCTL_STATUS=/run/xeeonos-update/status
+RuntimeDirectory=xeeonos-update
+RuntimeDirectoryPreserve=yes
+ExecStartPre=-/usr/bin/rm -f /run/xeeonos-update/status
+ExecStart=/usr/bin/xctl update --extensions

@@ -51,10 +51,13 @@ version installs nothing. `--check` stops after the version check.
 
 Before writing the new version, `xctl update` takes a snapshot of the
 settings and users' files ([snapshots.md](snapshots.md)). A timer runs
-`xctl update --check` every day and `xctl status` and the login message say
-when a new version is available ([maintenance.md](maintenance.md)). On the
-GNOME desktop a notification says so too, and the app Aggiornamento XeeonOS
-installs it with a progress bar ([update-app.md](update-app.md)).
+`xctl update --check` every day (`sudo xctl update --set-check-interval
+6h|1d|7d|off` changes how often), then `xctl update --extensions --check`;
+`xctl status` and the login message say when a new version is available
+([maintenance.md](maintenance.md)). On the GNOME desktop a notification
+says so too (or that system extensions have newer builds), and the app
+XeeonOS Updates installs them with a progress bar
+([update-app.md](update-app.md)).
 
 ## Channels and versions
 

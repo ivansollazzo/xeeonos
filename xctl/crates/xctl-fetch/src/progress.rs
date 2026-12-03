@@ -39,15 +39,25 @@ fn status_file() -> Option<std::path::PathBuf> {
 /// the downloads (all of them, and those finished).
 struct Batch {
     version: String,
+    /// What is being downloaded, when there are several things (one
+    /// extension after another: "rocm 2/3").
+    item: String,
     total: u64,
     done: u64,
 }
 
 static BATCH: Mutex<Batch> = Mutex::new(Batch {
     version: String::new(),
+    item: String::new(),
     total: 0,
     done: 0,
 });
+
+/// Say what the next downloads are for (`None`: nothing in particular).
+pub fn item(what: Option<&str>) {
+    let mut batch = BATCH.lock().unwrap_or_else(|e| e.into_inner());
+    batch.item = what.unwrap_or_default().to_string();
+}
 
 /// The text of the status file, read by the app (one `key=value` per line).
 pub fn status_text(phase: &str, version: &str, percent: Option<u32>, detail: &str) -> String {
@@ -69,7 +79,11 @@ pub fn status(phase: &str, version: Option<&str>, detail: &str) {
     if let Some(v) = version {
         batch.version = v.to_string();
     }
-    write_status(&file, &status_text(phase, &batch.version, None, detail));
+    let mut text = status_text(phase, &batch.version, None, detail);
+    if !batch.item.is_empty() {
+        text.push_str(&format!("item={}\n", batch.item));
+    }
+    write_status(&file, &text);
 }
 
 /// The downloads that follow make `total` bytes (for the percentage).
@@ -94,6 +108,9 @@ fn status_download(label: &str, done: u64, elapsed: Duration) {
         "bytes={all}\ntotal={}\nrate={}\n",
         batch.total, rate as u64
     ));
+    if !batch.item.is_empty() {
+        text.push_str(&format!("item={}\n", batch.item));
+    }
     write_status(&file, &text);
 }
 

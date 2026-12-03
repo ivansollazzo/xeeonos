@@ -1,6 +1,7 @@
 #!/bin/bash
-# Compile Aggiornamento XeeonOS (apps/update, GTK 4 + libadwaita) and install
-# it into the image, with its menu entry and D-Bus activation.
+# Compile XeeonOS Updates (apps/update, GTK 4 + libadwaita) and install it
+# into the image, with its translations (po/), menu entry and D-Bus
+# activation.
 # --locked: exactly the crates pinned in apps/update/Cargo.lock.
 set -euo pipefail
 
@@ -13,3 +14,8 @@ install -Dm0755 "$target/release/xeeonos-update" "$DESTDIR/usr/bin/xeeonos-updat
 id=io.github.ivansollazzo.XeeonosUpdate
 install -Dm0644 "$app/data/$id.desktop" "$DESTDIR/usr/share/applications/$id.desktop"
 install -Dm0644 "$app/data/$id.service" "$DESTDIR/usr/share/dbus-1/services/$id.service"
+for po in "$app"/po/*.po; do
+    lang=$(basename "$po" .po)
+    mkdir -p "$DESTDIR/usr/share/locale/$lang/LC_MESSAGES"
+    msgfmt --check -o "$DESTDIR/usr/share/locale/$lang/LC_MESSAGES/xeeonos-update.mo" "$po"
+done

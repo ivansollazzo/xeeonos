@@ -70,8 +70,10 @@ writes in `/etc` wins.
 `xctl update` installs the newest version of the system's channel into the
 free `/usr` slot; it starts at the next restart. Updates are published to
 `ghcr.io/ivansollazzo/xeeonos` and signed. See [docs/updates.md](docs/updates.md).
-On the desktop, the app Aggiornamento XeeonOS (`apps/update`) notifies a new
-version and installs it with a progress bar ([docs/update-app.md](docs/update-app.md)).
+On the desktop, the app XeeonOS Updates (`apps/update`, "Aggiornamenti
+XeeonOS" in Italian) notifies a new version, or new builds of the system
+extensions, and installs them with a progress bar
+([docs/update-app.md](docs/update-app.md)).
 
 A new version gets 3 attempts to start; if they all fail, the previous version
 starts again by itself. `xctl rollback` goes back on request. See

@@ -9,3 +9,4 @@ publish.workspace = true
 xctl-core.workspace = true
 xctl-fetch.workspace = true
 xctl-extensions.workspace = true
+xctl-delta.workspace = true

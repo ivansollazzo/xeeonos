@@ -67,6 +67,28 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      # Delta updates download parts of files (HTTP ranges) from the
+      # registry's CDN: check it still answers them (206), on a file
+      # already published. Only a warning if not: xctl then downloads the
+      # whole image, as before.
+      - name: Check that ghcr.io sends parts of files
+        continue-on-error: true
+        working-directory: .
+        run: |
+          repo=ivansollazzo/xeeonos
+          token=$(curl -fsS "https://ghcr.io/token?scope=repository:$repo:pull" | jq -r .token)
+          digest=$(curl -fsS -H "Authorization: Bearer $token" \
+              -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
+              "https://ghcr.io/v2/$repo/manifests/testing" |
+            jq -r '.layers[] | select(.annotations["org.opencontainers.image.title"] | endswith(".efi")) | .digest')
+          cdn=$(curl -sS -o /dev/null -r 0-0 -w '%{redirect_url}' -H "Authorization: Bearer $token" \
+              "https://ghcr.io/v2/$repo/blobs/$digest")
+          code=$(curl -sS -o /dev/null -r 100-199 -w '%{http_code} %{size_download}' "$cdn")
+          echo "CDN answer to a range of 100 bytes: $code"
+          if [[ $code != "206 100" ]]; then
+            echo "::warning::ghcr.io did not send just a part of the file ($code): delta updates will download whole images"
+            exit 1
+          fi
 
   build:
     name: Build system, next version and live image
@@ -605,8 +627,10 @@ jobs:
           mkdir -m 700 "$GNUPGHOME"
           gpg --batch --import <<< "$SIGNING_KEY_ARMORED"
           key=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
-          gpg --batch --yes --local-user "$key" --detach-sign \
-            --output out/update/SHA256SUMS.gpg out/update/SHA256SUMS
+          for manifest in SHA256SUMS SHA256SUMS.delta; do
+            gpg --batch --yes --local-user "$key" --detach-sign \
+              --output "out/update/$manifest.gpg" "out/update/$manifest"
+          done
 
           curl -sSL https://github.com/oras-project/oras/releases/download/v1.3.0/oras_1.3.0_linux_amd64.tar.gz |
             tar -xz -C "$RUNNER_TEMP" oras

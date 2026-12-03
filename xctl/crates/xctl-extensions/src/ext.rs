@@ -67,8 +67,9 @@ use std::path::{Path, PathBuf};
 
 use crate::config;
 use crate::update::{self, Source};
-use crate::util::{Result, err, need_root, output, run as run_program};
+use crate::util::{Result, err, is_root, need_root, output, run as run_program};
 use crate::version::read_os_release;
+use xctl_fetch::progress;
 
 /// One extension, as described by its `.conf` file.
 #[derive(Debug, PartialEq)]
@@ -907,6 +908,7 @@ pub fn refresh(from: Option<String>, keyrings: &[PathBuf], check: bool) -> Resul
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir)?;
     let _cleanup = update::Cleanup(&dir);
+    progress::status("check", Some(&version), "");
     update::fetch_manifest(&source, &dir, keyrings)?;
     let manifest = fs::read_to_string(dir.join("SHA256SUMS"))?;
     let hashes = update::manifest_hashes(&manifest);
@@ -936,7 +938,16 @@ pub fn refresh(from: Option<String>, keyrings: &[PathBuf], check: bool) -> Resul
         };
         stale.push((ext, why));
     }
+    // The note for the app XeeonOS Updates (only root can write it).
+    if check && is_root() {
+        let lines: Vec<String> = stale
+            .iter()
+            .map(|(ext, why)| format!("{} {why}", ext.name))
+            .collect();
+        set_update_note(&lines);
+    }
     if stale.is_empty() {
+        progress::status("up-to-date", Some(&version), "");
         println!("Extensions: up to date for XeeonOS {version}.");
         return Ok(());
     }
@@ -951,7 +962,9 @@ pub fn refresh(from: Option<String>, keyrings: &[PathBuf], check: bool) -> Resul
     let active = active_now();
     let mut refresh_now = false;
     let mut later = Vec::new();
-    for (ext, why) in &stale {
+    for (i, (ext, why)) in stale.iter().enumerate() {
+        progress::item(Some(&format!("{} {}/{}", ext.name, i + 1, stale.len())));
+        progress::status("download", Some(&version), "");
         let files = files_of(&ext.name, &version, &names).ok_or_else(|| {
             err(format!(
                 "the extension {} is not published for XeeonOS {version}",
@@ -960,7 +973,9 @@ pub fn refresh(from: Option<String>, keyrings: &[PathBuf], check: bool) -> Resul
         })?;
         println!("Extension {}: updating ({why})", ext.name);
         update::fetch_files(&source, &dir, &files)?;
+        progress::status("verify", None, "");
         update::check_hashes(&dir)?;
+        progress::status("install", None, "");
         store(&dir, &version, &ext.name)?;
         if active.contains(&ext.name) {
             if ext.live {
@@ -973,7 +988,9 @@ pub fn refresh(from: Option<String>, keyrings: &[PathBuf], check: bool) -> Resul
         }
         println!("Extension {}: updated.", ext.name);
     }
+    progress::item(None);
     if refresh_now {
+        progress::status("install", None, "");
         run_program("systemd-sysext", &["refresh"])?;
         after_refresh()?;
     }
@@ -983,7 +1000,23 @@ pub fn refresh(from: Option<String>, keyrings: &[PathBuf], check: bool) -> Resul
             later.join(", ")
         );
     }
+    set_update_note(&[]);
+    // detail: those that need a restart (the app offers one).
+    progress::status("done", None, &later.join(" "));
     Ok(())
+}
+
+/// Write (or, with no lines, remove) the note of extensions to update.
+pub fn set_update_note(lines: &[String]) {
+    let file = Path::new(config::EXT_UPDATE_AVAILABLE);
+    if lines.is_empty() {
+        let _ = fs::remove_file(file);
+        return;
+    }
+    if let Some(dir) = file.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    let _ = fs::write(file, lines.join("\n") + "\n");
 }
 
 /// Remove the downloaded extensions of versions that are no longer

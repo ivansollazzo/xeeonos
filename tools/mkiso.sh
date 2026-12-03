@@ -41,10 +41,15 @@ else
 fi
 contents=("/=$work/root")
 # The system's files, without the optional extensions (.xext): those are
-# downloaded where they are turned on (xctl extensions), not installed.
+# downloaded where they are turned on (xctl extensions), not installed; and
+# without the chunks for delta updates (an installation copies the whole
+# image).
 if [[ -n $system ]]; then
     for file in "$system"/*; do
-        [[ $file == *.xext ]] || contents+=("/xeeonos/$(basename "$file")=$file")
+        case $file in
+            *.xext | *.chunks | *.chunks-index | */SHA256SUMS.delta*) ;;
+            *) contents+=("/xeeonos/$(basename "$file")=$file") ;;
+        esac
     done
 fi
 

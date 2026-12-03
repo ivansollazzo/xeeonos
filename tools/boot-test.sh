@@ -172,7 +172,8 @@ if [[ -n $tpm_dir ]]; then
             -tpmdev emulator,id=tpm0,chardev=chrtpm -device tpm-tis,tpmdev=tpm0)
 fi
 if [[ -n $http_dir ]]; then
-    python3 -m http.server --directory "$http_dir" --bind 127.0.0.1 8080 >"$work/http.log" 2>&1 &
+    # (With parts of files, for delta updates.)
+    python3 "$(dirname "$0")/ci/http-server.py" "$http_dir" 8080 >"$work/http.log" 2>&1 &
     pids+=($!)
 fi
 

@@ -5,6 +5,8 @@
 //!   xeeonos_<v>.efi                              kernel (UKI)
 //!   xeeonos_<v>.usr-x86-64.<uuid>.raw.zst         /usr partition
 //!   xeeonos_<v>.usr-x86-64-verity.<uuid>.raw.zst  its dm-verity hash tree
+//!   xeeonos_<v>.usr-x86-64.<uuid>.raw.chunks(-index)  the same /usr in
+//!                                                 chunks, for delta updates
 //!   xeeonos_<v>.<name>.xext                       optional extensions (xctl extensions)
 //!   SHA256SUMS, SHA256SUMS.gpg                    manifest + signature
 //!
@@ -60,6 +62,9 @@ fn run_update(args: &[String]) -> Result<()> {
             }
             "--check" => check = true,
             "--extensions" => extensions = true,
+            "--set-check-interval" => {
+                return crate::interval::set(it.next().map(String::as_str));
+            }
             "--keyring" => keyrings.push(PathBuf::from(
                 it.next().ok_or_else(|| err("--keyring needs a file"))?,
             )),
@@ -201,16 +206,25 @@ fn run_update(args: &[String]) -> Result<()> {
     }
 
     // Only now the large files of the system (not the extensions published
-    // with it, nor the package list for building them).
-    let names: Vec<String> = names
-        .into_iter()
+    // with it, nor the package list for building them, nor the chunks for
+    // delta updates). The /usr image, if possible, only in the parts this
+    // computer does not have yet (crate::delta); otherwise whole.
+    let mut files: Vec<String> = names
+        .iter()
         .filter(|file| {
             crate::ext::extension_of(file).is_none()
                 && !file.ends_with(".pkgdb.tar.zst")
                 && !file.ends_with(".build.txt")
+                && !file.ends_with(".chunks")
+                && !file.ends_with(".chunks-index")
         })
+        .cloned()
         .collect();
-    fetch_files(&source, cache, &names)?;
+    if let Some(whole) = crate::delta::rebuild(&source, cache, &names, &new, &keyrings) {
+        files.retain(|f| *f != whole);
+    }
+    progress::status("download", Some(&new), "");
+    fetch_files(&source, cache, &files)?;
     progress::status("verify", Some(&new), "");
     check_hashes(cache)?;
     // The copy of a turned-off version still on the disk may be damaged:
@@ -237,6 +251,8 @@ fn run_update(args: &[String]) -> Result<()> {
         let keep: Vec<String> = entries.into_iter().map(|e| e.version).collect();
         crate::ext::prune(&keep);
     }
+    // The extensions of the new version are installed with it.
+    crate::ext::set_update_note(&[]);
     progress::status("done", Some(&new), "");
     println!("XeeonOS {new} is installed. Restart to start using it.");
     Ok(())

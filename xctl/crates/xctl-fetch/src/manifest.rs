@@ -186,7 +186,7 @@ fn download_sized(
 }
 
 /// The size of the file at `url` (HTTP Content-Length), if the server says.
-fn remote_size(url: &str) -> Option<u64> {
+pub fn remote_size(url: &str) -> Option<u64> {
     let head = output("curl", &["--fail", "--silent", "--head", "--location", url]).ok()?;
     head.lines()
         .filter_map(|l| {
@@ -259,7 +259,7 @@ pub fn file_hash(path: &Path) -> Result<String> {
 }
 
 /// Check SHA256SUMS.gpg against the trusted keys with gpgv.
-fn verify_signature(dir: &Path, keyrings: &[PathBuf]) -> Result<()> {
+pub fn verify_signature(dir: &Path, keyrings: &[PathBuf]) -> Result<()> {
     let existing: Vec<&PathBuf> = keyrings.iter().filter(|k| k.exists()).collect();
     if existing.is_empty() {
         return Err(err(format!(

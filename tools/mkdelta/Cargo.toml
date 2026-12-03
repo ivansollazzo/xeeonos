@@ -1,0 +1,15 @@
+# tools/mkdelta: cut a /usr image into chunks for delta updates (run by
+# tools/mkupdate.sh in the build; see xctl/crates/xctl-delta). Not part of
+# the image.
+[package]
+name = "mkdelta"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+xctl-delta = { path = "../../xctl/crates/xctl-delta" }
+zstd = "0.14"
+
+[profile.release]
+opt-level = 3

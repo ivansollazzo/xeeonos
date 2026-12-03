@@ -30,6 +30,10 @@ Commands:
                          a directory (e.g. a USB stick), an http(s) URL of a
                          directory, or oci://<registry>/<name>:<tag>.
       --keyring <file>   Also accept updates signed by the keys in <file>.
+      --set-check-interval 6h|1d|7d|off
+                         How often a new version (and new builds of the
+                         extensions turned on) is looked for in the
+                         background (default 1d; off: only by hand).
       --check            Only say whether a newer version is available
                          (downloads only the small signed manifest; no root).
       --extensions       Only the extensions turned on, for this version:

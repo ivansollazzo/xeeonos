@@ -83,22 +83,57 @@ for app in gnome-software simple-scan xeeonos-update; do
         sed "s,^,DIAG-$app: ," /tmp/$app.log | tail -20
     fi
 done
-# Aggiornamento XeeonOS (docs/update-app.md): the notification of a new
-# version is on in the user's session (its path unit watches); an administrator in the session may start
-# the update without a password (polkit), checked for the session's
-# GNOME Shell; the update service writes its status file (here from a
-# source that does not exist: it fails and says why).
+# XeeonOS Updates (docs/update-app.md):
+# - its Italian translation and menu entry;
+# - the notification: on in the user's session (its path unit watches),
+#   for new builds of system extensions, and a new version before them;
+# - polkit always asks for the password of an administrator (and keeps
+#   it for a while), checked for the session's GNOME Shell;
+# - the update services write the status file (here from a source that
+#   does not exist: they fail and say why);
+# - the check interval (xctl update --set-check-interval, as the app's
+#   preferences start it).
+grep -q 'Aggiornamenti XeeonOS' /usr/share/locale/it/LC_MESSAGES/xeeonos-update.mo && echo APP-IT-translated
+grep -q '^Name\[it\]=Aggiornamenti XeeonOS$' /usr/share/applications/io.github.ivansollazzo.XeeonosUpdate.desktop && echo APP-IT-menu
 runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
     systemctl --user is-active xeeonos-update-notify.path | sed s,^,NOTIFY-,
+notified=/home/test/.local/share/xeeonos/update-notified
+user_env=$(echo "$session_env" | grep -E '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|XDG_DATA_DIRS)=')
+rm -f /var/lib/xeeonos/update-available
+printf 'rocm newer build\n' > /var/lib/xeeonos/extensions-update-available
+runuser -u test -- env $user_env xeeonos-update --notify
+sed s,^,NOTIFIED-, "$notified"
+echo 99.1.1 > /var/lib/xeeonos/update-available
+runuser -u test -- env $user_env xeeonos-update --notify
+sed s,^,NOTIFIED-, "$notified"
+rm -f /var/lib/xeeonos/update-available /var/lib/xeeonos/extensions-update-available
 pkcheck --action-id org.freedesktop.systemd1.manage-units \
     --process "$(pgrep -u test -x gnome-shell | head -n 1)" \
-    --detail unit xeeonos-update.service --detail verb start && echo POLKIT-update-allowed
-mkdir -p /run/systemd/system/xeeonos-update.service.d
+    --detail unit xeeonos-update.service --detail verb start > /tmp/pkcheck.out 2>&1
+echo "POLKIT-exit-$?"
+# (What polkit answered, for the log: pkcheck does not always print the
+# details, such as polkit.retains_authorization_after_challenge.)
+sed s,^,POLKIT-OUT-, /tmp/pkcheck.out
+for unit in xeeonos-update xeeonos-update-extensions; do
+    mkdir -p /run/systemd/system/$unit.service.d
+done
 printf '[Service]\nExecStart=\nExecStart=/usr/bin/xctl update --from /nonexistent\n' \
     > /run/systemd/system/xeeonos-update.service.d/test.conf
+printf '[Service]\nExecStart=\nExecStart=/usr/bin/xctl update --extensions --from /nonexistent\n' \
+    > /run/systemd/system/xeeonos-update-extensions.service.d/test.conf
 systemctl daemon-reload
 systemctl start xeeonos-update.service
 sed s,^,UPDSTATUS-, /run/xeeonos-update/status
+systemctl start xeeonos-update-extensions.service
+sed s,^,EXTSTATUS-, /run/xeeonos-update/status
+timer=xeeonos-update-check.timer
+dropin=/etc/systemd/system/$timer.d/xeeonos-interval.conf
+systemctl start xeeonos-update-check-interval@6h.service
+grep -q '^OnUnitActiveSec=6h$' $dropin && echo INTERVAL-6h-$(systemctl is-enabled $timer)
+systemctl start xeeonos-update-check-interval@off.service
+echo INTERVAL-off-$(systemctl is-enabled $timer)
+systemctl start xeeonos-update-check-interval@1d.service
+test -e $dropin || echo INTERVAL-1d-$(systemctl is-enabled $timer)
 # The GNOME services and helpers of the module are there (also Users and
 # Online Accounts of Settings: accountsservice, gnome-online-accounts; the
 # data of Contacts and Calendar: evolution-data-server).
@@ -152,10 +187,19 @@ TIMEOUT=900 tools/boot-test.sh \
     --expect "APP-gnome-software-starts" \
     --expect "APP-simple-scan-starts" \
     --expect "APP-xeeonos-update-starts" \
+    --expect "APP-IT-translated" \
+    --expect "APP-IT-menu" \
     --expect "NOTIFY-active" \
-    --expect "POLKIT-update-allowed" \
+    --expect "NOTIFIED-extensions rocm newer build" \
+    --expect "NOTIFIED-system 99.1.1" \
+    --expect "POLKIT-exit-2" \
     --expect "UPDSTATUS-phase=failed" \
     --expect "UPDSTATUS-detail=/nonexistent has no SHA256SUMS" \
+    --expect "EXTSTATUS-phase=failed" \
+    --expect "EXTSTATUS-detail=/nonexistent has no SHA256SUMS" \
+    --expect "INTERVAL-6h-enabled" \
+    --expect "INTERVAL-off-disabled" \
+    --expect "INTERVAL-1d-enabled" \
     --expect "GNOME-missing: none" \
     --expect "SWITCHEROO-active" \
     --expect "HIDDEN-root" \

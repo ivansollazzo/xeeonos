@@ -39,15 +39,25 @@ fn status_file() -> Option<std::path::PathBuf> {
 /// the downloads (all of them, and those finished).
 struct Batch {
     version: String,
+    /// What is being downloaded, when there are several things (one
+    /// extension after another: "rocm 2/3").
+    item: String,
     total: u64,
     done: u64,
 }
 
 static BATCH: Mutex<Batch> = Mutex::new(Batch {
     version: String::new(),
+    item: String::new(),
     total: 0,
     done: 0,
 });
+
+/// Say what the next downloads are for (`None`: nothing in particular).
+pub fn item(what: Option<&str>) {
+    let mut batch = BATCH.lock().unwrap_or_else(|e| e.into_inner());
+    batch.item = what.unwrap_or_default().to_string();
+}
 
 /// The text of the status file, read by the app (one `key=value` per line).
 pub fn status_text(phase: &str, version: &str, percent: Option<u32>, detail: &str) -> String {
@@ -69,7 +79,11 @@ pub fn status(phase: &str, version: Option<&str>, detail: &str) {
     if let Some(v) = version {
         batch.version = v.to_string();
     }
-    write_status(&file, &status_text(phase, &batch.version, None, detail));
+    let mut text = status_text(phase, &batch.version, None, detail);
+    if !batch.item.is_empty() {
+        text.push_str(&format!("item={}\n", batch.item));
+    }
+    write_status(&file, &text);
 }
 
 /// The downloads that follow make `total` bytes (for the percentage).
@@ -94,6 +108,9 @@ fn status_download(label: &str, done: u64, elapsed: Duration) {
         "bytes={all}\ntotal={}\nrate={}\n",
         batch.total, rate as u64
     ));
+    if !batch.item.is_empty() {
+        text.push_str(&format!("item={}\n", batch.item));
+    }
     write_status(&file, &text);
 }
 
@@ -123,21 +140,42 @@ pub fn curl_with_progress(
     total: Option<u64>,
 ) -> Result<()> {
     let to_s = to.to_str().ok_or_else(|| err("non-UTF-8 path"))?;
-    let mut child = Command::new("curl")
-        .args(args)
-        .args(["--output", to_s, url])
+    let mut cmd = Command::new("curl");
+    cmd.args(args).args(["--output", to_s, url]);
+    watch(
+        cmd,
+        || fs::metadata(to).map(|m| m.len()).unwrap_or(0),
+        label,
+        total,
+    )
+}
+
+/// Run `cmd` (curl, downloading), drawing a progress line for `label`
+/// while it runs: `measure` says how many bytes arrived so far, `total` is
+/// how many are expected, if known.
+pub fn watch(
+    mut cmd: Command,
+    measure: impl Fn() -> u64,
+    label: &str,
+    total: Option<u64>,
+) -> Result<()> {
+    let program = cmd.get_program().to_string_lossy().into_owned();
+    let mut child = cmd
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| err(format!("cannot run curl: {e}")))?;
+        .map_err(|e| err(format!("cannot run {program}: {e}")))?;
     let start = Instant::now();
     let terminal = std::io::stderr().is_terminal();
     let mut ticks = 0u32;
     let status = loop {
-        if let Some(status) = child.try_wait().map_err(|e| err(format!("curl: {e}")))? {
+        if let Some(status) = child
+            .try_wait()
+            .map_err(|e| err(format!("{program}: {e}")))?
+        {
             break status;
         }
-        let done = fs::metadata(to).map(|m| m.len()).unwrap_or(0);
+        let done = measure();
         if terminal {
             draw(label, done, total, start.elapsed());
         }
@@ -148,7 +186,7 @@ pub fn curl_with_progress(
         ticks += 1;
         std::thread::sleep(Duration::from_millis(250));
     };
-    let done = fs::metadata(to).map(|m| m.len()).unwrap_or(0);
+    let done = measure();
     if status.success() {
         status_file_done(done);
         status_download(label, 0, start.elapsed());
@@ -164,7 +202,7 @@ pub fn curl_with_progress(
         if let Some(mut pipe) = child.stderr.take() {
             let _ = pipe.read_to_string(&mut stderr);
         }
-        Err(err(format!("curl failed: {}", stderr.trim())))
+        Err(err(format!("{program} failed: {}", stderr.trim())))
     }
 }
 

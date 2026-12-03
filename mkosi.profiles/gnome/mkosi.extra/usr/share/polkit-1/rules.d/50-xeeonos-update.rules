@@ -1,13 +1,26 @@
-// Aggiornamento XeeonOS (docs/update-app.md): an administrator (group wheel)
-// sitting at the computer installs an update without typing a password:
-// the app only starts xeeonos-update.service (`xctl update`), which installs
-// only a version signed by XeeonOS. Anyone else is asked for the password of
-// an administrator (systemd's default).
+// XeeonOS Updates (docs/update-app.md): installing updates (system or
+// system extensions), cancelling them and changing the update preferences
+// always asks for the password of an administrator, whoever is at the
+// computer; polkit remembers it for a few minutes (auth_admin_keep), so one
+// update does not ask twice. The services the app starts and stops:
+//   xeeonos-update.service             xctl update
+//   xeeonos-update-extensions.service  xctl update --extensions
+//   xeeonos-update-channel@<name>.service
+//                                      xctl channel set <name>
+//   xeeonos-update-check-interval@<6h|1d|7d|off>.service
+//                                      xctl update --set-check-interval
 polkit.addRule(function(action, subject) {
-    if (action.id == "org.freedesktop.systemd1.manage-units" &&
-        action.lookup("unit") == "xeeonos-update.service" &&
-        action.lookup("verb") == "start" &&
-        subject.local && subject.active && subject.isInGroup("wheel")) {
-        return polkit.Result.YES;
+    if (action.id != "org.freedesktop.systemd1.manage-units") {
+        return polkit.Result.NOT_HANDLED;
     }
+    var unit = action.lookup("unit");
+    var verb = action.lookup("verb");
+    if ((verb == "start" || verb == "stop") &&
+        (unit == "xeeonos-update.service" ||
+         unit == "xeeonos-update-extensions.service" ||
+         /^xeeonos-update-channel@(stable|testing)\.service$/.test(unit) ||
+         /^xeeonos-update-check-interval@(6h|1d|7d|off)\.service$/.test(unit))) {
+        return polkit.Result.AUTH_ADMIN_KEEP;
+    }
+    return polkit.Result.NOT_HANDLED;
 });

@@ -4,7 +4,9 @@ ProtectVersion=%A
 [Source]
 Type=regular-file
 Path=/var/cache/xctl/update
-MatchPattern=xeeonos_@v.usr-x86-64.@u.raw.zst
+# (.raw: rebuilt by a delta update, see xctl update.)
+MatchPattern=xeeonos_@v.usr-x86-64.@u.raw.zst \
+             xeeonos_@v.usr-x86-64.@u.raw
 
 [Target]
 Type=partition

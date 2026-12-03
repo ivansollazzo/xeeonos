@@ -130,7 +130,8 @@ product: please report problems with XeeonOS
 ## Roadmap
 
 0. **Foundations**: mkosi base on Arch, CI, live ISO. *(done)*
-1. *(in progress)* A/B `/usr` partitions with dm-verity, `systemd-sysupdate`, automatic rollback, installer.
-2. GNOME desktop and speed work.
-3. `.xapp` applications in `/Applications`.
-4. Public release 0.1.
+1. **Immutable system**: A/B `/usr` partitions with dm-verity, `systemd-sysupdate`, automatic rollback, installer, Recovery, Secure Boot and TPM. *(done)*
+2. **Desktop**: GNOME, Flatpak, system extensions. *(done)*
+3. **Releases**: `testing` and `stable` channels, versions `YY.MM.S`. *(done: 26.12.1)*
+4. Next: boot menu on real hardware, delta updates, security checks, branding.
+5. `.xapp` applications: optional extension on testing, development paused.

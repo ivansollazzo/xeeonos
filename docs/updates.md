@@ -52,7 +52,9 @@ version installs nothing. `--check` stops after the version check.
 Before writing the new version, `xctl update` takes a snapshot of the
 settings and users' files ([snapshots.md](snapshots.md)). A timer runs
 `xctl update --check` every day and `xctl status` and the login message say
-when a new version is available ([maintenance.md](maintenance.md)).
+when a new version is available ([maintenance.md](maintenance.md)). On the
+GNOME desktop a notification says so too, and the app Aggiornamento XeeonOS
+installs it with a progress bar ([update-app.md](update-app.md)).
 
 ## Channels and versions
 

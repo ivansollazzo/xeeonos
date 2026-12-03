@@ -138,14 +138,17 @@ In ordine (deciso il 3 dicembre 2026):
 1. **Menu di avvio sul ThinkPad**: fatto nella PR #62 (loader.conf di
    XeeonOS, menu visibile 2 secondi, `xctl boot-menu`,
    [boot-menu.md](boot-menu.md)); resta da provare sul PC vero.
-2. **Aggiornamenti delta**: oggi ogni aggiornamento scarica circa 1,7 GB;
+2. **App "Aggiornamento XeeonOS"**: fatta nella PR #62 (GTK 4 +
+   libadwaita, notifica, barra di avanzamento, [update-app.md](update-app.md));
+   più avanti una pagina in Impostazioni di GNOME e le traduzioni.
+3. **Aggiornamenti delta**: oggi ogni aggiornamento scarica circa 1,7 GB;
    con `zstd --patch-from` in CI e in `xctl update` molto meno.
-3. **Controllo sicurezza**: ogni notte, contro security.archlinux.org; avvisa
+4. **Controllo sicurezza**: ogni notte, contro security.archlinux.org; avvisa
    (o apre la PR dello snapshot) quando un pacchetto di XeeonOS ha una falla
    grave.
-4. Logo e grafica (schermata di avvio, sfondo, schermata di login).
-5. Installatore grafico (oggi `xctl install-system` testuale).
-6. `.xapp`, quando riprende: obiettivo limitato ("xapp 1.0"): app normali
+5. Logo e grafica (schermata di avvio, sfondo, schermata di login).
+6. Installatore grafico (oggi `xctl install-system` testuale).
+7. `.xapp`, quando riprende: obiettivo limitato ("xapp 1.0"): app normali
    (GTK, Qt, Firefox, VLC…), le difficili (Steam, Electron) restano Flatpak;
    `xeeonos-applications` su `testing` con poche app di riferimento provate
    a ogni build; poi xapp in stable, feed di aggiornamento firmato, AppStream.

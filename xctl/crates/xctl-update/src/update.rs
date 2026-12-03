@@ -31,8 +31,18 @@ pub use xctl_fetch::manifest::{
     Cleanup, Source, check_hashes, download_with, fetch_files, fetch_manifest, is_plain_file_name,
     manifest_files, newest_version, versions_in,
 };
+use xctl_fetch::progress;
 
 pub fn run(args: &[String]) -> Result<()> {
+    let result = run_update(args);
+    // The app "Aggiornamento XeeonOS" shows the error (xctl-fetch progress).
+    if let Err(e) = &result {
+        progress::status("failed", None, &e.to_string());
+    }
+    result
+}
+
+fn run_update(args: &[String]) -> Result<()> {
     // Parse the options.
     let mut from = None;
     let mut check = false;
@@ -106,6 +116,7 @@ pub fn run(args: &[String]) -> Result<()> {
     let _cleanup = Cleanup(cache);
 
     // First only the signed manifest: it says which version the source has.
+    progress::status("check", None, "");
     fetch_manifest(&source, cache, &keyrings)?;
     let names = manifest_files(&fs::read_to_string(cache.join("SHA256SUMS"))?)?;
     let new = versions_in(&names)
@@ -116,10 +127,12 @@ pub fn run(args: &[String]) -> Result<()> {
     set_available(None);
     match compare(&new, &current) {
         Ordering::Equal => {
+            progress::status("up-to-date", Some(&current), "");
             println!("XeeonOS {current} is up to date.");
             return Ok(());
         }
         Ordering::Less => {
+            progress::status("up-to-date", Some(&current), "");
             println!(
                 "The source has XeeonOS {new}, older than the running {current}: nothing to do."
             );
@@ -151,6 +164,7 @@ pub fn run(args: &[String]) -> Result<()> {
     // ext), published by the extensions' repository for every version (or,
     // with --from, in the same source). If one is not published yet, wait:
     // install nothing now, so the system does not lose it.
+    progress::status("download", Some(&new), "");
     let wanted = crate::ext::enabled_optional();
     let ext_dir = cache.join("extensions");
     let mut ext_files = Vec::new();
@@ -172,6 +186,7 @@ pub fn run(args: &[String]) -> Result<()> {
             }
         }
         if !missing.is_empty() {
+            progress::status("waiting", Some(&new), &missing.join(", "));
             println!(
                 "XeeonOS {new} is out, but the extension(s) {} turned on here are not \
                  published for it yet (they are built right after every version): \
@@ -196,6 +211,7 @@ pub fn run(args: &[String]) -> Result<()> {
         })
         .collect();
     fetch_files(&source, cache, &names)?;
+    progress::status("verify", Some(&new), "");
     check_hashes(cache)?;
     // The copy of a turned-off version still on the disk may be damaged:
     // it is written again from the verified download, never reused.
@@ -208,6 +224,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Ok(name) => println!("Snapshot of the data: {name}"),
         Err(e) => println!("No snapshot of the data: {e}"),
     }
+    progress::status("install", Some(&new), "");
     println!("Installing XeeonOS {new} (running: {current})...");
     // The files were verified above against the signed manifest.
     run_program(config::SYSUPDATE, &["update", &new])?;
@@ -220,6 +237,7 @@ pub fn run(args: &[String]) -> Result<()> {
         let keep: Vec<String> = entries.into_iter().map(|e| e.version).collect();
         crate::ext::prune(&keep);
     }
+    progress::status("done", Some(&new), "");
     println!("XeeonOS {new} is installed. Restart to start using it.");
     Ok(())
 }

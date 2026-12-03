@@ -88,6 +88,11 @@ impl Artifact {
         result
     }
 
+    /// The size of the file called `name`, if the registry says.
+    pub fn size(&self, name: &str) -> Option<u64> {
+        self.files.get(name).and_then(|(_, size)| *size)
+    }
+
     /// Download the file called `name` into `to`.
     pub fn download(&self, name: &str, to: &Path) -> Result<()> {
         let (digest, size) = self

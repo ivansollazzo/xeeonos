@@ -1,0 +1,4 @@
+# User services of the GNOME desktop, enabled for every user.
+# Aggiornamento XeeonOS: notification of a new version.
+enable xeeonos-update-notify.service
+enable xeeonos-update-notify.path

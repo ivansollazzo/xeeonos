@@ -32,8 +32,10 @@ menu on the screen, in black and white dialog windows:
 
 - From the running system: `sudo xctl recovery` asks whether to restart into
   Recovery. Only the next boot starts Recovery; the one after is normal again.
-- From the boot menu: hold **Space** while the computer starts, then choose
-  **Recovery** under the version you want.
+- From the Updates app: menu ☰ → **Restart into Recovery…**.
+- From the boot menu: it is hidden; hold **Space** while the computer starts
+  (or set a timeout with `sudo xctl boot-menu --set-timeout <seconds>`), then
+  choose **Recovery** ([boot-menu.md](boot-menu.md)).
 
 The menu never runs on the normal system: repairing a system while it runs is
 not safe. If no version starts at all, use the installation medium

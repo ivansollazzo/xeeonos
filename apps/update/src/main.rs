@@ -45,6 +45,8 @@ const INTERVAL_DROP_IN: &str =
     "/etc/systemd/system/xeeonos-update-check.timer.d/xeeonos-interval.conf";
 const OS_RELEASE: &str = "/usr/lib/os-release";
 const XCTL: &str = "/usr/bin/xctl";
+/// Restarts into Recovery once (`xctl recovery --yes`).
+const RECOVERY_SERVICE: &str = "xeeonos-restart-recovery.service";
 const RELEASES: &str = "https://github.com/ivansollazzo/xeeonos/releases/tag/v";
 const CHANNELS: [&str; 2] = ["stable", "testing"];
 const INTERVALS: [&str; 4] = ["6h", "1d", "7d", "off"];
@@ -440,6 +442,7 @@ impl Ui {
 
         let menu = gio::Menu::new();
         menu.append(Some(&tr("Preferences")), Some("app.preferences"));
+        menu.append(Some(&tr("Restart into Recovery…")), Some("app.recovery"));
         let header = adw::HeaderBar::new();
         header.pack_end(
             &gtk::MenuButton::builder()
@@ -686,6 +689,40 @@ impl Ui {
                 }
             }
         });
+    }
+
+    /// "Restart into Recovery…" in the menu: asks first, then restarts into
+    /// Recovery once (xeeonos-restart-recovery.service, `xctl recovery
+    /// --yes`; polkit asks for an administrator's password).
+    fn restart_into_recovery(self: &Rc<Self>) {
+        let dialog = adw::AlertDialog::new(
+            Some(&tr("Restart into Recovery?")),
+            Some(&tr(
+                "Recovery can reinstall XeeonOS, go back to the previous version, restore your \
+                 data from a snapshot or erase everything. The computer restarts now: save \
+                 your work first.",
+            )),
+        );
+        dialog.add_response("cancel", &tr("Cancel"));
+        dialog.add_response("restart", &tr("Restart"));
+        dialog.set_response_appearance("restart", adw::ResponseAppearance::Destructive);
+        dialog.set_default_response(Some("cancel"));
+        dialog.set_close_response("cancel");
+        let ui = self.clone();
+        dialog.connect_response(None, move |_, response| {
+            if response != "restart" {
+                return;
+            }
+            let ui = ui.clone();
+            glib::spawn_future_local(async move {
+                if let Err(e) = start_unit(RECOVERY_SERVICE).await
+                    && let Some(overlay) = ui.toasts()
+                {
+                    overlay.add_toast(adw::Toast::new(&e));
+                }
+            });
+        });
+        dialog.present(Some(&self.window));
     }
 
     fn toasts(&self) -> Option<adw::ToastOverlay> {
@@ -1038,6 +1075,14 @@ fn main() -> glib::ExitCode {
             }
         });
         app.add_action(&preferences);
+        let recovery = gio::SimpleAction::new("recovery", None);
+        let weak = Rc::downgrade(&ui);
+        recovery.connect_activate(move |_, _| {
+            if let Some(ui) = weak.upgrade() {
+                ui.restart_into_recovery();
+            }
+        });
+        app.add_action(&recovery);
         match first_state() {
             State::Installing(since, kind) => {
                 ui.show(State::Installing(since, kind));

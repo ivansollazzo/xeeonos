@@ -18,7 +18,12 @@ two `/usr` slots). Then `systemd-bless-boot` removes the counter
 (`xeeonos_<version>.efi`): the version is good from then on.
 
 If the attempts run out, the entry has 0 attempts left: systemd-boot considers
-it bad, puts it last in the menu and starts the previous version.
+it bad and starts the previous version, which is still in the boot menu
+while the new one is on trial. Nothing is shown: like on a phone, the
+computer simply starts with the version it had before. Once that start is
+complete, the bad version leaves the boot menu too (it is kept out of it,
+in `EFI/xeeonos/previous`, so `xctl status` and `xctl update` still know it
+is turned off; see [boot-menu.md](boot-menu.md)).
 
 So that a failed start does not stop at an emergency shell waiting for
 someone, a failure in the initrd (e.g. `/usr` cannot be mounted) restarts the
@@ -37,7 +42,8 @@ sudo xctl rollback --yes   # without asking (scripts)
 It also works from the Recovery menu.
 
 It goes to the newest older version that is not bad, and only if its `/usr`
-slot is still on the disk.
+slot is still on the disk. That version is kept out of the boot menu (in
+`EFI/xeeonos/previous`): the rollback puts it back first.
 
 A bad (turned off) version, whether it failed to start or you went back from
 it, can always be installed again with `sudo xctl update`: the copy on the

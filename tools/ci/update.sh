@@ -78,9 +78,16 @@ tools/boot-test.sh --http out/manifest-only "${keyring[@]}" --run "$check" \
 [[ $(grep -c "is up to date" out/serial-3b-up-to-date.log) -ge 2 ]]
 echo "::endgroup::"
 
-echo "::group::4. xctl rollback"
-tools/boot-test.sh --run "/usr/bin/xctl rollback --yes" \
+# Only the running version stays in the boot menu once it started correctly
+# (xeeonos-boot-menu.service, at every start; the tests replace the normal
+# start, so it is started by hand): the previous one is kept out of the
+# menu, and xctl rollback puts it back.
+echo "::group::4. The previous version out of the boot menu; xctl rollback"
+tools/boot-test.sh --run "/bin/sh -c 'B=\$(bootctl -p); systemctl start xeeonos-boot-menu.service; ls \$B/EFI/Linux | sed s,^,MENU-,; ls \$B/EFI/xeeonos/previous | sed s,^,KEPT-,; bootctl list --no-pager | grep -c title: | sed s,^,ENTRIES-,; /usr/bin/xctl rollback --yes; ls \$B/EFI/Linux | sed s,^,AFTER-,'" \
+    --expect "MENU-xeeonos_$NEXT\.efi" \
+    --expect "KEPT-xeeonos_$VERSION\.efi" \
     --expect "XeeonOS $NEXT is disabled. Restart to go back to XeeonOS $VERSION\." \
+    --expect "AFTER-xeeonos_$VERSION\.efi" \
     out/disk.raw out/serial-4-rollback.log
 echo "::endgroup::"
 

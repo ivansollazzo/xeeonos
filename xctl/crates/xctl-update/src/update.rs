@@ -239,6 +239,9 @@ fn run_update(args: &[String]) -> Result<()> {
         Err(e) => println!("No snapshot of the data: {e}"),
     }
     progress::status("install", Some(&new), "");
+    // The version kept for rollback (out of the boot menu) uses the /usr
+    // slot the new one goes into: its kernel goes too.
+    boot::drop_parked(&boot::esp())?;
     println!("Installing XeeonOS {new} (running: {current})...");
     // The files were verified above against the signed manifest.
     run_program(config::SYSUPDATE, &["update", &new])?;
@@ -293,7 +296,7 @@ fn forget(version: &str) -> Result<()> {
     let esp = boot::esp();
     for entry in boot::entries(&esp)? {
         if entry.version == version {
-            fs::remove_file(esp.join("EFI/Linux").join(&entry.file))?;
+            fs::remove_file(entry.path(&esp))?;
         }
     }
     let label = format!("xeeonos_{version}");
@@ -350,7 +353,7 @@ fn check_boot_space(dir: &Path, new: &str, current: &str) -> Result<()> {
         .ok_or_else(|| err(format!("cannot read the free space of {}", esp.display())))?;
     for entry in boot::entries(&esp)? {
         if entry.version != current
-            && let Ok(meta) = fs::metadata(esp.join("EFI/Linux").join(&entry.file))
+            && let Ok(meta) = fs::metadata(entry.path(&esp))
         {
             free += meta.len();
         }

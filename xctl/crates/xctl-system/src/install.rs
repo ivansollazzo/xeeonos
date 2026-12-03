@@ -634,7 +634,7 @@ fn install_secure_boot(esp: &Path, usr: &Path) -> Result<()> {
             }
         }
     }
-    let menu = bootmenu::Menu::Seconds(bootmenu::DEFAULT_SECONDS);
+    let menu = bootmenu::default_menu(esp);
     bootmenu::write(esp, menu, keys.as_deref(), false)?;
     Ok(())
 }

@@ -21,7 +21,7 @@ echo "::endgroup::"
 echo "::group::3. The installed system boots (with the boot menu the installer wrote)"
 tools/boot-test.sh \
     --run "/bin/sh -c 'xctl status; xctl status --check; sed s,^,LOADER-, \$(bootctl -p)/loader/loader.conf'" \
-    --expect "LOADER-timeout 2" \
+    --expect "LOADER-timeout menu-hidden" \
     --expect "LOADER-editor no" \
     --expect "XeeonOS $VERSION \(build" \
     --expect "check: sealed system OK" \

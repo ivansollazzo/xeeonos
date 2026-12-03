@@ -17,6 +17,15 @@
 //!
 //! `xctl rollback` uses the same mechanism: it marks the running version as
 //! bad (`+0`), so the next restart goes back to the previous one.
+//!
+//! Only the running version stays in the boot menu (it shows as "XeeonOS"
+//! and "Recovery"): once it has started correctly, the others are moved to
+//! `<ESP>/EFI/xeeonos/previous`, which systemd-boot does not read ("parked",
+//! `park`, at every start). The previous version is kept there, with its
+//! /usr slot, for `xctl rollback`, which puts it back. Right after an
+//! update, while the new version is on trial, the previous one is still in
+//! the menu: if the new one fails to start, systemd-boot starts it by
+//! itself (docs/rollback.md).
 
 use std::cmp::Ordering;
 use std::fs;
@@ -38,7 +47,14 @@ pub struct Entry {
     /// `None`: no counter, the version has started correctly before.
     pub tries_left: Option<u32>,
     pub tries_done: u32,
+    /// Moved out of the boot menu, into PARKED.
+    pub parked: bool,
 }
+
+/// Where the versions out of the boot menu are, on the ESP.
+pub const PARKED: &str = "EFI/xeeonos/previous";
+/// Where systemd-boot finds the kernels.
+pub const MENU: &str = "EFI/Linux";
 
 impl Entry {
     /// No attempts left: it failed to start (or was rolled back).
@@ -48,11 +64,22 @@ impl Entry {
 
     /// A short description for `xctl status`.
     pub fn state(&self) -> String {
-        match self.tries_left {
+        let state = match self.tries_left {
             None => "good".to_string(),
             Some(0) => "bad, will not be started".to_string(),
             Some(n) => format!("new, {n} attempt(s) left"),
+        };
+        if self.parked {
+            format!("{state}, kept for rollback (not in the boot menu)")
+        } else {
+            state
         }
+    }
+
+    /// The kernel file on the ESP.
+    pub fn path(&self, esp: &Path) -> PathBuf {
+        esp.join(if self.parked { PARKED } else { MENU })
+            .join(&self.file)
     }
 }
 
@@ -81,6 +108,7 @@ pub fn parse_entry(file: &str) -> Option<Entry> {
         version: version.to_string(),
         tries_left,
         tries_done,
+        parked: false,
     })
 }
 
@@ -93,15 +121,24 @@ pub fn esp() -> PathBuf {
         .map_or_else(|| PathBuf::from("/efi"), PathBuf::from)
 }
 
-/// All XeeonOS versions in the boot menu, newest first.
+/// All installed XeeonOS versions (in the boot menu and parked), newest
+/// first.
 pub fn entries(esp: &Path) -> Result<Vec<Entry>> {
-    let dir = esp.join("EFI/Linux");
+    let dir = esp.join(MENU);
     let mut list = Vec::new();
     for item in
         fs::read_dir(&dir).map_err(|e| err(format!("cannot read {}: {e}", dir.display())))?
     {
         if let Some(entry) = parse_entry(&item?.file_name().to_string_lossy()) {
             list.push(entry);
+        }
+    }
+    if let Ok(parked) = fs::read_dir(esp.join(PARKED)) {
+        for item in parked {
+            if let Some(mut entry) = parse_entry(&item?.file_name().to_string_lossy()) {
+                entry.parked = true;
+                list.push(entry);
+            }
         }
     }
     // `sort_by` takes a function that compares two elements; `b, a` (swapped)
@@ -128,6 +165,65 @@ pub fn previous<'a>(entries: &'a [Entry], current: &str) -> Option<&'a Entry> {
         .iter()
         .filter(|e| !e.is_bad() && compare(&e.version, current) == Ordering::Less)
         .max_by(|a, b| compare(&a.version, &b.version))
+}
+
+/// Is the /usr of this version still on the disk (its slot is labeled with
+/// it)?
+pub fn has_usr(version: &str) -> bool {
+    Path::new("/dev/disk/by-partlabel")
+        .join(format!("xeeonos_{version}"))
+        .exists()
+}
+
+/// Move a kernel file on the ESP, making sure it reaches the disk (FAT).
+fn move_file(from: &Path, to: &Path) -> Result<()> {
+    if let Some(dir) = to.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    fs::rename(from, to)?;
+    for dir in [from.parent(), to.parent()].into_iter().flatten() {
+        fs::File::open(dir)?.sync_all()?;
+    }
+    Ok(())
+}
+
+/// Leave only the running version in the boot menu, once it has started
+/// correctly (no counter): the others go to PARKED, except a newer one
+/// still waiting for its first start. Parked versions whose
+/// /usr is gone (overwritten by an update) are deleted. Returns what moved.
+pub fn park(esp: &Path, running: &str) -> Result<Vec<String>> {
+    let list = entries(esp)?;
+    let mut moved = Vec::new();
+    let good = list
+        .iter()
+        .any(|e| e.version == running && !e.parked && e.tries_left.is_none());
+    for entry in &list {
+        if entry.version == running {
+            continue;
+        }
+        if entry.parked {
+            if !has_usr(&entry.version) {
+                fs::remove_file(entry.path(esp))?;
+            }
+        } else if good && !matches!(entry.tries_left, Some(n) if n > 0) {
+            // (A version still on trial, installed by an update this
+            // boot, stays: it starts at the next restart.)
+            move_file(&entry.path(esp), &esp.join(PARKED).join(&entry.file))?;
+            moved.push(entry.version.clone());
+        }
+    }
+    Ok(moved)
+}
+
+/// Delete the parked versions: an update is about to write into the /usr
+/// slot they use.
+pub fn drop_parked(esp: &Path) -> Result<()> {
+    for entry in entries(esp)? {
+        if entry.parked {
+            fs::remove_file(entry.path(esp))?;
+        }
+    }
+    Ok(())
 }
 
 /// True when this boot is Recovery: the boot menu entry adds a word to the
@@ -160,14 +256,13 @@ pub fn rollback(args: &[String]) -> Result<()> {
 
     let running = list
         .iter()
-        .find(|e| e.version == current)
+        .find(|e| e.version == current && !e.parked)
         .ok_or_else(|| err(format!("XeeonOS {current} is not in the boot menu")))?;
     let target = previous(&list, &current)
         .ok_or_else(|| err("there is no previous version to go back to"))?;
 
     // The previous version also needs its /usr: its slot is labeled with it.
-    let usr = Path::new("/dev/disk/by-partlabel").join(format!("xeeonos_{}", target.version));
-    if !usr.exists() {
+    if !has_usr(&target.version) {
         return Err(err(format!(
             "the /usr of XeeonOS {} is no longer on this disk",
             target.version
@@ -192,12 +287,13 @@ pub fn rollback(args: &[String]) -> Result<()> {
         }
     }
 
+    // The previous version back into the boot menu, if it was parked.
+    if target.parked {
+        move_file(&target.path(&esp), &esp.join(MENU).join(&target.file))?;
+    }
     // Mark the running version as bad: 0 attempts left.
-    let dir = esp.join("EFI/Linux");
     let bad = format!("xeeonos_{}+0-{}.efi", running.version, running.tries_done);
-    fs::rename(dir.join(&running.file), dir.join(&bad))?;
-    // The ESP is FAT: make sure the rename reaches the disk.
-    fs::File::open(&dir)?.sync_all()?;
+    move_file(&running.path(&esp), &running.path(&esp).with_file_name(bad))?;
 
     println!(
         "XeeonOS {current} is disabled. Restart to go back to XeeonOS {}.",
@@ -249,5 +345,46 @@ mod tests {
         .collect();
         assert_eq!(previous(&list, "1.0.2").unwrap().version, "1.0.1");
         assert_eq!(previous(&list, "1.0.0"), None);
+    }
+
+    #[test]
+    fn park_others() {
+        let esp = std::env::temp_dir().join(format!("xctl-park-{}", std::process::id()));
+        let menu = esp.join(MENU);
+        fs::create_dir_all(&menu).unwrap();
+        let files = [
+            "xeeonos_1.0.1+2-1.efi", // running, not yet good
+            "xeeonos_1.0.0.efi",
+            "xeeonos_1.0.2+0-3.efi", // bad
+            "xeeonos_1.0.3+3-0.efi", // installed, not started yet
+        ];
+        for f in files {
+            fs::write(menu.join(f), f).unwrap();
+        }
+        // Not good yet: nothing moves (the previous one is the fallback).
+        assert!(park(&esp, "1.0.1").unwrap().is_empty());
+        // Good: the others leave the menu, except the one on trial.
+        fs::rename(menu.join(files[0]), menu.join("xeeonos_1.0.1.efi")).unwrap();
+        let mut moved = park(&esp, "1.0.1").unwrap();
+        moved.sort();
+        assert_eq!(moved, ["1.0.0", "1.0.2"]);
+        let list = entries(&esp).unwrap();
+        let parked: Vec<_> = list
+            .iter()
+            .filter(|e| e.parked)
+            .map(|e| &e.version)
+            .collect();
+        assert_eq!(parked, ["1.0.2", "1.0.0"]);
+        assert!(esp.join(PARKED).join("xeeonos_1.0.0.efi").exists());
+        assert!(menu.join("xeeonos_1.0.3+3-0.efi").exists());
+        assert_eq!(
+            list.iter()
+                .find(|e| e.version == "1.0.2")
+                .map(Entry::is_bad),
+            Some(true)
+        );
+        drop_parked(&esp).unwrap();
+        assert!(entries(&esp).unwrap().iter().all(|e| !e.parked));
+        fs::remove_dir_all(&esp).unwrap();
     }
 }

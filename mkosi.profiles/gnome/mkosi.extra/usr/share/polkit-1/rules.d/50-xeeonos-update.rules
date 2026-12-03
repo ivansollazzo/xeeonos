@@ -9,6 +9,8 @@
 //                                      xctl channel set <name>
 //   xeeonos-update-check-interval@<6h|1d|7d|off>.service
 //                                      xctl update --set-check-interval
+//   xeeonos-restart-recovery.service   xctl recovery --yes (restart into
+//                                      Recovery)
 polkit.addRule(function(action, subject) {
     if (action.id != "org.freedesktop.systemd1.manage-units") {
         return polkit.Result.NOT_HANDLED;
@@ -18,6 +20,7 @@ polkit.addRule(function(action, subject) {
     if ((verb == "start" || verb == "stop") &&
         (unit == "xeeonos-update.service" ||
          unit == "xeeonos-update-extensions.service" ||
+        unit == "xeeonos-restart-recovery.service" ||
          /^xeeonos-update-channel@(stable|testing)\.service$/.test(unit) ||
          /^xeeonos-update-check-interval@(6h|1d|7d|off)\.service$/.test(unit))) {
         return polkit.Result.AUTH_ADMIN_KEEP;

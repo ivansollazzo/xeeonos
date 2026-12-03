@@ -73,7 +73,8 @@ free `/usr` slot; it starts at the next restart. Updates are published to
 
 A new version gets 3 attempts to start; if they all fail, the previous version
 starts again by itself. `xctl rollback` goes back on request. See
-[docs/rollback.md](docs/rollback.md).
+[docs/rollback.md](docs/rollback.md). The boot menu is shown for 2 seconds at
+power on (`xctl boot-menu` changes it, [docs/boot-menu.md](docs/boot-menu.md)).
 
 Every push and pull request runs the same chain of jobs in GitHub Actions,
 each starting only if the previous one passed: `xctl` (format, lint, unit

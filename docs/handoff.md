@@ -135,9 +135,9 @@ volta che XeeonOS pubblica una versione.
 
 In ordine (deciso il 3 dicembre 2026):
 
-1. **Menu di avvio sul ThinkPad**: systemd-boot non mostra mai il menu
-   (neanche con `systemctl reboot --boot-loader-menu=30`), quindi Recovery
-   e la versione precedente non si scelgono a mano. Va provato sul PC vero.
+1. **Menu di avvio sul ThinkPad**: fatto nella PR #62 (loader.conf di
+   XeeonOS, menu visibile 2 secondi, `xctl boot-menu`,
+   [boot-menu.md](boot-menu.md)); resta da provare sul PC vero.
 2. **Aggiornamenti delta**: oggi ogni aggiornamento scarica circa 1,7 GB;
    con `zstd --patch-from` in CI e in `xctl update` molto meno.
 3. **Controllo sicurezza**: ogni notte, contro security.archlinux.org; avvisa

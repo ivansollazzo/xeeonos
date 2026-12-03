@@ -40,7 +40,7 @@ use crate::update::{
     versions_in,
 };
 use crate::util::{Result, err, need_root, output, run};
-use crate::{boot, config};
+use crate::{boot, bootmenu, config};
 
 /// File system label of the live ISO (see tools/mkiso.sh).
 const MEDIUM_LABEL: &str = "XEEONOS";
@@ -602,59 +602,41 @@ fn install_boot(esp: &Path, boot: Option<&Path>, p: &Payload) -> Result<()> {
     Ok(())
 }
 
-/// Secure Boot (docs/secure-boot.md). A signed version carries, in its
-/// /usr (`usr`, mounted), systemd-boot signed with the same key and the keys
-/// to enroll. Put them on the boot partition: the signed systemd-boot in
-/// place of the copies bootctl installed, and the keys in loader/keys/auto,
-/// where systemd-boot finds them when the firmware is in Setup Mode; and
-/// tell it to enroll them by itself at the first start
-/// (`secure-boot-enroll force`): with the firmware in Setup Mode the keys
-/// go in and Secure Boot is on, with no menu to find; otherwise nothing
-/// happens. (An unsigned version has neither: nothing changes.)
+/// The boot menu and Secure Boot (docs/boot-menu.md, docs/secure-boot.md).
+/// loader.conf is written by XeeonOS (`bootmenu`), not left as bootctl's
+/// default (which hides the menu). A signed version carries, in its /usr
+/// (`usr`, mounted), systemd-boot signed with the same key and the keys to
+/// enroll: the signed systemd-boot goes in place of the copies bootctl
+/// installed, and the keys in loader/keys/auto, where systemd-boot finds
+/// them when the firmware is in Setup Mode, with `secure-boot-enroll force`
+/// in loader.conf: with the firmware in Setup Mode the keys go in by
+/// themselves at the first start and Secure Boot is on, with no menu to
+/// find; otherwise nothing happens. (An unsigned version has neither.)
+/// Once Secure Boot is on, `xctl boot-menu --sync` removes keys and line.
 fn install_secure_boot(esp: &Path, usr: &Path) -> Result<()> {
     let signed = usr.join("lib/systemd/boot/efi/systemd-bootx64.efi.signed");
     let keys = usr.join("share/xeeonos/secureboot");
-    if !signed.exists() || !keys.join("db.auth").exists() {
-        return Ok(());
-    }
-    let signed_data = fs::read(&signed)?;
-    // What bootctl copied: this system's systemd-boot, signed or not.
-    let local = Path::new("/usr/lib/systemd/boot/efi/systemd-bootx64.efi");
-    let installed: Vec<Vec<u8>> = [local.to_path_buf(), local.with_extension("efi.signed")]
-        .iter()
-        .filter_map(|p| fs::read(p).ok())
-        .collect();
-    for dest in ["EFI/systemd/systemd-bootx64.efi", "EFI/BOOT/BOOTX64.EFI"] {
-        let dest = esp.join(dest);
-        // Only systemd-boot is replaced (the fallback path may hold another
-        // system's boot loader).
-        if fs::read(&dest).is_ok_and(|d| installed.contains(&d)) {
-            fs::write(&dest, &signed_data)?;
+    let keys = (signed.exists() && keys.join("db.auth").exists()).then_some(keys);
+    if keys.is_some() {
+        let signed_data = fs::read(&signed)?;
+        // What bootctl copied: this system's systemd-boot, signed or not.
+        let local = Path::new("/usr/lib/systemd/boot/efi/systemd-bootx64.efi");
+        let installed: Vec<Vec<u8>> = [local.to_path_buf(), local.with_extension("efi.signed")]
+            .iter()
+            .filter_map(|p| fs::read(p).ok())
+            .collect();
+        for dest in ["EFI/systemd/systemd-bootx64.efi", "EFI/BOOT/BOOTX64.EFI"] {
+            let dest = esp.join(dest);
+            // Only systemd-boot is replaced (the fallback path may hold
+            // another system's boot loader).
+            if fs::read(&dest).is_ok_and(|d| installed.contains(&d)) {
+                fs::write(&dest, &signed_data)?;
+            }
         }
     }
-    let auto = esp.join("loader/keys/auto");
-    fs::create_dir_all(&auto)?;
-    for name in ["PK.auth", "KEK.auth", "db.auth"] {
-        fs::copy(keys.join(name), auto.join(name))?;
-    }
-    fs::File::open(&auto)?.sync_all()?;
-    let conf = esp.join("loader/loader.conf");
-    let old = fs::read_to_string(&conf).unwrap_or_default();
-    fs::write(&conf, with_enroll_force(&old))?;
-    fs::File::open(&conf)?.sync_all()?;
+    let menu = bootmenu::Menu::Seconds(bootmenu::DEFAULT_SECONDS);
+    bootmenu::write(esp, menu, keys.as_deref(), false)?;
     Ok(())
-}
-
-/// loader.conf with `secure-boot-enroll force` (replacing any other
-/// secure-boot-enroll setting, keeping the rest).
-fn with_enroll_force(conf: &str) -> String {
-    let mut out: String = conf
-        .lines()
-        .filter(|l| l.split_whitespace().next() != Some("secure-boot-enroll"))
-        .map(|l| format!("{l}\n"))
-        .collect();
-    out.push_str("secure-boot-enroll force\n");
-    out
 }
 
 /// Disks that XeeonOS can be installed on: whole, writable disks, except the
@@ -1100,15 +1082,6 @@ impl Drop for Mount {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn enroll_force() {
-        assert_eq!(with_enroll_force(""), "secure-boot-enroll force\n");
-        assert_eq!(
-            with_enroll_force("#timeout 3\nsecure-boot-enroll manual\neditor no"),
-            "#timeout 3\neditor no\nsecure-boot-enroll force\n"
-        );
-    }
 
     #[test]
     fn installed_files() {

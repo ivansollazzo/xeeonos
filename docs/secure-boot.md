@@ -43,9 +43,10 @@ firmware in Setup Mode (step 1) and restart: the keys go in then. (The boot
 menu's "Enroll Secure Boot keys: auto" does the same, but some firmware,
 e.g. on ThinkPads, never shows the boot menu.)
 
-On a system installed before the installer did this, add the line by hand
-and restart: `echo "secure-boot-enroll force" | sudo tee -a "$(bootctl
--p)"/loader/loader.conf`.
+The line (and the keys in `loader/keys/auto/`) stay until Secure Boot is
+on, then they are removed at the next start; on a system installed before
+the installer did this, they are added at the next start
+([boot-menu.md](boot-menu.md)).
 
 A computer whose firmware stays with Microsoft's keys only cannot start
 XeeonOS with Secure Boot on: that would need a boot loader signed by

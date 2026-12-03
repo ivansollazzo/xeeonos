@@ -23,7 +23,7 @@ setup tools/ci/setup.sh xctl/crates/xctl-system/src/setup.rs xctl/crates/xctl-sy
 recovery tools/ci/recovery.sh xctl/crates/xctl-system/src/recovery.rs xctl/crates/xctl-system/src/install.rs xctl/crates/xctl-core/src/snapshots.rs
 network tools/ci/network.sh xctl/crates/xctl-system/src/network.rs xctl/crates/xctl-system/src/firewall.rs
 encryption tools/ci/encryption.sh xctl/crates/xctl-system/src/encryption.rs xctl/crates/xctl-system/src/setup.rs
-base tools/ci/base.sh xctl/crates/xctl-system/src/firewall.rs xctl/crates/xctl-system/src/report.rs xctl/crates/xctl-system/src/packages.rs
+base tools/ci/base.sh xctl/crates/xctl-system/src/bootmenu.rs xctl/crates/xctl-system/src/firewall.rs xctl/crates/xctl-system/src/report.rs xctl/crates/xctl-system/src/packages.rs
 snapshots tools/ci/snapshots.sh xctl/crates/xctl-core/src/snapshots.rs xctl/crates/xctl-update/src/update.rs
 hibernate tools/ci/hibernate.sh
 desktop tools/ci/desktop.sh xctl/crates/xctl-extensions/src/ext.rs extensions/flatpak/ extensions/scanner/
@@ -35,7 +35,7 @@ extensions tools/ci/extensions.sh extensions/ tools/mkext.sh tools/mkext-install
 extensions xctl/crates/xctl-extensions/src/ext.rs xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-fetch/src/manifest.rs
 extension-relations tools/ci/extension-relations.sh extensions/ci-hello/ extensions/ci-needs/ extensions/ci-clash/ tools/mkext.sh tools/mkext-install.sh
 extension-relations xctl/crates/xctl-extensions/src/ext.rs xctl/crates/xctl-fetch/src/manifest.rs
-secureboot tools/ci/secureboot.sh tools/secureboot.sh xctl/crates/xctl-core/src/secureboot.rs
+secureboot tools/ci/secureboot.sh xctl/crates/xctl-system/src/bootmenu.rs tools/secureboot.sh xctl/crates/xctl-core/src/secureboot.rs
 secureboot xctl/crates/xctl-system/src/encryption.rs xctl/crates/xctl-update/src/update.rs
-iso-install tools/ci/iso-install.sh tools/mkiso.sh mkosi.profiles/live/ xctl/crates/xctl-system/src/install.rs xctl/crates/xctl-system/src/setup.rs xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-fetch/src/oci.rs xctl/crates/xctl-fetch/src/manifest.rs
+iso-install tools/ci/iso-install.sh xctl/crates/xctl-system/src/bootmenu.rs tools/mkiso.sh mkosi.profiles/live/ xctl/crates/xctl-system/src/install.rs xctl/crates/xctl-system/src/setup.rs xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-fetch/src/oci.rs xctl/crates/xctl-fetch/src/manifest.rs
 iso-alongside tools/ci/iso-alongside.sh tools/mkiso.sh mkosi.profiles/live/ xctl/crates/xctl-system/src/install.rs

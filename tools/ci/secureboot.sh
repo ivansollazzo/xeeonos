@@ -4,7 +4,8 @@
 #   1. systemd-boot enrolls the XeeonOS keys by itself (a virtual machine is
 #      "safe") and restarts; XeeonOS then starts with Secure Boot on. The disk
 #      password goes on, then the TPM unlock.
-#   2. The next start needs no password: the TPM opens the disk.
+#   2. The next start needs no password: the TPM opens the disk. The keys
+#      and the enroll line are gone from the boot partition (boot menu).
 #   3. An update to the next version (signed with the same key) still starts
 #      with Secure Boot, and the TPM still opens the disk.
 #   4. Another TPM (the disk moved to another computer): the password is asked.
@@ -36,10 +37,12 @@ echo "::endgroup::"
 
 echo "::group::2. The TPM opens the disk: no password asked"
 tools/boot-test.sh "${sb[@]}" \
-    --run "/bin/sh -c 'xctl status; xctl status --check'" \
+    --run "/bin/sh -c 'xctl status; xctl status --check; systemctl start xeeonos-boot-menu.service; test -e \$(bootctl -p)/loader/keys/auto || echo KEYS-REMOVED; grep -q enroll \$(bootctl -p)/loader/loader.conf || echo NO-ENROLL-LINE'" \
     --expect "Encrypted: +yes, password on, opened by the TPM" \
     --expect "Secure Boot: on" \
     --expect "check: sealed system OK" \
+    --expect "KEYS-REMOVED" \
+    --expect "NO-ENROLL-LINE" \
     out/disk.raw out/serial-secureboot-2-tpm.log
 echo "::endgroup::"
 

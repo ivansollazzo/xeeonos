@@ -2,7 +2,8 @@
 # The boot screen and the silent start (docs/branding.md).
 # One boot with Plymouth on (the other tests turn it off): the kernel command
 # line asks for a silent start, Plymouth runs with the XeeonOS theme, and the
-# screen shows the logo and nothing else. Then the shutdown screen: black.
+# screen shows the logo and nothing else. Then the shutdown screen: black
+# (a new Plymouth in shutdown mode, started once the first one has gone).
 # While Plymouth runs it owns the console, so the answers go straight to the
 # serial port. plymouth.ignore-serial-consoles: draw on the screen although
 # the console is the serial port (as on a real computer).
@@ -19,12 +20,15 @@ sed s,^,PRINTK-, /proc/sys/kernel/printk; \
 plymouth --ping && echo PLYMOUTH-RUNNING; \
 plymouth-set-default-theme | sed s,^,THEME-,; \
 echo SHOW-BOOT-SCREEN; sleep 20; \
-plymouth quit; plymouthd --mode=shutdown && plymouth show-splash; \
+plymouth quit; while plymouth --ping; do sleep 0.2; done; \
+plymouthd --mode=shutdown; until plymouth --ping; do sleep 0.2; done; \
+plymouth show-splash && echo SHUTDOWN-SPLASH-SHOWN; sleep 2; \
 echo SHOW-SHUTDOWN-SCREEN; sleep 20; plymouth quit; echo SCREENS-DONE'" \
     --expect "CMDLINE-SILENT" \
     --expect "PRINTK-3\\s" \
     --expect "PLYMOUTH-RUNNING" \
     --expect "THEME-xeeonos" \
+    --expect "SHUTDOWN-SPLASH-SHOWN" \
     --expect "SCREENS-DONE" \
     out/disk.raw out/serial-branding.log
 

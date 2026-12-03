@@ -22,14 +22,7 @@ xctl firewall status; \
 for t in xeeonos-update-check.timer xeeonos-scrub.timer xeeonos-health.timer fstrim.timer fwupd-refresh.timer; do echo TIMER-\$t-\$(systemctl is-enabled \$t); done; \
 xctl update --check; \
 systemctl cat fwupd.service >/dev/null && command -v fwupdmgr >/dev/null && echo HAS-FWUPD; \
-xctl report && tar --zstd -tf /var/tmp/xeeonos-report-*.tar.zst | grep -c .txt | sed s,^,REPORT-FILES-,; \
-L=\$(bootctl -p)/loader/loader.conf; systemctl start xeeonos-boot-menu.service; \
-grep -qx timeout.2 \$L && grep -qx editor.no \$L && echo MENU-2S; \
-grep -qx secure-boot-enroll.force \$L && test -e \$(bootctl -p)/loader/keys/auto/db.auth && echo MENU-ENROLL; \
-xctl boot-menu 5 && grep -qx timeout.5 \$L && echo MENU-5S; \
-xctl boot-menu hidden && grep -qx timeout.menu-hidden \$L && test -e /etc/xeeonos/boot-menu && echo MENU-HIDDEN; \
-xctl boot-menu default && echo timeout 0 > \$L && systemctl restart xeeonos-boot-menu.service && grep -qx timeout.2 \$L && grep -qx editor.no \$L && echo MENU-RESTORED; \
-xctl boot-menu 99 || echo MENU-REFUSED'" \
+xctl report && tar --zstd -tf /var/tmp/xeeonos-report-*.tar.zst | grep -c .txt | sed s,^,REPORT-FILES-,'" \
     --expect "SWAP-/dev/zram0 +partition +100" \
     --expect "SWAP-/swap/swapfile +file +10" \
     --expect "OOMD-WATCHES-SWAP" \
@@ -48,10 +41,23 @@ xctl boot-menu 99 || echo MENU-REFUSED'" \
     --expect "(development build without an update channel: nothing to check|Checking ghcr\.io/.*:$(tools/version.sh --channel)\.\.\.)" \
     --expect "HAS-FWUPD" \
     --expect "REPORT-FILES-18" \
+    out/disk.raw out/serial-base.log
+
+# The boot menu, in a second start of the same disk (the kernel command line,
+# which carries the test command, has a size limit).
+tools/boot-test.sh \
+    --run "/bin/sh -c '\
+L=\$(bootctl -p)/loader/loader.conf; systemctl start xeeonos-boot-menu.service; \
+grep -qx timeout.2 \$L && grep -qx editor.no \$L && echo MENU-2S; \
+grep -qx secure-boot-enroll.force \$L && test -e \$(bootctl -p)/loader/keys/auto/db.auth && echo MENU-ENROLL; \
+xctl boot-menu 5 && grep -qx timeout.5 \$L && echo MENU-5S; \
+xctl boot-menu hidden && grep -qx timeout.menu-hidden \$L && test -e /etc/xeeonos/boot-menu && echo MENU-HIDDEN; \
+xctl boot-menu default && echo timeout 0 > \$L && systemctl restart xeeonos-boot-menu.service && grep -qx timeout.2 \$L && grep -qx editor.no \$L && echo MENU-RESTORED; \
+xctl boot-menu 99 || echo MENU-REFUSED'" \
     --expect "MENU-2S" \
     --expect "MENU-ENROLL" \
     --expect "MENU-5S" \
     --expect "MENU-HIDDEN" \
     --expect "MENU-RESTORED" \
     --expect "MENU-REFUSED" \
-    out/disk.raw out/serial-base.log
+    out/disk.raw out/serial-base-boot-menu.log

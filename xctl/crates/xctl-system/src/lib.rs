@@ -2,6 +2,7 @@
 //! encryption, network, firewall, SSH server, disk health, status, report,
 //! packages.
 
+pub mod bootmenu;
 pub mod encryption;
 pub mod firewall;
 pub mod health;

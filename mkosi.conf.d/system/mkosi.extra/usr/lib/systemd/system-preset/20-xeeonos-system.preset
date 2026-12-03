@@ -1,5 +1,7 @@
 # Services of the installed system (not of the live ISO), enabled by default.
 enable xeeonos-firewall.service
+# The boot menu: loader.conf as XeeonOS wants it (docs/boot-menu.md).
+enable xeeonos-boot-menu.service
 enable xeeonos-update-check.timer
 enable xeeonos-scrub.timer
 # Disk health (Btrfs errors, SMART), daily.

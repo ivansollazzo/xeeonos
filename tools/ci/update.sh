@@ -35,9 +35,16 @@ tools/boot-test.sh --http out/manifest-only "${keyring[@]}" \
     out/disk.raw out/serial-1b-check.log
 echo "::endgroup::"
 
-echo "::group::2. Update to the next version over HTTP"
-tools/boot-test.sh --http build/update-next "${keyring[@]}" --run "$update" \
+echo "::group::2. Update to the next version over HTTP (with the status file of the app)"
+# As the app Aggiornamento XeeonOS follows it (xeeonos-update.service sets
+# XCTL_STATUS): the status file is sampled while it runs.
+tools/boot-test.sh --http build/update-next "${keyring[@]}" \
+    --run "/bin/sh -c 'systemctl start network-online.target && { (while sleep 0.5; do cat /run/xctl-status 2>/dev/null; done) > /run/status-samples & XCTL_STATUS=/run/xctl-status /usr/bin/xctl update --from http://10.0.2.2:8080 --keyring /run/credentials/@system/xctl.keyring; sed s,^,STATUS-, /run/xctl-status; grep percent= /run/status-samples | tail -n 1 | sed s,^,LASTPCT-,; grep -q phase=install /run/status-samples && echo SAW-INSTALL; }'" \
     --expect "XeeonOS $NEXT is installed" \
+    --expect "STATUS-phase=done" \
+    --expect "STATUS-version=$NEXT" \
+    --expect "LASTPCT-percent=[1-9][0-9]*" \
+    --expect "SAW-INSTALL" \
     out/disk.raw out/serial-2-update.log
 echo "::endgroup::"
 

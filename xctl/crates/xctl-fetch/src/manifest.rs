@@ -85,19 +85,24 @@ pub fn fetch_files(source: &Source, dir: &Path, names: &[String]) -> Result<()> 
         Source::Oci(reference) => {
             println!("Downloading {reference}...");
             let artifact = oci::Artifact::open(reference)?;
+            progress::downloads_begin(names.iter().filter_map(|n| artifact.size(n)).sum());
             for name in names {
                 artifact.download(name, &dir.join(name))?;
             }
         }
         Source::Http(base) => {
             println!("Downloading from {base}...");
-            for name in names {
+            let sizes: Vec<Option<u64>> = names
+                .iter()
+                .map(|name| {
+                    progress::watching()
+                        .then(|| remote_size(&format!("{base}/{name}")))
+                        .flatten()
+                })
+                .collect();
+            progress::downloads_begin(sizes.iter().flatten().sum());
+            for (name, size) in names.iter().zip(sizes) {
                 let url = format!("{base}/{name}");
-                let size = if progress::watching() {
-                    remote_size(&url)
-                } else {
-                    None
-                };
                 download_large(&url, &dir.join(name), &[], size)?;
             }
         }

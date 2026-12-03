@@ -70,10 +70,13 @@ writes in `/etc` wins.
 `xctl update` installs the newest version of the system's channel into the
 free `/usr` slot; it starts at the next restart. Updates are published to
 `ghcr.io/ivansollazzo/xeeonos` and signed. See [docs/updates.md](docs/updates.md).
+On the desktop, the app Aggiornamento XeeonOS (`apps/update`) notifies a new
+version and installs it with a progress bar ([docs/update-app.md](docs/update-app.md)).
 
 A new version gets 3 attempts to start; if they all fail, the previous version
 starts again by itself. `xctl rollback` goes back on request. See
-[docs/rollback.md](docs/rollback.md).
+[docs/rollback.md](docs/rollback.md). The boot menu is shown for 2 seconds at
+power on (`xctl boot-menu` changes it, [docs/boot-menu.md](docs/boot-menu.md)).
 
 Every push and pull request runs the same chain of jobs in GitHub Actions,
 each starting only if the previous one passed: `xctl` (format, lint, unit
@@ -130,7 +133,8 @@ product: please report problems with XeeonOS
 ## Roadmap
 
 0. **Foundations**: mkosi base on Arch, CI, live ISO. *(done)*
-1. *(in progress)* A/B `/usr` partitions with dm-verity, `systemd-sysupdate`, automatic rollback, installer.
-2. GNOME desktop and speed work.
-3. `.xapp` applications in `/Applications`.
-4. Public release 0.1.
+1. **Immutable system**: A/B `/usr` partitions with dm-verity, `systemd-sysupdate`, automatic rollback, installer, Recovery, Secure Boot and TPM. *(done)*
+2. **Desktop**: GNOME, Flatpak, system extensions. *(done)*
+3. **Releases**: `testing` and `stable` channels, versions `YY.MM.S`. *(done: 26.12.1)*
+4. Next: boot menu on real hardware, delta updates, security checks, branding.
+5. `.xapp` applications: optional extension on testing, development paused.

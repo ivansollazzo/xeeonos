@@ -2,7 +2,7 @@
 # The base services of the installed system, on a fresh disk: swap in
 # compressed memory and the swap file, the out-of-memory guard, the firewall,
 # the scheduled jobs, disk health, crash logs, firmware updates and the bug
-# report.
+# report; the boot menu (loader.conf written by XeeonOS, xctl boot-menu).
 # (No double quotes in the command: it goes inside systemd.run="...".)
 # (systemd.run= replaces the boot target: sysinit.target is reached, so zram
 # and the firewall are up; timers are only checked as enabled.)
@@ -42,3 +42,22 @@ xctl report && tar --zstd -tf /var/tmp/xeeonos-report-*.tar.zst | grep -c .txt |
     --expect "HAS-FWUPD" \
     --expect "REPORT-FILES-18" \
     out/disk.raw out/serial-base.log
+
+# The boot menu, in a second start of the same disk (the kernel command line,
+# which carries the test command, has a size limit).
+tools/boot-test.sh \
+    --run "/bin/sh -c '\
+L=\$(bootctl -p)/loader/loader.conf; systemctl start xeeonos-boot-menu.service; \
+grep -qx timeout.2 \$L && grep -qx editor.no \$L && echo MENU-2S; \
+grep -qx secure-boot-enroll.force \$L && test -e \$(bootctl -p)/loader/keys/auto/db.auth && echo MENU-ENROLL; \
+xctl boot-menu 5 && grep -qx timeout.5 \$L && echo MENU-5S; \
+xctl boot-menu hidden && grep -qx timeout.menu-hidden \$L && test -e /etc/xeeonos/boot-menu && echo MENU-HIDDEN; \
+xctl boot-menu default && echo timeout 0 > \$L && systemctl restart xeeonos-boot-menu.service && grep -qx timeout.2 \$L && grep -qx editor.no \$L && echo MENU-RESTORED; \
+xctl boot-menu 99 || echo MENU-REFUSED'" \
+    --expect "MENU-2S" \
+    --expect "MENU-ENROLL" \
+    --expect "MENU-5S" \
+    --expect "MENU-HIDDEN" \
+    --expect "MENU-RESTORED" \
+    --expect "MENU-REFUSED" \
+    out/disk.raw out/serial-base-boot-menu.log

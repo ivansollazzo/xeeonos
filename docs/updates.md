@@ -52,7 +52,9 @@ version installs nothing. `--check` stops after the version check.
 Before writing the new version, `xctl update` takes a snapshot of the
 settings and users' files ([snapshots.md](snapshots.md)). A timer runs
 `xctl update --check` every day and `xctl status` and the login message say
-when a new version is available ([maintenance.md](maintenance.md)).
+when a new version is available ([maintenance.md](maintenance.md)). On the
+GNOME desktop a notification says so too, and the app Aggiornamento XeeonOS
+installs it with a progress bar ([update-app.md](update-app.md)).
 
 ## Channels and versions
 
@@ -128,7 +130,7 @@ with `SHA256SUMS` signed by the update signing key (`SHA256SUMS.gpg`):
 GitHub takes files up to 2 GiB: a bigger network ISO would not be published
 (the run shows a warning); it stays in the run's artifact `xeeonos-iso-net`.
 
-**Arch snapshots are chosen by hand.** Actions → **Nuovo snapshot** → Run
+**Arch snapshots are chosen by hand.** Actions → **Update Arch snapshot** → Run
 workflow (`.github/workflows/snapshot.yml`): the branch (testing)
 and a date (empty: the newest). It opens a pull request with
 the Arch news and the packages that change; merge it when it is green.

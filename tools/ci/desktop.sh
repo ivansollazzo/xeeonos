@@ -71,7 +71,7 @@ runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
 session_env=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
     systemctl --user show-environment)
 echo "$session_env" | grep '^GSETTINGS_SCHEMA_DIR=' | sed s,^,ENV-,
-for app in gnome-software simple-scan; do
+for app in gnome-software simple-scan xeeonos-update; do
     runuser -u test -- env $(echo "$session_env" | grep -E \
         '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|GSETTINGS_SCHEMA_DIR|XDG_DATA_DIRS)=') \
         timeout 20 "$app" >/tmp/$app.log 2>&1
@@ -83,6 +83,22 @@ for app in gnome-software simple-scan; do
         sed "s,^,DIAG-$app: ," /tmp/$app.log | tail -20
     fi
 done
+# Aggiornamento XeeonOS (docs/update-app.md): the notification of a new
+# version is on in the user's session (its path unit watches); an administrator in the session may start
+# the update without a password (polkit), checked for the session's
+# GNOME Shell; the update service writes its status file (here from a
+# source that does not exist: it fails and says why).
+runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+    systemctl --user is-active xeeonos-update-notify.path | sed s,^,NOTIFY-,
+pkcheck --action-id org.freedesktop.systemd1.manage-units \
+    --process "$(pgrep -u test -x gnome-shell | head -n 1)" \
+    --detail unit xeeonos-update.service --detail verb start && echo POLKIT-update-allowed
+mkdir -p /run/systemd/system/xeeonos-update.service.d
+printf '[Service]\nExecStart=\nExecStart=/usr/bin/xctl update --from /nonexistent\n' \
+    > /run/systemd/system/xeeonos-update.service.d/test.conf
+systemctl daemon-reload
+systemctl start xeeonos-update.service
+sed s,^,UPDSTATUS-, /run/xeeonos-update/status
 # The GNOME services and helpers of the module are there (also Users and
 # Online Accounts of Settings: accountsservice, gnome-online-accounts; the
 # data of Contacts and Calendar: evolution-data-server).
@@ -135,6 +151,11 @@ TIMEOUT=900 tools/boot-test.sh \
     --expect "ENV-GSETTINGS_SCHEMA_DIR=/run/xeeonos/gsettings" \
     --expect "APP-gnome-software-starts" \
     --expect "APP-simple-scan-starts" \
+    --expect "APP-xeeonos-update-starts" \
+    --expect "NOTIFY-active" \
+    --expect "POLKIT-update-allowed" \
+    --expect "UPDSTATUS-phase=failed" \
+    --expect "UPDSTATUS-detail=/nonexistent has no SHA256SUMS" \
     --expect "GNOME-missing: none" \
     --expect "SWITCHEROO-active" \
     --expect "HIDDEN-root" \

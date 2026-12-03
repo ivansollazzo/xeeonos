@@ -1,0 +1,15 @@
+#!/bin/bash
+# Compile Aggiornamento XeeonOS (apps/update, GTK 4 + libadwaita) and install
+# it into the image, with its menu entry and D-Bus activation.
+# --locked: exactly the crates pinned in apps/update/Cargo.lock.
+set -euo pipefail
+
+export CARGO_HOME=/var/tmp/cargo-home
+target=${BUILDDIR:-/var/tmp}/xeeonos-update-target
+app=$SRCDIR/apps/update
+
+cargo build --release --locked --manifest-path "$app/Cargo.toml" --target-dir "$target"
+install -Dm0755 "$target/release/xeeonos-update" "$DESTDIR/usr/bin/xeeonos-update"
+id=io.github.ivansollazzo.XeeonosUpdate
+install -Dm0644 "$app/data/$id.desktop" "$DESTDIR/usr/share/applications/$id.desktop"
+install -Dm0644 "$app/data/$id.service" "$DESTDIR/usr/share/dbus-1/services/$id.service"

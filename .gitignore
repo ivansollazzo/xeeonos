@@ -8,4 +8,5 @@ mkosi.workspace/
 out/
 *.iso
 xctl/target/
+apps/*/target/
 __pycache__/

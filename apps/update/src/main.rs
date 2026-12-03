@@ -906,6 +906,8 @@ fn finished(s: &Status, kind: Kind) -> Option<State> {
 fn phase_text(s: &Status) -> String {
     match (s.phase.as_str(), item_text(&s.item)) {
         ("check", _) => tr("Checking the version…"),
+        // A delta update: which parts of the new version are already here.
+        ("prepare", _) => tr("Comparing with the installed version…"),
         ("download", Some(item)) => tr("Downloading {item}…").replace("{item}", &item),
         ("download", None) => tr("Downloading…"),
         ("verify", _) => tr("Checking the files…"),

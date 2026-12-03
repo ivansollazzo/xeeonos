@@ -168,6 +168,9 @@ msgstr "Salvato"
 msgid "Checking the version…"
 msgstr "Controllo della versione…"
 
+msgid "Comparing with the installed version…"
+msgstr "Confronto con la versione installata…"
+
 msgid "Downloading {item}…"
 msgstr "Download di {item}…"
 

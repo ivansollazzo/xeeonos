@@ -65,7 +65,8 @@ preferences ──StartUnit──> xeeonos-update-channel@<stable|testing>.servi
   `XCTL_STATUS` names it (never half-written), one `key=value` per line:
 
   ```text
-  phase=download        check, download, verify, install, done,
+  phase=download        check, prepare (delta update: comparing with the
+                        running /usr), download, verify, install, done,
                         up-to-date, waiting (extensions not published yet), failed
   version=26.12.2
   percent=48            downloads only

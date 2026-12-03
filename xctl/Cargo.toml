@@ -6,6 +6,8 @@
 #   xctl-fetch       getting files: registry (OCI), web, directory, checked
 #                    against the signed manifest
 #   xctl-extensions  system extensions (xctl extensions)
+#   xctl-delta       the /usr image in content-defined chunks (delta updates;
+#                    also used by tools/mkdelta in the build)
 #   xctl-update      updates and channels (xctl update, xctl channel)
 #   xctl-system      everything else: install, setup, recovery, encryption,
 #                    network, firewall, SSH, health, status, report
@@ -24,8 +26,11 @@ publish = false
 [workspace.dependencies]
 # Reading the JSON answers of the container registry (OCI manifests).
 serde_json = "1"
+# SHA-256 of the chunks of the /usr image (delta updates, xctl-delta).
+sha2 = "0.11"
 xctl-core = { path = "crates/xctl-core" }
 xctl-fetch = { path = "crates/xctl-fetch" }
+xctl-delta = { path = "crates/xctl-delta" }
 xctl-extensions = { path = "crates/xctl-extensions" }
 xctl-update = { path = "crates/xctl-update" }
 xctl-system = { path = "crates/xctl-system" }

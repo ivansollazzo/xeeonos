@@ -181,6 +181,9 @@ msgstr ""
 msgid "Checking the version…"
 msgstr ""
 
+msgid "Comparing with the installed version…"
+msgstr ""
+
 msgid "Downloading {item}…"
 msgstr ""
 

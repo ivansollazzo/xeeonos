@@ -69,7 +69,8 @@ writes in `/etc` wins.
 
 `xctl update` installs the newest version of the system's channel into the
 free `/usr` slot; it starts at the next restart. Updates are published to
-`ghcr.io/ivansollazzo/xeeonos` and signed. See [docs/updates.md](docs/updates.md).
+`ghcr.io/ivansollazzo/xeeonos` and signed; only the parts of `/usr` that
+changed are downloaded (delta updates). See [docs/updates.md](docs/updates.md).
 On the desktop, the app XeeonOS Updates (`apps/update`, "Aggiornamenti
 XeeonOS" in Italian) notifies a new version, or new builds of the system
 extensions, and installs them with a progress bar
@@ -138,5 +139,5 @@ product: please report problems with XeeonOS
 1. **Immutable system**: A/B `/usr` partitions with dm-verity, `systemd-sysupdate`, automatic rollback, installer, Recovery, Secure Boot and TPM. *(done)*
 2. **Desktop**: GNOME, Flatpak, system extensions. *(done)*
 3. **Releases**: `testing` and `stable` channels, versions `YY.MM.S`. *(done: 26.12.1)*
-4. Next: boot menu on real hardware, delta updates, security checks, branding.
+4. Next: boot menu on real hardware, security checks, branding. *(delta updates: done)*
 5. `.xapp` applications: optional extension on testing, development paused.

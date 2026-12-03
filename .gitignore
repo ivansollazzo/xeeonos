@@ -10,3 +10,4 @@ out/
 xctl/target/
 apps/*/target/
 __pycache__/
+tools/mkdelta/target/

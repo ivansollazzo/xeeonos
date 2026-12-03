@@ -143,8 +143,11 @@ In ordine (deciso il 3 dicembre 2026):
    sole estensioni di sistema, preferenze canale e intervallo, inglese +
    italiano, password sempre chiesta; [update-app.md](update-app.md)). Più
    avanti: una pagina in Impostazioni di GNOME.
-3. **Aggiornamenti delta**: oggi ogni aggiornamento scarica circa 1,7 GB;
-   con `zstd --patch-from` in CI e in `xctl update` molto meno.
+3. **Aggiornamenti delta**: fatti. `xctl update` scarica solo i pezzi di
+   `/usr` che mancano (circa 130-270 MB invece di 1,7 GB con lo stesso
+   snapshot, circa 550 MB con uno snapshot nuovo) e, se qualcosa non va,
+   scarica l'immagine intera come prima ([updates.md](updates.md#delta-updates)).
+   Le build precedenti continuano a scaricare l'immagine intera.
 4. **Controllo sicurezza**: ogni notte, contro security.archlinux.org; avvisa
    (o apre la PR dello snapshot) quando un pacchetto di XeeonOS ha una falla
    grave.

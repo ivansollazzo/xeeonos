@@ -20,8 +20,10 @@ export GNUPGHOME=$RUNNER_TEMP/test-gnupg
 mkdir -m 700 "$GNUPGHOME"
 gpg --batch --passphrase '' --quick-gen-key "XeeonOS CI test key" ed25519 sign 1d
 gpg --export > "$RUNNER_TEMP/test-keyring.gpg"
-gpg --batch --yes --local-user "XeeonOS CI test key" --detach-sign \
-    --output build/update-next/SHA256SUMS.gpg build/update-next/SHA256SUMS
+for manifest in SHA256SUMS SHA256SUMS.delta; do   # (.delta: the chunks, delta updates)
+    gpg --batch --yes --local-user "XeeonOS CI test key" --detach-sign \
+        --output "build/update-next/$manifest.gpg" "build/update-next/$manifest"
+done
 keyring=(--credential "xctl.keyring=$RUNNER_TEMP/test-keyring.gpg")
 
 echo "::group::1. Keys enrolled, Secure Boot on; password and TPM unlock on"

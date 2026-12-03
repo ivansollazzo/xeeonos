@@ -10,8 +10,10 @@ export GNUPGHOME=$RUNNER_TEMP/test-gnupg
 mkdir -m 700 "$GNUPGHOME"
 gpg --batch --passphrase '' --quick-gen-key "XeeonOS CI test key" ed25519 sign 1d
 gpg --export > "$RUNNER_TEMP/test-keyring.gpg"
-gpg --batch --yes --local-user "XeeonOS CI test key" --detach-sign \
-    --output build/update-next/SHA256SUMS.gpg build/update-next/SHA256SUMS
+for manifest in SHA256SUMS SHA256SUMS.delta; do   # (.delta: the chunks, delta updates)
+    gpg --batch --yes --local-user "XeeonOS CI test key" --detach-sign \
+        --output "build/update-next/$manifest.gpg" "build/update-next/$manifest"
+done
 keyring=(--credential "xctl.keyring=$RUNNER_TEMP/test-keyring.gpg")
 # systemd.run= replaces the boot target, so the normal services (network
 # included) are not started: start the network first.
@@ -22,6 +24,11 @@ check="/bin/sh -c 'systemctl start network-online.target && /usr/bin/xctl update
 # (it would fail here).
 mkdir -p out/manifest-only
 cp build/update-next/SHA256SUMS build/update-next/SHA256SUMS.gpg out/manifest-only/
+# The next version without its chunks: delta updates must fall back to the
+# whole image (links, not copies: the files are large).
+mkdir -p out/update-no-delta
+cp -l build/update-next/* out/update-no-delta/
+rm out/update-no-delta/*.chunks
 
 echo "::group::1. First boot, sealed /usr"
 fresh_disk
@@ -35,16 +42,21 @@ tools/boot-test.sh --http out/manifest-only "${keyring[@]}" \
     out/disk.raw out/serial-1b-check.log
 echo "::endgroup::"
 
-echo "::group::2. Update to the next version over HTTP (with the status file of the app)"
-# As the app Aggiornamento XeeonOS follows it (xeeonos-update.service sets
-# XCTL_STATUS): the status file is sampled while it runs.
+echo "::group::2. Delta update to the next version over HTTP (with the status file of the app)"
+# Only the chunks of /usr the running version does not have are downloaded
+# (the next version is built from the same packages: few). As the app
+# XeeonOS Updates follows it (xeeonos-update.service sets XCTL_STATUS): the
+# status file is sampled while it runs.
 tools/boot-test.sh --http build/update-next "${keyring[@]}" \
-    --run "/bin/sh -c 'systemctl start network-online.target && { (while sleep 0.5; do cat /run/xctl-status 2>/dev/null; done) > /run/status-samples & XCTL_STATUS=/run/xctl-status /usr/bin/xctl update --from http://10.0.2.2:8080 --keyring /run/credentials/@system/xctl.keyring; sed s,^,STATUS-, /run/xctl-status; grep percent= /run/status-samples | tail -n 1 | sed s,^,LASTPCT-,; grep -q phase=install /run/status-samples && echo SAW-INSTALL; }'" \
+    --run "/bin/sh -c 'systemctl start network-online.target && { (while sleep 0.5; do cat /run/xctl-status 2>/dev/null; done) > /run/status-samples & XCTL_STATUS=/run/xctl-status /usr/bin/xctl update --from http://10.0.2.2:8080 --keyring /run/credentials/@system/xctl.keyring; sed s,^,STATUS-, /run/xctl-status; grep percent= /run/status-samples | tail -n 1 | sed s,^,LASTPCT-,; grep -q phase=install /run/status-samples && echo SAW-INSTALL; grep -q phase=prepare /run/status-samples && echo SAW-PREPARE; }'" \
+    --expect "Delta update: [0-9]+ of [0-9]+ MiB of /usr already here" \
+    --expect "Delta update: the new /usr image is complete and verified" \
     --expect "XeeonOS $NEXT is installed" \
     --expect "STATUS-phase=done" \
     --expect "STATUS-version=$NEXT" \
     --expect "LASTPCT-percent=[1-9][0-9]*" \
     --expect "SAW-INSTALL" \
+    --expect "SAW-PREPARE" \
     out/disk.raw out/serial-2-update.log
 echo "::endgroup::"
 
@@ -85,9 +97,11 @@ echo "::endgroup::"
 # A version turned off (by a rollback, or after failing to start) is not
 # offered again by the daily check, but `xctl update` installs it again,
 # writing it from scratch (the copy on the disk may be damaged).
+# (Without its chunks: the whole image is downloaded instead.)
 echo "::group::5b. Turned off: not offered by the check, installed again by xctl update"
-tools/boot-test.sh --http build/update-next "${keyring[@]}" --run "$check" \
+tools/boot-test.sh --http out/update-no-delta "${keyring[@]}" --run "$check" \
     --expect "XeeonOS $NEXT is turned off on this computer" \
+    --expect "Delta update not possible \(.*\): downloading the whole image" \
     --expect "The copy of XeeonOS $NEXT on this computer was removed" \
     --expect "XeeonOS $NEXT is installed" \
     out/disk.raw out/serial-5b-reinstall.log

@@ -14,6 +14,13 @@ One directory of files per version, built by CI with `tools/mkupdate.sh`:
 | `xeeonos_<v>.usr-x86-64.<uuid>.raw.zst` | the `/usr` partition (erofs) |
 | `xeeonos_<v>.usr-x86-64-verity.<uuid>.raw.zst` | its dm-verity hash tree |
 | `SHA256SUMS`, `SHA256SUMS.gpg` | manifest and its GnuPG signature |
+| `xeeonos_<v>.usr-x86-64.<uuid>.raw.chunks` | the same `/usr` in chunks, for delta updates |
+| `xeeonos_<v>.usr-x86-64.<uuid>.raw.chunks-index` | the list of the chunks |
+| `SHA256SUMS.delta`, `SHA256SUMS.delta.gpg` | manifest of the chunks and its signature |
+
+The chunks have a manifest of their own because builds from before delta
+updates download every file `SHA256SUMS` lists: they keep downloading the
+whole image, as before, without the chunks.
 
 ## Where updates come from
 
@@ -48,6 +55,43 @@ the manifest lists, checks their hashes, and only then runs
 `systemd-sysupdate`, which writes them into the free slot
 (`/usr/lib/sysupdate.d/`). Updates only move forward: a channel with an older
 version installs nothing. `--check` stops after the version check.
+
+## Delta updates
+
+Most of `/usr` does not change from one version to the next, so `xctl
+update` downloads only what is new (`xctl/crates/xctl-update/src/delta.rs`):
+
+1. The build (`tools/mkupdate.sh` → `tools/mkdelta`) cuts the `/usr` image
+   into content-defined chunks (FastCDC, 16 to 256 KiB, 64 KiB on average,
+   `xctl/crates/xctl-delta`): the same files give the same chunks even when
+   everything around them moved. It publishes every different chunk once,
+   each compressed on its own (zstd -19), one after the other in `.chunks`,
+   and their list in `.chunks-index`: the sha256 and length of every chunk
+   in the order of the image, where it is in `.chunks`, and the sha256 of
+   the whole image. `SHA256SUMS.delta` (signed) holds the hash of both.
+2. `xctl update` checks the signature of `SHA256SUMS.delta`, downloads the
+   index and checks its hash, then cuts the running `/usr` the same way. It
+   reads it through its dm-verity device, so what it reads is checked by
+   the kernel. The app shows "Comparing with the installed version…".
+3. The chunks it does not have are downloaded as HTTP ranges of `.chunks`
+   (neighbouring ones in one range, up to 16 MiB; all with one curl
+   connection). From the registry, the address of the CDN behind it is
+   asked once every 200 ranges.
+4. The new image is rebuilt as `xeeonos_<v>.usr-x86-64.<uuid>.raw` (not
+   compressed, zeros left as holes), each downloaded chunk checked against
+   the index, and the whole image against the signed sha256. Then
+   `systemd-sysupdate` writes it as usual (`20-usr.transfer` takes `.raw`
+   as well as `.raw.zst`). The verity partition and the kernel are always
+   downloaded whole (small, and they change entirely).
+
+Anything that goes wrong (no chunks published, a server that does not send
+parts of files, a hash that does not match, more than 80% of the image to
+download anyway) makes it say why and download the whole image, as before.
+`Delta=no` in `/etc/xeeonos/update.conf` turns delta updates off.
+
+Measured on real images: an update within one Arch snapshot downloads
+134 to 270 MiB instead of about 1750 MiB; a new Arch snapshot about 550 to
+580 MiB.
 
 Before writing the new version, `xctl update` takes a snapshot of the
 settings and users' files ([snapshots.md](snapshots.md)). A timer runs

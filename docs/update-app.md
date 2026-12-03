@@ -54,8 +54,8 @@ app <── reads the status file twice a second
   ```
 
 - **The notification** is a user service (`xeeonos-update-notify.path`
-  watches `update-available`; `.service` also runs at login), enabled for
-  every user. The last version notified is kept in
+  watches `update-available`; `.service` also runs at login), started with
+  every GNOME session (`graphical-session.target.wants`). The last version notified is kept in
   `~/.local/share/xeeonos/update-notified`.
 
 The texts are in Italian for now (translations later). Later: a page in

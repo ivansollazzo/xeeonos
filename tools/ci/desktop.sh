@@ -84,13 +84,12 @@ for app in gnome-software simple-scan xeeonos-update; do
     fi
 done
 # Aggiornamento XeeonOS (docs/update-app.md): the notification of a new
-# version is on for the user; an administrator in the session may start
+# version is on in the user's session (its path unit watches); an administrator in the session may start
 # the update without a password (polkit), checked for the session's
 # GNOME Shell; the update service writes its status file (here from a
 # source that does not exist: it fails and says why).
 runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
-    systemctl --user is-enabled xeeonos-update-notify.path xeeonos-update-notify.service \
-    | sed s,^,NOTIFY-,
+    systemctl --user is-active xeeonos-update-notify.path | sed s,^,NOTIFY-,
 pkcheck --action-id org.freedesktop.systemd1.manage-units \
     --process "$(pgrep -u test -x gnome-shell | head -n 1)" \
     --detail unit xeeonos-update.service --detail verb start && echo POLKIT-update-allowed
@@ -153,7 +152,7 @@ TIMEOUT=900 tools/boot-test.sh \
     --expect "APP-gnome-software-starts" \
     --expect "APP-simple-scan-starts" \
     --expect "APP-xeeonos-update-starts" \
-    --expect "NOTIFY-enabled" \
+    --expect "NOTIFY-active" \
     --expect "POLKIT-update-allowed" \
     --expect "UPDSTATUS-phase=failed" \
     --expect "UPDSTATUS-detail=/nonexistent has no SHA256SUMS" \

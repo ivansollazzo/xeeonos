@@ -300,7 +300,9 @@ fn try_rebuild(
 /// The device the running /usr is read from (its dm-verity device).
 fn running_usr() -> Result<PathBuf> {
     let dev = output("findmnt", &["--noheadings", "--output", "SOURCE", "/usr"])?;
-    let dev = dev.trim();
+    // With system extensions merged, an overlay ("sysext") is mounted on top
+    // of /usr: the first line is the image itself.
+    let dev = dev.lines().next().unwrap_or_default().trim();
     if !dev.starts_with("/dev/") {
         return Err(err("/usr is not on a partition of its own"));
     }

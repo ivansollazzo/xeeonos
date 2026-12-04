@@ -25,6 +25,17 @@ const HEIGHT: &str = "22";
 const WIDTH: &str = "76";
 const LIST_HEIGHT: &str = "12";
 
+/// The height of a window for `text`: its lines (long ones wrap inside the
+/// 76 columns) plus `extra` for the frame, the buttons and an entry, so that
+/// nothing is cut off; at most a 24-line screen.
+fn height(text: &str, extra: usize) -> String {
+    let lines: usize = text
+        .lines()
+        .map(|l| l.chars().count().div_ceil(70).max(1))
+        .sum();
+    (lines + extra).clamp(8, 24).to_string()
+}
+
 /// Is there a person at a terminal to answer? Without one, commands must be
 /// given their answers as options (tests, scripts).
 pub fn interactive() -> bool {
@@ -37,15 +48,31 @@ fn whiptail(args: &[&str]) -> Result<Option<String>> {
     if !interactive() {
         return Err(err("no terminal to ask on (give the answers as options)"));
     }
+    // whiptail takes any argument that starts with '-' for an option, even
+    // a text ("- Secure Boot: off", "-- Done"): those get a space in front.
+    let args: Vec<String> = args
+        .iter()
+        .map(|a| {
+            if a.starts_with('-') && a.contains(char::is_whitespace) {
+                format!(" {a}")
+            } else {
+                a.to_string()
+            }
+        })
+        .collect();
     let out = Command::new("whiptail")
         .env("NEWT_COLORS", COLORS)
         .args(["--backtitle", BACKTITLE])
-        .args(args)
+        .args(&args)
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::piped())
         .output()
         .map_err(|e| err(format!("cannot run whiptail: {e}")))?;
+    let errors = String::from_utf8_lossy(&out.stderr);
+    if errors.contains("unknown option") || errors.contains("bad parameter") {
+        return Err(err(format!("whiptail: {}", errors.trim())));
+    }
     match out.status.code() {
         Some(0) => Ok(Some(
             String::from_utf8_lossy(&out.stderr).trim().to_string(),
@@ -76,6 +103,7 @@ pub fn menu(
 
 /// A line of text, pre-filled with `init`.
 pub fn input(title: &str, text: &str, init: &str) -> Result<Option<String>> {
+    let h = height(text, 8);
     whiptail(&[
         "--title",
         title,
@@ -85,7 +113,7 @@ pub fn input(title: &str, text: &str, init: &str) -> Result<Option<String>> {
         "Back",
         "--inputbox",
         text,
-        "12",
+        &h,
         WIDTH,
         init,
     ])
@@ -114,13 +142,14 @@ pub fn yes_no(title: &str, text: &str, default_no: bool) -> Result<bool> {
     if default_no {
         args.push("--defaultno");
     }
-    args.extend(["--yesno", text, "14", WIDTH]);
+    let h = height(text, 7);
+    args.extend(["--yesno", text, &h, WIDTH]);
     Ok(whiptail(&args)?.is_some())
 }
 
 /// A message with an OK button.
 pub fn message(title: &str, text: &str) -> Result<()> {
-    whiptail(&["--title", title, "--msgbox", text, "16", WIDTH])?;
+    whiptail(&["--title", title, "--msgbox", text, &height(text, 7), WIDTH])?;
     Ok(())
 }
 
@@ -131,7 +160,7 @@ pub fn working(title: &str, text: &str) {
         let _ = Command::new("whiptail")
             .env("NEWT_COLORS", COLORS)
             .args(["--backtitle", BACKTITLE, "--title", title])
-            .args(["--infobox", text, "8", WIDTH])
+            .args(["--infobox", text, &height(text, 4), WIDTH])
             .status();
     } else {
         println!("{text}");

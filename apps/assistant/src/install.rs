@@ -665,7 +665,7 @@ fn disk_page(i: &RInst) -> adw::NavigationPage {
             .build();
         list.append(&row);
     }
-    if i.ctx.tour
+    if i.ctx.prefill()
         && let Some(f) = &first
     {
         f.set_active(true);
@@ -904,7 +904,7 @@ fn summary_page(i: &RInst, v: &Value) -> adw::NavigationPage {
         let b = button.clone();
         let want = name.clone();
         entry.connect_changed(move |e| b.set_sensitive(e.text().trim() == want));
-        if i.ctx.tour {
+        if i.ctx.prefill() {
             entry.set_text(&name);
         }
     }

@@ -9,7 +9,8 @@
 # (systemd.run=) and an unattended setup (credential xeeonos.setup).
 # xeeonos.assistant-tour: the pages step by themselves, their names on the
 # serial console (CI screenshots); then /run/xeeonos-assistant/tour-done,
-# and the live ISO powers off.
+# and the live ISO powers off. xeeonos.assistant-drive: the same, but the
+# pages' buttons are pressed (see below).
 mode=$1
 
 text() {
@@ -26,6 +27,9 @@ has() { case " $cmdline " in *" $1 "* | *" $1="*) return 0 ;; esac; return 1; }
 
 tour=""
 has xeeonos.assistant-tour && tour=--tour
+# xeeonos.assistant-drive: the main button of every page is pressed by
+# itself (CI: a whole installation and setup through the windows).
+has xeeonos.assistant-drive && tour=--drive
 [ -n "$tour" ] || ! has systemd.run || text
 has xeeonos.text && text
 if [ "$mode" = setup ] && [ -n "$CREDENTIALS_DIRECTORY" ] &&

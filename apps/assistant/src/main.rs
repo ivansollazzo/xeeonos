@@ -77,9 +77,13 @@ fn main() {
     };
     let tour =
         args.iter().any(|a| a == "--tour") || std::env::var_os("XEEONOS_ASSISTANT_TOUR").is_some();
+    // --drive: press the main button of every page by itself, with test
+    // answers (CI: a whole installation and setup through the windows).
+    let drive = args.iter().any(|a| a == "--drive");
     eprintln!(
-        "XeeonOS Assistant: starting ({mode:?}{})",
-        if tour { ", tour" } else { "" }
+        "XeeonOS Assistant: starting ({mode:?}{}{})",
+        if tour { ", tour" } else { "" },
+        if drive { ", drive" } else { "" }
     );
 
     let app = adw::Application::builder()
@@ -98,7 +102,7 @@ fn main() {
                 gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
             );
         }
-        let ctx = Ctx::new(app, mode, tour);
+        let ctx = Ctx::new(app, mode, tour, drive);
         add_actions(&ctx);
         match mode {
             Mode::Install => install::start(&ctx),

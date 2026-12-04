@@ -37,6 +37,8 @@ pub struct Ctx {
     /// Step through the pages by themselves (CI screenshots); nothing is
     /// changed on the computer.
     pub tour: bool,
+    /// Press the main button of every page by itself (CI): the real flow.
+    pub drive: bool,
     pub exit: Cell<i32>,
     large_text: Cell<bool>,
     contrast: RefCell<Option<gtk::CssProvider>>,
@@ -48,7 +50,7 @@ pub struct Ctx {
 pub type Rcx = Rc<Ctx>;
 
 impl Ctx {
-    pub fn new(app: &adw::Application, mode: Mode, tour: bool) -> Rcx {
+    pub fn new(app: &adw::Application, mode: Mode, tour: bool, drive: bool) -> Rcx {
         let nav = adw::NavigationView::new();
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&nav));
@@ -68,6 +70,7 @@ impl Ctx {
             toasts,
             mode,
             tour,
+            drive,
             exit: Cell::new(EXIT_CLOSED),
             large_text: Cell::new(false),
             contrast: RefCell::new(None),
@@ -106,7 +109,15 @@ impl Ctx {
     fn announce(&self, page: &adw::NavigationPage) {
         if let Some(tag) = page.tag() {
             say(&format!("ASSISTANT-PAGE {tag}"));
+            if self.drive {
+                drive(self, page, &tag);
+            }
         }
+    }
+
+    /// Test answers on the pages: in a tour and when driven.
+    pub fn prefill(&self) -> bool {
+        self.tour || self.drive
     }
 
     /// The header of every page: its title, the step, and on the right
@@ -582,6 +593,70 @@ pub fn power(action: &str) {
         &["systemctl".as_ref(), action.as_ref()],
         gio::SubprocessFlags::NONE,
     );
+}
+
+/// Driven (CI): a few seconds after a page appears, press its main button
+/// (suggested or destructive), or else activate its first row (a choice
+/// such as "Erase a disk"). The last page ends the app; an error page too.
+fn drive(ctx: &Ctx, page: &adw::NavigationPage, tag: &str) {
+    let app = ctx.app.clone();
+    let install = ctx.mode == Mode::Install;
+    let page = page.downgrade();
+    let tag = tag.to_string();
+    glib::timeout_add_local_once(Duration::from_secs(4), move || {
+        let Some(page) = page.upgrade() else { return };
+        match tag.as_str() {
+            // Installed: not "Restart" (the test starts the disk itself).
+            "done" if install => {
+                say("ASSISTANT-DRIVE-DONE");
+                app.quit();
+                return;
+            }
+            "done" => say("ASSISTANT-DRIVE-DONE"),
+            "error" => {
+                say("ASSISTANT-DRIVE-ERROR");
+                app.quit();
+                return;
+            }
+            _ => {}
+        }
+        if !page.is_mapped() {
+            return;
+        }
+        let widget = page.upcast::<gtk::Widget>();
+        if let Some(b) = find(&widget, &|w| {
+            w.is::<gtk::Button>()
+                && (w.has_css_class("suggested-action") || w.has_css_class("destructive-action"))
+                && w.is_sensitive()
+                && w.is_mapped()
+        }) {
+            say(&format!("ASSISTANT-DRIVE-PRESS {tag}"));
+            b.downcast::<gtk::Button>().unwrap().emit_clicked();
+        } else if let Some(r) = find(&widget, &|w| {
+            w.downcast_ref::<adw::ActionRow>()
+                .is_some_and(|r| r.is_activatable() && r.is_sensitive() && r.is_mapped())
+        }) {
+            say(&format!("ASSISTANT-DRIVE-ROW {tag}"));
+            adw::prelude::ActionRowExt::activate(&r.downcast::<adw::ActionRow>().unwrap());
+        } else {
+            say(&format!("ASSISTANT-DRIVE-WAIT {tag}"));
+        }
+    });
+}
+
+/// The first widget under `w` (depth first) that `ok` accepts.
+fn find(w: &gtk::Widget, ok: &dyn Fn(&gtk::Widget) -> bool) -> Option<gtk::Widget> {
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        if ok(&c) {
+            return Some(c);
+        }
+        if let Some(f) = find(&c, ok) {
+            return Some(f);
+        }
+        child = c.next_sibling();
+    }
+    None
 }
 
 /// A line on standard output for the CI test, never failing: println!

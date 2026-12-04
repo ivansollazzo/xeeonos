@@ -203,6 +203,33 @@ const KEYBOARDS: &[(&str, &str)] = &[
 /// previous step. Language, keyboard and time zone take effect as soon as
 /// they are chosen (the keyboard can be used right away with the new
 /// layout); the account is created only at the end.
+/// The installer's first windows: the language and the keyboard (applied at
+/// once), written for the installed system so that its setup does not ask
+/// them again. `None`: the person went back from the first window.
+pub fn ask_installer_locale() -> Result<Option<(String, String)>> {
+    let mut a = Answers {
+        language: "en_US.UTF-8".into(),
+        keyboard: "us".into(),
+        timezone: "UTC".into(),
+        hostname: String::new(),
+        user: String::new(),
+        fullname: String::new(),
+        password: String::new(),
+        admin: true,
+        disk_password: None,
+        tpm: false,
+        apps: false,
+    };
+    loop {
+        if !ask_language(&mut a)? {
+            return Ok(None);
+        }
+        if ask_keyboard(&mut a)? {
+            return Ok(Some((a.language, a.keyboard)));
+        }
+    }
+}
+
 fn ask_all() -> Result<Answers> {
     let mut a = Answers {
         language: "en_US.UTF-8".into(),

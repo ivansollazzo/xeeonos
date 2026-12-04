@@ -57,7 +57,7 @@ use crate::update::{
     Cleanup, Source, check_hashes, fetch_files, fetch_manifest, manifest_files, newest_version,
     versions_in,
 };
-use crate::util::{Result, err, need_root, output, run};
+use crate::util::{self, Result, err, need_root, output, run};
 use crate::{boot, bootmenu, config};
 
 /// Where the system to install is, on the ISO.
@@ -66,6 +66,9 @@ const MEDIUM_DIR: &str = "xeeonos";
 /// in the installer: the first-boot setup uses them instead of asking (and
 /// again after a factory reset, which keeps the boot partitions).
 pub const LOCALE_FILE: &str = "EFI/xeeonos/locale";
+
+/// The messages of the programs the text installer runs (see `COMMAND_LOG`).
+const INSTALL_LOG: &str = "/run/xeeonos-install.log";
 
 /// The files of one XeeonOS version, ready to install.
 pub struct Payload {
@@ -205,6 +208,9 @@ pub fn run_install(args: &[String]) -> Result<()> {
             if !ui::interactive() {
                 return Err(err("give the disk with --disk (no terminal to ask on)"));
             }
+            let Some((language, keyboard)) = crate::setup::ask_installer_locale()? else {
+                return Err(err("stopped; nothing was changed"));
+            };
             if !show_checks()? {
                 return Err(err("stopped; nothing was changed"));
             }
@@ -221,6 +227,8 @@ pub fn run_install(args: &[String]) -> Result<()> {
                  changed at any time (xctl encryption, or Recovery).",
                 false,
             )?;
+            p.language = Some(language);
+            p.keyboard = Some(keyboard);
             p
         }
     };
@@ -242,7 +250,14 @@ pub fn run_install(args: &[String]) -> Result<()> {
         return Err(err("stopped; nothing was changed"));
     }
 
-    // 2. The installation itself.
+    // 2. The installation itself. Under the progress bar of the windows,
+    // the messages of the programs (systemd-repart, mkfs, bootctl...) go to
+    // a log instead of over it.
+    if ui::interactive() && std::env::var_os("XCTL_STATUS").is_none() {
+        let _ = fs::write(INSTALL_LOG, "");
+        // SAFETY: xctl has one thread; nothing reads the environment meanwhile.
+        unsafe { std::env::set_var(util::COMMAND_LOG, INSTALL_LOG) };
+    }
     let steps = if needs_download(&a) { 5 } else { 4 };
     let mut progress = Progress::new(steps);
     let result = install(&a, &disk, &plan, &layout, &mut progress);
@@ -254,7 +269,12 @@ pub fn run_install(args: &[String]) -> Result<()> {
             }
             println!("{done}");
         }
-        Err(e) => progress.finish(Some(&e.to_string())),
+        Err(e) => {
+            progress.finish(Some(&e.to_string()));
+            if std::env::var_os(util::COMMAND_LOG).is_some() {
+                eprintln!("The messages of the installation: {INSTALL_LOG}");
+            }
+        }
     }
     result.map(|_| ())
 }
@@ -689,16 +709,15 @@ fn repart_whole_disk(disk: &str, payload: &Payload) -> Result<()> {
     write_definitions(&defs.0, payload, NewBoot::Esp)?;
     // SYSTEMD_LOG_TARGET=console: its messages on the screen, also when the
     // installer runs as a service (tests), not only in the journal.
-    let status = Command::new("systemd-repart")
-        .args([
-            "--empty=force",
-            "--dry-run=no",
-            &format!("--definitions={}", defs.0.display()),
-            disk,
-        ])
-        .env("SYSTEMD_LOG_TARGET", "console")
-        .status()
-        .map_err(|e| err(format!("cannot run systemd-repart: {e}")))?;
+    let status = util::log_output(Command::new("systemd-repart").args([
+        "--empty=force",
+        "--dry-run=no",
+        &format!("--definitions={}", defs.0.display()),
+        disk,
+    ]))
+    .env("SYSTEMD_LOG_TARGET", "console")
+    .status()
+    .map_err(|e| err(format!("cannot run systemd-repart: {e}")))?;
     if status.success() {
         Ok(())
     } else {
@@ -731,8 +750,7 @@ fn append_partitions(disk: &str, p: &Payload, boot: NewBoot) -> Result<()> {
         config::USR_PARTITION_TYPE,
         p.usr_uuid
     ));
-    let mut child = Command::new("sfdisk")
-        .args(["--append", "--quiet", disk])
+    let mut child = util::log_output(Command::new("sfdisk").args(["--append", "--quiet", disk]))
         .stdin(Stdio::piped())
         .spawn()
         .map_err(|e| err(format!("cannot run sfdisk: {e}")))?;
@@ -803,12 +821,12 @@ fn write_partition(file: &Path, device: &Path, on_progress: &mut dyn FnMut(u64))
     // `Stdio::from(file)`: zstd writes straight into the partition; the
     // compressed file goes in through its standard input, so its progress
     // can be followed.
-    let mut child = Command::new("zstd")
-        .args(["--decompress", "--stdout", "--quiet"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::from(target))
-        .spawn()
-        .map_err(|e| err(format!("cannot run zstd: {e}")))?;
+    let mut child =
+        util::log_errors(Command::new("zstd").args(["--decompress", "--stdout", "--quiet"]))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::from(target))
+            .spawn()
+            .map_err(|e| err(format!("cannot run zstd: {e}")))?;
     let mut input = fs::File::open(file)?;
     let fed = (|| -> std::io::Result<()> {
         let mut stdin = child.stdin.take().ok_or(std::io::ErrorKind::BrokenPipe)?;

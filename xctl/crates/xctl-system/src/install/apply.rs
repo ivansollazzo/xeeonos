@@ -11,7 +11,7 @@ use std::process::{Command, Stdio};
 use super::disks::{self, Disk, ESP_TYPE, LINUX_DATA_TYPE, MS_DATA_TYPE, XBOOTLDR_TYPE};
 use super::plan::{Layout, NewBoot, Plan, Role};
 use super::progress::Progress;
-use crate::util::{Result, err, run};
+use crate::util::{self, Result, err, run};
 
 /// The partitions of XeeonOS that the installer made: where systemd-boot
 /// and the kernels go.
@@ -182,8 +182,7 @@ fn shrink_filesystem(part: &disks::Part, size: u64) -> Result<()> {
         "ext4" | "ext3" | "ext2" => {
             // resize2fs wants a freshly checked file system. e2fsck: 0 = clean,
             // 1 = errors fixed; anything else stops here.
-            let code = Command::new("e2fsck")
-                .args(["-f", "-y", node])
+            let code = util::log_output(Command::new("e2fsck").args(["-f", "-y", node]))
                 .status()
                 .map_err(|e| err(format!("cannot run e2fsck: {e}")))?
                 .code()
@@ -214,10 +213,7 @@ fn shrink_filesystem(part: &disks::Part, size: u64) -> Result<()> {
 
 /// Run sfdisk on `disk` with `script` on its standard input.
 fn sfdisk(disk: &str, args: &[&str], script: &str) -> Result<()> {
-    let mut child = Command::new("sfdisk")
-        .arg("--quiet")
-        .args(args)
-        .arg(disk)
+    let mut child = util::log_output(Command::new("sfdisk").arg("--quiet").args(args).arg(disk))
         .stdin(Stdio::piped())
         .spawn()
         .map_err(|e| err(format!("cannot run sfdisk: {e}")))?;

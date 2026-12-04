@@ -602,12 +602,19 @@ pub fn confirm(disk: &Disk, plan: &Plan, ops: &[String]) -> Result<bool> {
         } else {
             "The partitions marked DELETE will be erased."
         };
-        let answer = ui::input(
-            "Summary",
-            &format!("{summary}\n\n{what} Type {name} to install:"),
-            "",
-        )?;
-        Ok(answer.as_deref().map(str::trim) == Some(name))
+        let mut text = format!("{summary}\n\n{what} To confirm, type {name}:");
+        loop {
+            let Some(answer) = ui::input("Summary", &text, "")? else {
+                return Ok(false);
+            };
+            if answer.trim() == name {
+                return Ok(true);
+            }
+            text = format!(
+                "{summary}\n\n{what}\n\"{}\" is not the disk's name. To confirm, type {name}:",
+                answer.trim()
+            );
+        }
     } else {
         ui::yes_no(
             "Summary",

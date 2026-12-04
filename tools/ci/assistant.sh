@@ -9,6 +9,8 @@
 #   2. the installed system's first boot starts the graphical setup; then it
 #      restarts into Recovery
 #   3. Recovery starts the graphical Recovery
+#   4. a whole installation and first-boot setup through the windows
+#      (xeeonos.assistant-drive: the buttons are pressed by themselves)
 source "$(dirname "$0")/common.sh"
 pack_iso
 fresh_disk
@@ -28,6 +30,7 @@ shots() {
 check_shots() {
     local f
     for f in out/assistant-"$1"-*.ppm; do
+        [[ -e $f ]] || continue
         python3 tools/ci/check-screen.py "$f" window
         mv "$f.png" "${f%.ppm}.png" && rm "$f"
     done
@@ -69,4 +72,34 @@ tools/boot-test.sh "${vars[@]}" "${tour[@]}" "${opts[@]}" \
     --expect "RECOVERY-TOUR-FINISHED" \
     out/disk.raw out/serial-assistant-recovery.log
 check_shots recovery
+echo "::endgroup::"
+
+echo "::group::4. Install through the graphical installer (its buttons pressed)"
+# xeeonos.assistant-drive: the main button of every page is pressed by
+# itself, as a person would: language, Install, erase a disk, the disk, no
+# disk password, the disk's name typed, Erase and Install. Then the
+# installed system's first boot runs the graphical setup the same way
+# (account "Ada Lovelace"), and the system starts with that user.
+drive=(--cmdline xeeonos.assistant-drive)
+tools/boot-test.sh "${drive[@]}" --disk out/target.raw \
+    --screenshot "ASSISTANT-PAGE summary" out/assistant-drive-1-summary.ppm \
+    --screenshot "ASSISTANT-PAGE done" out/assistant-drive-2-done.ppm \
+    --expect "ASSISTANT-DRIVE-PRESS welcome" \
+    --expect "ASSISTANT-DRIVE-PRESS summary" \
+    --expect "ASSISTANT-DRIVE-DONE" \
+    "out/xeeonos-$VERSION.iso" out/serial-assistant-drive-install.log
+! grep -q "ASSISTANT-DRIVE-ERROR" out/serial-assistant-drive-install.log
+check_shots drive
+tools/boot-test.sh "${drive[@]}" --first-boot \
+    --screenshot "ASSISTANT-PAGE recovery-key|ASSISTANT-PAGE done" out/assistant-drive-3-setup.ppm \
+    --run "/bin/sh -c 'test -e /var/lib/xeeonos/setup-done && echo SETUP-DONE; id -nu 1000 | sed s,^,USER-,; xctl status --check'" \
+    --expect "ASSISTANT-DRIVE-PRESS account" \
+    --expect "ASSISTANT-DRIVE-DONE" \
+    --expect "SETUP-DONE" \
+    --expect "USER-[a-z]" \
+    --expect "check: sealed system OK" \
+    out/target.raw out/serial-assistant-drive-setup.log
+! grep -q "ASSISTANT-DRIVE-ERROR" out/serial-assistant-drive-setup.log
+check_shots drive
+rm out/target.raw
 echo "::endgroup::"

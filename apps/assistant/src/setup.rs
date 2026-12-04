@@ -93,7 +93,8 @@ pub fn start(ctx: &Rcx) {
             ctx: ctx.clone(),
             info,
             steps,
-            apps: Cell::new(true),
+            // (Driven in CI: never the downloads from Flathub.)
+            apps: Cell::new(!ctx.drive),
             fullname: RefCell::new(String::new()),
             user: RefCell::new(String::new()),
             hostname: RefCell::new("xeeonos".into()),
@@ -529,7 +530,7 @@ fn account_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) -> adw
         let check = check.clone();
         e.connect_changed(move |_| check());
     }
-    if s.ctx.tour {
+    if s.ctx.prefill() {
         fullname.set_text("Ada Lovelace");
         pw1.set_text("xeeonos");
         pw2.set_text("xeeonos");
@@ -737,6 +738,9 @@ fn key_page(s: &RSetup, key: &str) -> adw::NavigationPage {
     button.set_sensitive(false);
     let b = button.clone();
     saved.connect_toggled(move |c| b.set_sensitive(c.is_active()));
+    if s.ctx.drive {
+        saved.set_active(true);
+    }
     let page = ui::page(
         &s.ctx,
         "recovery-key",

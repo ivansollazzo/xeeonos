@@ -43,7 +43,16 @@
 #   --screenshot <regex> <file>
 #                           when <regex> appears on the console, save what the
 #                           screen shows into <file> (PPM), e.g. the boot
-#                           screen; may be given several times
+#                           screen
+#   --keys <regex> <keys>   when <regex> appears, press <keys> on the
+#                           keyboard: QEMU key names separated by spaces
+#                           ("t e s t ret", "shift-a", "caps_lock")
+#   --wait <regex> <seconds>
+#                           when <regex> appears, wait <seconds>
+#                           (--screenshot, --keys and --wait may be given
+#                           several times: they are steps, done one after the
+#                           other in the order given, at most one every 5
+#                           seconds)
 # Env: TIMEOUT (seconds, default 300), MEMORY (MiB, default 6144),
 #      DISK_SIZE (default 24G), OVMF_CODE / OVMF_VARS (Ubuntu defaults).
 set -euo pipefail
@@ -59,7 +68,7 @@ efivars=""
 secure_boot=no
 tpm_dir=""
 plymouth=no
-shots=()
+steps=()
 no_reboot=(-no-reboot)
 while (( $# )); do
     case $1 in
@@ -75,7 +84,9 @@ while (( $# )); do
         --secure-boot) secure_boot=yes; shift ;;
         --tpm) tpm_dir=$2; shift 2 ;;
         --plymouth) plymouth=yes; shift ;;
-        --screenshot) shots+=("$2" "$3"); shift 3 ;;
+        --screenshot) steps+=(screenshot "$2" "$3"); shift 3 ;;
+        --keys) steps+=(keys "$2" "$3"); shift 3 ;;
+        --wait) steps+=(wait "$2" "$3"); shift 3 ;;
         -*) echo "unknown option: $1" >&2; exit 2 ;;
         *) break ;;
     esac
@@ -217,24 +228,37 @@ all_found() {
     done
 }
 
-# The screen, through QEMU's monitor.
-screenshot() {
-    python3 - "$work/monitor.sock" "$1" <<'PY'
+# Commands to QEMU's monitor (one per argument): the screen, the keyboard.
+monitor() {
+    python3 - "$work/monitor.sock" "$@" <<'PY'
 import socket, sys, time
 s = socket.socket(socket.AF_UNIX)
 s.connect(sys.argv[1])
-s.sendall(f"screendump {sys.argv[2]}\n".encode())
+for command in sys.argv[2:]:
+    s.sendall(f"{command}\n".encode())
+    time.sleep(0.2)
 time.sleep(2)
 s.close()
 PY
 }
 
+# The next step (--screenshot, --keys, --wait), once its pattern has appeared.
+step=0
+do_step() {
+    local kind=${steps[step]} pattern=${steps[step+1]} arg=${steps[step+2]} k keys=()
+    grep -qE -- "$pattern" "$log" || return 0
+    case $kind in
+        screenshot) monitor "screendump $arg" && echo "Screenshot saved: $arg" ;;
+        keys)
+            for k in $arg; do keys+=("sendkey $k"); done
+            monitor "${keys[@]}" && echo "Keys pressed: $arg" ;;
+        wait) echo "Waiting ${arg}s"; sleep "$arg" ;;
+    esac
+    step=$((step + 3))
+}
+
 for (( waited = 0; waited < timeout; waited += 5 )); do
-    for (( i = 0; i < ${#shots[@]}; i += 2 )); do
-        if [[ ! -e ${shots[i+1]} ]] && grep -qE -- "${shots[i]}" "$log"; then
-            screenshot "${shots[i+1]}" && echo "Screenshot saved: ${shots[i+1]}"
-        fi
-    done
+    (( step >= ${#steps[@]} )) || do_step
     if all_found; then
         echo "PASS: all expected output seen after ~${waited}s"
         # Let the VM finish powering off (or hibernating), so the disk is

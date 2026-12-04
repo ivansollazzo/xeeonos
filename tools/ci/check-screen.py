@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
 """Check a screenshot (PPM, from QEMU's screendump) of the boot screen.
 
-  check-screen.py <file> logo    black background, the logo in the middle
-                                 and nothing anywhere else (no text)
-  check-screen.py <file> black   nothing but black
+  check-screen.py <file> logo      black background, the logo in the middle
+                                   and nothing anywhere else (no text)
+  check-screen.py <file> black     nothing but black
+  check-screen.py <file> bar-full  the progress bar is full
+  check-screen.py <file> password  the password field, no text under it
+  check-screen.py <file> wrong     red text under the field (wrong password)
+  check-screen.py <file> caps      grey text under the field (Caps Lock)
+  check-screen.py <file> gdm-logo  the login screen: a logo 20-44 pixels high
+                                   in the bottom fifth (GDM, scale 1)
+
+The places follow xeeonos.script: sizes in units of screen height / 1080.
 """
 import sys
 
@@ -29,9 +37,80 @@ def read_ppm(path):
     return width, height, data[pos + 1 :]
 
 
+def pixel(pixels, width, x, y):
+    i = 3 * (y * width + x)
+    return pixels[i], pixels[i + 1], pixels[i + 2]
+
+
+def check_dialog(path, want, width, height, pixels, u):
+    # The field: from height/2 + 30u, 40u high, with a lighter border.
+    field_top, field_bottom = int(height / 2 + 30 * u), int(height / 2 + 70 * u)
+    border = 0
+    for y in range(field_top, field_bottom + 1):
+        for x in range(width):
+            r, g, b = pixel(pixels, width, x, y)
+            if r + g + b > 150:
+                border += 1
+    # The text under the field: from height/2 + 86u, about 20u high.
+    red = grey = 0
+    for y in range(int(height / 2 + 78 * u), int(height / 2 + 120 * u)):
+        for x in range(width):
+            r, g, b = pixel(pixels, width, x, y)
+            if r > 150 and g < 150 and b < 150:
+                red += 1
+            elif r + g + b > 200 and max(r, g, b) - min(r, g, b) < 30:
+                grey += 1
+    print(f"{path}: field pixels {border}, text under it: {red} red, {grey} grey")
+    if border < 100:
+        sys.exit("FAIL: no password field")
+    if want == "password" and red + grey > 10:
+        sys.exit("FAIL: text under the password field")
+    if want == "wrong" and red < 50:
+        sys.exit("FAIL: no red text (wrong password) under the field")
+    if want == "caps" and (grey < 50 or red > 10):
+        sys.exit("FAIL: no grey text alone (Caps Lock) under the field")
+    print("PASS")
+
+
+def check_bar(path, width, height, pixels, u):
+    # The bar: 190u wide, centred, at height/2 + 44u; filled part bright.
+    bar_w = int(190 * u)
+    widest = 0
+    for y in range(int(height / 2 + 40 * u), int(height / 2 + 52 * u)):
+        lit = sum(1 for x in range(width) if sum(pixel(pixels, width, x, y)) > 450)
+        widest = max(widest, lit)
+    print(f"{path}: progress bar {widest} of {bar_w} pixels filled")
+    if widest < bar_w * 0.97:
+        sys.exit("FAIL: the progress bar is not full")
+    print("PASS")
+
+
+def check_gdm_logo(path, width, height, pixels):
+    rows, left, right = [], width, 0
+    for y in range(int(height * 0.8), height):
+        lit = [x for x in range(width) if sum(pixel(pixels, width, x, y)) > 600]
+        if lit:
+            rows.append(y)
+            left, right = min(left, lit[0]), max(right, lit[-1])
+    if not rows:
+        sys.exit(f"{path}: FAIL: no logo at the bottom of the login screen")
+    logo_h, logo_w = rows[-1] - rows[0] + 1, right - left + 1
+    print(f"{path}: logo {logo_w}x{logo_h} pixels")
+    if not 20 <= logo_h <= 44 or logo_w > width * 0.3:
+        sys.exit("FAIL: the logo is not about 32 pixels high")
+    print("PASS")
+
+
 def main():
     path, want = sys.argv[1], sys.argv[2]
     width, height, pixels = read_ppm(path)
+    u = max(height / 1080, 0.6)
+    if want == "gdm-logo":
+        return check_gdm_logo(path, width, height, pixels)
+    if want == "bar-full":
+        return check_bar(path, width, height, pixels, u)
+    if want in ("password", "wrong", "caps"):
+        return check_dialog(path, want, width, height, pixels, u)
     # Lit pixels (anything clearly brighter than black), and where they are.
     inside = outside = 0
     x0, x1 = width * 0.25, width * 0.75

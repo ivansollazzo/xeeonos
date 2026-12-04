@@ -44,6 +44,9 @@ wait_for_greeter
 user=$(greeter)
 if test -n "$user"; then
     pgrep -u "$user" -l -x gnome-shell | sed s,^,GREETER-,
+    # Time for a screenshot of the login screen (its logo: 32 pixels high).
+    echo SHOW-GREETER
+    sleep 40
 else
     diag gdm-greeter
 fi
@@ -170,12 +173,15 @@ echo "EXT-LOOPS-$extensions shown:${shown:- none}"
 # (The file must exist too.)
 runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
     gsettings get org.gnome.login-screen logo | sed s,^,LOGO-,
-test -s /usr/share/pixmaps/xeeonos-logo-light.png && echo LOGO-FILE-OK
+test -s /usr/share/pixmaps/xeeonos-logo-light.svg && echo LOGO-FILE-OK
 runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
     gsettings get org.gnome.shell always-show-log-out | sed s,^,LOGOUT-,
 SCRIPT
+rm -f out/screen-greeter.ppm
 TIMEOUT=900 tools/boot-test.sh \
     --setup out/setup.txt \
+    --wait "SHOW-GREETER" 20 \
+    --screenshot "SHOW-GREETER" out/screen-greeter.ppm \
     --credential desktop-test=out/desktop-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \
@@ -208,7 +214,8 @@ TIMEOUT=900 tools/boot-test.sh \
     --expect "HIDDEN-usr" \
     --expect "HIDDEN-xeeonos-root" \
     --expect "EXT-LOOPS-[1-9][0-9]* shown: none" \
-    --expect "LOGO-'/usr/share/pixmaps/xeeonos-logo-light.png'" \
+    --expect "LOGO-'/usr/share/pixmaps/xeeonos-logo-light.svg'" \
     --expect "LOGO-FILE-OK" \
     --expect "LOGOUT-true" \
     out/disk.raw out/serial-desktop.log
+python3 tools/ci/check-screen.py out/screen-greeter.ppm gdm-logo

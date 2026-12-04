@@ -407,7 +407,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: serial-logs-${{ matrix.test }}
-          path: out/serial-*.log
+          # (With the screenshots of the boot and login screens.)
+          path: |
+            out/serial-*.log
+            out/screen-*.ppm
           if-no-files-found: ignore
 
   # From the stable version published today to this build: pull requests to

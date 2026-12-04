@@ -67,7 +67,7 @@ tools/boot-test.sh \
     --expect "STATUS-FILE-OK" \
     "out/xeeonos-$VERSION.iso" out/serial-install-manual.log
 tools/boot-test.sh \
-    --run "/bin/sh -c 'lsblk -o NAME,SIZE,FSTYPE,PARTTYPENAME,LABEL,PARTLABEL /dev/vda; bootctl --print-boot-path | sed s,^,BOOT-PATH-,; mkdir -p /run/m && mount -o ro LABEL=Linux /run/m && cat /run/m/marker; echo EXT4-SIZE-\$(lsblk -bno SIZE /dev/disk/by-label/Linux); echo NTFS-\$(blkid -o value -s TYPE /dev/disk/by-label/Shared); test -e /dev/disk/by-partlabel/Old || echo OLD-PARTITION-GONE; cat \$(bootctl -p)/EFI/xeeonos/locale | sed s,^,LOCALE-,; xctl status --check'" \
+    --run "/bin/sh -c 'lsblk -o NAME,SIZE,FSTYPE,PARTTYPENAME,LABEL,PARTLABEL /dev/vda; bootctl --print-boot-path | sed s,^,BOOT-PATH-,; mkdir -p /run/m && mount -o ro LABEL=Linux /run/m && cat /run/m/marker; echo EXT4-SIZE-\$(lsblk -bno SIZE /dev/disk/by-label/Linux); echo NTFS-\$(blkid -o value -s TYPE /dev/disk/by-label/Shared); test -e /dev/disk/by-partlabel/Old || echo OLD-PARTITION-GONE; cat \$(bootctl -x)/EFI/xeeonos/locale | sed s,^,LOCALE-,; xctl status --check'" \
     --expect "BOOT-PATH-/boot" \
     --expect "MANUAL-EXT4-MARKER" \
     --expect "EXT4-SIZE-$((2 * GIB))" \

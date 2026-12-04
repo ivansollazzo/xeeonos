@@ -49,8 +49,10 @@ if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
     export WLR_RENDERER=pixman GSK_RENDERER=cairo
 fi
 export NO_AT_BRIDGE=1 XCURSOR_SIZE=24
-if [ -n "$tour" ] && [ -w /dev/ttyS0 ]; then
-    exec >/dev/ttyS0 2>&1
+if [ -n "$tour" ]; then
+    [ -w /dev/ttyS0 ] && exec >/dev/ttyS0 2>&1
+    # What GLib and GTK do, for the CI log.
+    export G_MESSAGES_DEBUG=all
 fi
 
 # The setup: the keyboard chosen in the installer, for typing the account.
@@ -70,6 +72,7 @@ fi
 # seatd-launch: a seat of its own for cage (no login session needed).
 seatd-launch -- cage -s -- /usr/bin/xeeonos-assistant "--$mode" $tour
 code=$?
+echo "XeeonOS Assistant ($mode): ended with code $code" >&2
 if [ -n "$tour" ]; then
     touch "$dir/tour-done"
     [ "$mode" = install ] && systemctl poweroff

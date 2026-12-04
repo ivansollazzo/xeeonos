@@ -77,6 +77,10 @@ fn main() {
     };
     let tour =
         args.iter().any(|a| a == "--tour") || std::env::var_os("XEEONOS_ASSISTANT_TOUR").is_some();
+    eprintln!(
+        "XeeonOS Assistant: starting ({mode:?}{})",
+        if tour { ", tour" } else { "" }
+    );
 
     let app = adw::Application::builder()
         .application_id(APP_ID)

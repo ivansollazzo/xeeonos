@@ -331,6 +331,7 @@ fn read_table(disk: &mut Disk) {
             size: disk.size.saturating_sub(2 * MIB),
         }]
     };
+    disk.free = usable_free(disk.size, &disk.free);
     // File system type and label of each partition (blkid, through lsblk).
     if let Ok(j) = output(
         "lsblk",
@@ -444,6 +445,23 @@ fn parse_busy(list: &Value) -> Vec<String> {
         .flatten()
         .filter(|d| mounted(d))
         .filter_map(|d| d["path"].as_str().map(String::from))
+        .collect()
+}
+
+/// The free areas as partitions can use them: on whole MiB, and within
+/// the usable part of the disk (from 1 MiB to 1 MiB before its end, where
+/// GPT keeps its backup table), as the plans count them.
+pub fn usable_free(disk_size: u64, free: &[Free]) -> Vec<Free> {
+    let last = round_down(disk_size.saturating_sub(MIB), MIB);
+    free.iter()
+        .filter_map(|f| {
+            let start = round_up(f.start, MIB).max(MIB);
+            let end = round_down(f.start + f.size, MIB).min(last);
+            (end >= start + MIN_FREE_AREA).then(|| Free {
+                start,
+                size: end - start,
+            })
+        })
         .collect()
 }
 
@@ -734,6 +752,28 @@ mod tests {
         assert_eq!(free.len(), 1);
         assert_eq!(free[0].start, 1050624 * 512);
         assert_eq!(free[0].size, 41938944 * 512);
+    }
+
+    #[test]
+    fn usable() {
+        let size = 100 * GIB + 300 * 1024;
+        let free = [
+            Free {
+                start: 17 * 1024,
+                size: 1000 * 1024,
+            },
+            Free {
+                start: 50 * GIB + 512,
+                size: 50 * GIB - 512 + 300 * 1024 - 17 * 1024,
+            },
+        ];
+        assert_eq!(
+            usable_free(size, &free),
+            [Free {
+                start: 50 * GIB + MIB,
+                size: 50 * GIB - 2 * MIB
+            }]
+        );
     }
 
     #[test]

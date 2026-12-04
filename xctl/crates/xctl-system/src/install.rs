@@ -214,6 +214,11 @@ pub fn run_install(args: &[String]) -> Result<()> {
             if !show_checks()? {
                 return Err(err("stopped; nothing was changed"));
             }
+            // As in the graphical installer: the network before the choices,
+            // when the system is downloaded.
+            if needs_download(&a) {
+                wait_for_network()?;
+            }
             let disks = disks::disks(false)?;
             let Some(mut p) = editor::choose(disks)? else {
                 return Err(err("stopped; nothing was changed"));
@@ -264,10 +269,18 @@ pub fn run_install(args: &[String]) -> Result<()> {
     match &result {
         Ok(done) => {
             progress.finish(None);
-            if ui::interactive() {
-                ui::message("Installing XeeonOS", done)?;
-            }
             println!("{done}");
+            // As in the graphical installer: done, restart.
+            if ui::interactive()
+                && std::env::var_os("XCTL_STATUS").is_none()
+                && ui::yes_no(
+                    "XeeonOS is installed",
+                    &format!("{done}\n\nRestart now?"),
+                    false,
+                )?
+            {
+                let _ = Command::new("systemctl").arg("reboot").status();
+            }
         }
         Err(e) => {
             progress.finish(Some(&e.to_string()));

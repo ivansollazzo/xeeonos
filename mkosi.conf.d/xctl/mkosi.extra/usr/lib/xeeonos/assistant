@@ -48,7 +48,7 @@ fi
 if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
     export WLR_RENDERER=pixman GSK_RENDERER=cairo
 fi
-export NO_AT_BRIDGE=1 XCURSOR_SIZE=24
+export NO_AT_BRIDGE=1 XCURSOR_THEME=Adwaita XCURSOR_SIZE=24
 # In a tour the output goes to the serial console, line by line: the serial
 # getty hangs up the console when it (re)starts, which breaks a file
 # descriptor kept open (and a program writing to it fails).
@@ -86,7 +86,8 @@ if [ -n "$tour" ]; then
     [ "$mode" = install ] && systemctl poweroff
     exit 0
 fi
-seatd-launch -- cage -s -- /usr/bin/xeeonos-assistant "--$mode"
+# Its messages in a log, to read from a shell if something goes wrong.
+seatd-launch -- cage -s -- /usr/bin/xeeonos-assistant "--$mode" >"$dir/log" 2>&1
 code=$?
 echo "XeeonOS Assistant ($mode): ended with code $code" >&2
 case $code in

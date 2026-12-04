@@ -103,6 +103,7 @@ pub fn start(ctx: &Rcx) {
             disk_password: RefCell::new(String::new()),
             tpm: Cell::new(false),
         });
+        ctx.keep(s.clone());
         let first = page_for(&s, 0);
         ctx.replace(&first);
         if ctx.tour {

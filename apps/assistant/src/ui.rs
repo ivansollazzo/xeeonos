@@ -40,6 +40,9 @@ pub struct Ctx {
     pub exit: Cell<i32>,
     large_text: Cell<bool>,
     contrast: RefCell<Option<gtk::CssProvider>>,
+    /// The state of the running assistant (installer, setup), kept here
+    /// for as long as the app runs: the pages hold only weak references.
+    state: RefCell<Option<Rc<dyn std::any::Any>>>,
 }
 
 pub type Rcx = Rc<Ctx>;
@@ -68,7 +71,13 @@ impl Ctx {
             exit: Cell::new(EXIT_CLOSED),
             large_text: Cell::new(false),
             contrast: RefCell::new(None),
+            state: RefCell::new(None),
         })
+    }
+
+    /// Keep the assistant's state alive (see `state`).
+    pub fn keep(&self, state: Rc<dyn std::any::Any>) {
+        *self.state.borrow_mut() = Some(state);
     }
 
     pub fn toast(&self, text: &str) {

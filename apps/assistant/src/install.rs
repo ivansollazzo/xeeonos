@@ -55,6 +55,7 @@ pub fn start(ctx: &Rcx) {
         plan: RefCell::new(Value::Null),
         encrypt: Cell::new(false),
     });
+    ctx.keep(inst.clone());
     ctx.replace(&ui::busy_page(
         ctx,
         "loading",

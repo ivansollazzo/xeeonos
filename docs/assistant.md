@@ -31,7 +31,8 @@ starts instead when:
 - automated tests run a command (`systemd.run=`), or the setup is
   unattended (credential `xeeonos.setup`).
 
-Closing the installer leaves the root shell of the live system. The setup
+Its messages go to `/run/xeeonos-assistant/log`. Closing the installer
+leaves the root shell of the live system. The setup
 cannot be closed. Recovery comes back when it is closed, like the text
 menu.
 

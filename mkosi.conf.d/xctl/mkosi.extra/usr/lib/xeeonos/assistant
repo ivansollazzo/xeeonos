@@ -53,6 +53,10 @@ if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
     export WLR_RENDERER=pixman GSK_RENDERER=cairo
 fi
 export NO_AT_BRIDGE=1 XCURSOR_THEME=Adwaita XCURSOR_SIZE=24
+# The pointer drawn into the picture like everything else: a virtual
+# machine (UTM, virt-manager) shows a hardware cursor at its own scale, so
+# on a HiDPI host it came out twice the size of the rest of the window.
+export WLR_NO_HARDWARE_CURSORS=1
 # In a tour the output goes to the serial console, line by line: the serial
 # getty hangs up the console when it (re)starts, which breaks a file
 # descriptor kept open (and a program writing to it fails).

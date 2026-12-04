@@ -86,6 +86,28 @@ pub fn status(phase: &str, version: Option<&str>, detail: &str) {
     write_status(&file, &text);
 }
 
+/// The installer's progress (xctl install-system), for the graphical
+/// installer: the phase (download, verify, partitions, write, boot, done,
+/// failed), the step out of all of them, the percentage of the step and of
+/// the whole installation, and what is happening.
+pub fn install_status(
+    phase: &str,
+    step: u32,
+    steps: u32,
+    percent: u32,
+    overall: u32,
+    detail: &str,
+) {
+    let Some(file) = status_file() else { return };
+    let text = format!(
+        "phase={phase}\nstep={step}\nsteps={steps}\npercent={}\noverall={}\ndetail={}\n",
+        percent.min(100),
+        overall.min(100),
+        detail.replace('\n', " ")
+    );
+    write_status(&file, &text);
+}
+
 /// The downloads that follow make `total` bytes (for the percentage).
 pub fn downloads_begin(total: u64) {
     let mut batch = BATCH.lock().unwrap_or_else(|e| e.into_inner());

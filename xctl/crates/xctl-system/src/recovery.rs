@@ -9,11 +9,14 @@
 //! Recovery: repairing a system while it runs is not safe.
 //!
 //! The menu can also be driven without a keyboard, one action at a time:
-//! `xctl recovery <action> [--yes]` (used by the tests).
+//! `xctl recovery <action> [--yes]` (used by the tests and by the graphical
+//! Recovery, which asks its questions itself). `xctl recovery --info`: what
+//! the graphical Recovery shows, as JSON (versions, snapshots, encryption,
+//! administrators).
 
 use std::process::Command;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::boot;
 use crate::ui;
@@ -34,6 +37,10 @@ const ACTIONS: &[(&str, &str)] = &[
     ("network", "Network settings (Wi-Fi, wired, ...)"),
     ("encryption", "Disk password (turn on or off)"),
     ("shell", "Shell (needs an administrator's password)"),
+    (
+        "install",
+        "Install XeeonOS on a disk (another disk, or this one again)",
+    ),
     ("erase", "Erase everything and start again from the setup"),
     ("reboot", "Restart"),
 ];
@@ -47,6 +54,10 @@ pub fn run_recovery(args: &[String]) -> Result<()> {
     for arg in args {
         match arg.as_str() {
             "--yes" => yes = true,
+            "--info" => {
+                println!("{}", info());
+                return Ok(());
+            }
             a if action.is_none() && ACTIONS.iter().any(|(name, _)| *name == a) => {
                 action = Some(a.to_string())
             }
@@ -202,6 +213,7 @@ fn perform(action: &str, yes: bool) -> Result<()> {
         "shell" => shell(),
         "encryption" => crate::encryption::screen(),
         "erase" => erase(yes),
+        "install" => crate::install::run_install(&[]),
         "reboot" => reboot(),
         _ => Err(err(format!("unknown action: {action}"))),
     }
@@ -281,6 +293,47 @@ fn erase(yes: bool) -> Result<()> {
         "All data will be erased at the restart.",
     );
     reboot()
+}
+
+/// What the graphical Recovery shows.
+fn info() -> Value {
+    let os = crate::version::read_os_release(crate::config::OS_RELEASE).unwrap_or_default();
+    let current = os.get("IMAGE_VERSION").cloned().unwrap_or_default();
+    let entries = boot::entries(&boot::esp()).unwrap_or_default();
+    let previous = boot::previous(&entries, &current)
+        .filter(|e| boot::has_usr(&e.version))
+        .map(|e| e.version.clone());
+    let data = crate::encryption::data_partition().ok();
+    let password = data
+        .as_deref()
+        .and_then(|d| crate::encryption::password_set(d).ok());
+    let tpm = data
+        .as_deref()
+        .and_then(|d| crate::encryption::tpm_set(d).ok());
+    json!({
+        "recovery": boot::in_recovery(),
+        "version": current,
+        "previous": previous,
+        "snapshots": crate::snapshots::list().unwrap_or_default(),
+        "encryption": {"password": password, "tpm": tpm, "tpm_possible": crate::encryption::tpm_possible()},
+        "administrators": administrators(),
+        "actions": ACTIONS.iter().map(|(name, text)| json!({"name": name, "text": text})).collect::<Vec<_>>(),
+    })
+}
+
+/// The members of `wheel`: who may open the shell.
+fn administrators() -> Vec<String> {
+    let text = std::fs::read_to_string("/etc/group").unwrap_or_default();
+    text.lines()
+        .find(|l| l.starts_with("wheel:"))
+        .and_then(|l| l.rsplit(':').next())
+        .map(|m| {
+            m.split(',')
+                .filter(|u| !u.is_empty())
+                .map(String::from)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn offer_reboot(yes: bool) -> Result<()> {

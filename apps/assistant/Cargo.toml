@@ -1,0 +1,16 @@
+[package]
+name = "xeeonos-assistant"
+version = "0.1.0"
+edition = "2024"
+description = "XeeonOS Assistant: the graphical installer, first-boot setup and Recovery"
+publish = false
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
+gettext-rs = { version = "0.9", features = ["gettext-system"] }
+serde_json = "1"
+
+[profile.release]
+lto = true
+strip = true

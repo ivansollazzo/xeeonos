@@ -19,3 +19,6 @@ for po in "$app"/po/*.po; do
     mkdir -p "$DESTDIR/usr/share/locale/$lang/LC_MESSAGES"
     msgfmt --check -o "$DESTDIR/usr/share/locale/$lang/LC_MESSAGES/xeeonos-update.mo" "$po"
 done
+
+# XeeonOS Assistant: the graphical first-boot setup and Recovery.
+"$SRCDIR/apps/assistant/build.sh"

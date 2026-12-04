@@ -5,8 +5,9 @@
 set -euo pipefail
 mkosi-chroot glib-compile-schemas /usr/share/glib-2.0/schemas
 
-# The same for the icons: the XeeonOS logo (branding/system) joins the
-# hicolor theme after the packages built its cache.
-if [[ -x $BUILDROOT/usr/bin/gtk-update-icon-cache ]]; then
-    mkosi-chroot gtk-update-icon-cache --quiet --force /usr/share/icons/hicolor
-fi
+# No index of the hicolor icons (icon-theme.cache, made by the packages'
+# hook): the extensions lay their applications' icons over /usr at boot,
+# and an index made without them hides them (GTK and GNOME Shell trust it
+# and show a generic icon). Without it they read the theme's folders, which
+# hold the extensions' icons and the XeeonOS logo (branding/system).
+rm -f "$BUILDROOT/usr/share/icons/hicolor/icon-theme.cache"

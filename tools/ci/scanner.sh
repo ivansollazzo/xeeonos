@@ -16,6 +16,12 @@ timeout 60 scanimage -L 2>&1 | sed s,^,LIST-,
 systemctl cat ipp-usb.service >/dev/null && echo IPPUSB-present
 systemctl is-active avahi-daemon.service | sed s,^,AVAHI-,
 test -x /usr/bin/simple-scan && echo SIMPLESCAN-present
+# Its icon in the menus and the dock: GTK and GNOME Shell look in the
+# folders of the hicolor theme (no index there: it would leave out the
+# extensions' icons, docs/extensions.md).
+test -e /usr/share/icons/hicolor/icon-theme.cache || echo NO-ICON-INDEX
+icon=$(sed -n 's/^Icon=//p' /usr/share/applications/org.gnome.SimpleScan.desktop | head -n1)
+find /usr/share/icons/hicolor -name "$icon.*" | head -n1 | sed s,^,ICON-simplescan-,
 xctl extensions list --offline | grep scanner | sed s,^,EXT-,
 xctl status --check
 SCRIPT
@@ -30,6 +36,8 @@ tools/boot-test.sh \
     --expect "IPPUSB-present" \
     --expect "AVAHI-active" \
     --expect "SIMPLESCAN-present" \
+    --expect "NO-ICON-INDEX" \
+    --expect "ICON-simplescan-/usr/share/icons/hicolor/" \
     --expect "EXT-.*scanner +on .*included, special" \
     --expect "check: sealed system OK" \
     out/disk.raw out/serial-scanner.log

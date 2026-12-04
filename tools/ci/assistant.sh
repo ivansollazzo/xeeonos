@@ -79,7 +79,8 @@ echo "::group::4. Install through the graphical installer (its buttons pressed)"
 # itself, as a person would: language, Install, erase a disk, the disk, no
 # disk password, the disk's name typed, Erase and Install. Then the
 # installed system's first boot runs the graphical setup the same way
-# (account "Ada Lovelace"), and the system starts with that user.
+# (account "Ada Lovelace") without asking again for the language and the
+# keyboard, and the system starts with that user.
 drive=(--cmdline xeeonos.assistant-drive)
 tools/boot-test.sh "${drive[@]}" --disk out/target.raw \
     --screenshot "ASSISTANT-PAGE summary" out/assistant-drive-1-summary.ppm \
@@ -100,6 +101,11 @@ tools/boot-test.sh "${drive[@]}" --first-boot \
     --expect "check: sealed system OK" \
     out/target.raw out/serial-assistant-drive-setup.log
 ! grep -q "ASSISTANT-DRIVE-ERROR" out/serial-assistant-drive-setup.log
+# The language and the keyboard chosen in the installer are not asked again.
+if grep -Eq "ASSISTANT-PAGE (language|keyboard)\b" out/serial-assistant-drive-setup.log; then
+    echo "the setup asked again for the language or the keyboard chosen in the installer" >&2
+    exit 1
+fi
 check_shots drive
 rm out/target.raw
 echo "::endgroup::"

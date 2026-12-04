@@ -645,6 +645,26 @@ fn drive(ctx: &Ctx, page: &adw::NavigationPage, tag: &str) {
 }
 
 /// The first widget under `w` (depth first) that `ok` accepts.
+/// Activate the row titled `title` on the page tagged `tag`, as a click
+/// would. False if there is no such row.
+pub fn press_row(ctx: &Ctx, tag: &str, title: &str) -> bool {
+    let Some(page) = ctx.nav.find_page(tag) else {
+        return false;
+    };
+    let found = find(page.upcast_ref(), &|w| {
+        w.downcast_ref::<adw::ActionRow>()
+            .is_some_and(|r| r.title() == title && r.is_activatable() && r.is_sensitive())
+    });
+    match found {
+        Some(r) => {
+            say(&format!("ASSISTANT-TOUR-ROW {title}"));
+            adw::prelude::ActionRowExt::activate(&r.downcast::<adw::ActionRow>().unwrap());
+            true
+        }
+        None => false,
+    }
+}
+
 fn find(w: &gtk::Widget, ok: &dyn Fn(&gtk::Widget) -> bool) -> Option<gtk::Widget> {
     let mut child = w.first_child();
     while let Some(c) = child {

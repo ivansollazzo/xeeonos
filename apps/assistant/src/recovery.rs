@@ -665,27 +665,28 @@ fn erase_page(ctx: &Rcx) -> adw::NavigationPage {
     page
 }
 
-fn tour(ctx: &Rcx, info: &Value) {
-    let steps: Vec<Box<dyn Fn()>> = vec![
-        {
-            let (c, s) = (ctx.clone(), info["snapshots"].clone());
-            Box::new(move || c.push(&restore_page(&c, &s)))
-        },
-        {
+/// The tour presses the rows of the main page as a person would (the same
+/// handlers run), so a row that does nothing fails the test.
+fn tour(ctx: &Rcx, _info: &Value) {
+    let rows = [
+        tr("Restore Data from a Snapshot"),
+        tr("Erase Everything and Start Again"),
+        tr("Disk Password"),
+    ];
+    let steps: Vec<Box<dyn Fn()>> = rows
+        .into_iter()
+        .map(|title| {
             let c = ctx.clone();
             Box::new(move || {
-                c.nav.pop();
-                c.push(&erase_page(&c));
-            })
-        },
-        {
-            let (c, e) = (ctx.clone(), info["encryption"].clone());
-            Box::new(move || {
-                c.nav.pop();
-                c.push(&encryption_page(&c, &e));
-            })
-        },
-    ];
+                if let Some(main) = c.nav.find_page("recovery") {
+                    c.nav.pop_to_page(&main);
+                }
+                if !ui::press_row(&c, "recovery", &title) {
+                    ui::say(&format!("ASSISTANT-TOUR-ERROR no row {title}"));
+                }
+            }) as Box<dyn Fn()>
+        })
+        .collect();
     ui::tour(steps);
 }
 

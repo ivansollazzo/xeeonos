@@ -8,7 +8,7 @@
 #   1. the live ISO starts the graphical installer by itself (tty1)
 #   2. the installed system's first boot starts the graphical setup; then it
 #      restarts into Recovery
-#   3. Recovery starts the graphical Recovery
+#   3. Recovery starts the graphical Recovery (its rows pressed)
 #   4. a whole installation and first-boot setup through the windows
 #      (xeeonos.assistant-drive: the buttons are pressed by themselves)
 source "$(dirname "$0")/common.sh"
@@ -68,9 +68,14 @@ tools/boot-test.sh "${vars[@]}" "${tour[@]}" "${opts[@]}" \
     --run "/bin/sh -c 'grep -qw xeeonos[.]recovery /proc/cmdline && echo IN-RECOVERY; while [ ! -e /run/xeeonos-assistant/tour-done ]; do sleep 2; done; echo RECOVERY-TOUR-FINISHED'" \
     --expect "IN-RECOVERY" \
     --expect "ASSISTANT-STARTED" \
+    --expect "ASSISTANT-PAGE restore" \
+    --expect "ASSISTANT-PAGE erase" \
+    --expect "ASSISTANT-PAGE encryption" \
     --expect "ASSISTANT-TOUR-DONE" \
     --expect "RECOVERY-TOUR-FINISHED" \
     out/disk.raw out/serial-assistant-recovery.log
+# The tour presses the rows of the main page: each must open its page.
+! grep -q "ASSISTANT-TOUR-ERROR" out/serial-assistant-recovery.log
 check_shots recovery
 echo "::endgroup::"
 

@@ -1,0 +1,585 @@
+//! What the three assistants share: the window, the pages, the header
+//! (power and accessibility), running xctl, sizes for people.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::time::Duration;
+
+use adw::prelude::*;
+use gettextrs::gettext as tr;
+use gtk::{gio, glib};
+
+/// Which assistant runs.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Mode {
+    Install,
+    Setup,
+    Recovery,
+}
+
+/// Exit codes, read by the launcher (/usr/lib/xeeonos/assistant).
+pub const EXIT_DONE: i32 = 0;
+pub const EXIT_CLOSED: i32 = 1;
+/// "Use the text version": the launcher starts the xctl windows instead.
+pub const EXIT_TEXT: i32 = 3;
+
+/// xctl; XEEONOS_XCTL replaces it in tests (a script with canned answers).
+pub static XCTL: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    std::env::var("XEEONOS_XCTL").unwrap_or_else(|_| "/usr/bin/xctl".into())
+});
+
+pub struct Ctx {
+    pub app: adw::Application,
+    pub window: adw::ApplicationWindow,
+    pub nav: adw::NavigationView,
+    pub toasts: adw::ToastOverlay,
+    pub mode: Mode,
+    /// Step through the pages by themselves (CI screenshots); nothing is
+    /// changed on the computer.
+    pub tour: bool,
+    pub exit: Cell<i32>,
+    large_text: Cell<bool>,
+    contrast: RefCell<Option<gtk::CssProvider>>,
+}
+
+pub type Rcx = Rc<Ctx>;
+
+impl Ctx {
+    pub fn new(app: &adw::Application, mode: Mode, tour: bool) -> Rcx {
+        let nav = adw::NavigationView::new();
+        let toasts = adw::ToastOverlay::new();
+        toasts.set_child(Some(&nav));
+        let window = adw::ApplicationWindow::builder()
+            .application(app)
+            .title(title_of(mode))
+            .default_width(1280)
+            .default_height(800)
+            .content(&toasts)
+            .build();
+        // In cage the window fills the screen; elsewhere (tests) maximized.
+        window.maximize();
+        Rc::new(Ctx {
+            app: app.clone(),
+            window,
+            nav,
+            toasts,
+            mode,
+            tour,
+            exit: Cell::new(EXIT_CLOSED),
+            large_text: Cell::new(false),
+            contrast: RefCell::new(None),
+        })
+    }
+
+    pub fn toast(&self, text: &str) {
+        self.toasts.add_toast(adw::Toast::new(text));
+    }
+
+    /// End the assistant with `code`.
+    pub fn quit(&self, code: i32) {
+        self.exit.set(code);
+        self.app.quit();
+    }
+
+    /// The page, pushed onto the navigation; in a tour its name goes to the
+    /// console (the CI test takes a screenshot of it).
+    pub fn push(&self, page: &adw::NavigationPage) {
+        self.nav.push(page);
+        self.announce(page);
+    }
+
+    /// The page, in place of every page so far (no way back).
+    pub fn replace(&self, page: &adw::NavigationPage) {
+        self.nav.replace(std::slice::from_ref(page));
+        self.announce(page);
+    }
+
+    fn announce(&self, page: &adw::NavigationPage) {
+        if let Some(tag) = page.tag() {
+            println!("ASSISTANT-PAGE {tag}");
+        }
+    }
+
+    /// The header of every page: its title, the step, and on the right
+    /// accessibility and (installer, Recovery) the power menu.
+    pub fn header(self: &Rc<Self>, step: Option<(u32, u32)>) -> adw::HeaderBar {
+        let header = adw::HeaderBar::new();
+        // Full screen in cage: nothing to minimize or close.
+        header.set_show_start_title_buttons(false);
+        header.set_show_end_title_buttons(false);
+        let subtitle = step
+            .map(|(i, n)| {
+                tr("Step {i} of {n}")
+                    .replace("{i}", &i.to_string())
+                    .replace("{n}", &n.to_string())
+            })
+            .unwrap_or_default();
+        header.set_title_widget(Some(&adw::WindowTitle::new(&title_of(self.mode), &subtitle)));
+        header.pack_end(&self.accessibility_button());
+        if self.mode != Mode::Setup {
+            header.pack_end(&self.power_button());
+        }
+        header
+    }
+
+    fn power_button(self: &Rc<Self>) -> gtk::MenuButton {
+        let menu = gio::Menu::new();
+        menu.append(Some(&tr("Restart")), Some("app.reboot"));
+        menu.append(Some(&tr("Power Off")), Some("app.poweroff"));
+        menu.append(Some(&tr("Use the Text Version")), Some("app.text"));
+        gtk::MenuButton::builder()
+            .icon_name("system-shutdown-symbolic")
+            .menu_model(&menu)
+            .tooltip_text(tr("Power"))
+            .build()
+    }
+
+    fn accessibility_button(self: &Rc<Self>) -> gtk::MenuButton {
+        let group = adw::PreferencesGroup::builder()
+            .title(tr("Accessibility"))
+            .build();
+        let large = adw::SwitchRow::builder()
+            .title(tr("Large Text"))
+            .active(self.large_text.get())
+            .build();
+        let contrast = adw::SwitchRow::builder()
+            .title(tr("High Contrast"))
+            .active(self.contrast.borrow().is_some())
+            .build();
+        let me = Rc::downgrade(self);
+        large.connect_active_notify(move |row| {
+            if let Some(me) = me.upgrade() {
+                me.set_large_text(row.is_active());
+            }
+        });
+        let me = Rc::downgrade(self);
+        contrast.connect_active_notify(move |row| {
+            if let Some(me) = me.upgrade() {
+                me.set_contrast(row.is_active());
+            }
+        });
+        group.add(&large);
+        group.add(&contrast);
+        group.set_margin_top(6);
+        group.set_margin_bottom(6);
+        group.set_margin_start(6);
+        group.set_margin_end(6);
+        group.set_width_request(300);
+        let popover = gtk::Popover::builder().child(&group).build();
+        gtk::MenuButton::builder()
+            .icon_name("preferences-desktop-accessibility-symbolic")
+            .popover(&popover)
+            .tooltip_text(tr("Accessibility"))
+            .build()
+    }
+
+    fn set_large_text(&self, on: bool) {
+        self.large_text.set(on);
+        if let Some(settings) = gtk::Settings::default() {
+            // Text size: the font resolution (96 dpi, in 1/1024).
+            let dpi = if on { 96 * 1024 * 5 / 4 } else { 96 * 1024 };
+            settings.set_gtk_xft_dpi(dpi);
+        }
+    }
+
+    fn set_contrast(&self, on: bool) {
+        let Some(display) = gtk::gdk::Display::default() else {
+            return;
+        };
+        if let Some(old) = self.contrast.borrow_mut().take() {
+            gtk::style_context_remove_provider_for_display(&display, &old);
+        }
+        if on {
+            let css = gtk::CssProvider::new();
+            css.load_from_string(HIGH_CONTRAST);
+            gtk::style_context_add_provider_for_display(
+                &display,
+                &css,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
+            );
+            *self.contrast.borrow_mut() = Some(css);
+        }
+    }
+}
+
+/// Stronger colors and borders: black on white, outlines everywhere.
+const HIGH_CONTRAST: &str = "
+window, .background { background-color: #ffffff; color: #000000; }
+.dim-label, .subtitle, .caption { opacity: 1; color: #000000; }
+.boxed-list, row, button, entry { border: 2px solid #000000; }
+button.suggested-action { background-color: #003a8c; color: #ffffff; }
+button.destructive-action { background-color: #8c0000; color: #ffffff; }
+";
+
+/// Our own styles: the partition bar and the big recovery key.
+pub const CSS: &str = "
+.part-bar { border-radius: 8px; }
+.part { border-radius: 6px; padding: 6px 8px; color: white; min-height: 40px; }
+.part label { color: white; }
+.part.efi { background-color: #8e44ad; }
+.part.keep { background-color: #3584e4; }
+.part.resized { background-color: #3584e4; }
+.part.boot { background-color: #2ec27e; }
+.part.xeeonos { background-color: #26a269; }
+.part.created { background-color: #e66100; }
+.part.free { background-color: alpha(currentColor, 0.15); }
+.part.free label { color: inherit; }
+.part.deleted { background-color: #f6d0d0; border: 2px dashed #c01c28; }
+.part.deleted label { color: #c01c28; }
+.part.other { background-color: #77767b; }
+.part.selected { outline: 3px solid @accent_color; outline-offset: 1px; }
+.recovery-key { font-family: monospace; font-size: 20pt; font-weight: bold; padding: 18px; }
+";
+
+pub fn title_of(mode: Mode) -> String {
+    match mode {
+        Mode::Install => tr("Install XeeonOS"),
+        Mode::Setup => tr("Setup"),
+        Mode::Recovery => tr("XeeonOS Recovery"),
+    }
+}
+
+/// A page: header, a big heading with a line under it, the body, and at the
+/// bottom right the button that goes on (if any).
+pub fn page(
+    ctx: &Rcx,
+    tag: &str,
+    step: Option<(u32, u32)>,
+    heading: &str,
+    subtitle: &str,
+    body: &impl IsA<gtk::Widget>,
+    button: Option<&gtk::Button>,
+) -> adw::NavigationPage {
+    let column = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    column.set_valign(gtk::Align::Center);
+    column.set_margin_top(24);
+    column.set_margin_bottom(24);
+    if !heading.is_empty() {
+        let h = gtk::Label::builder()
+            .label(heading)
+            .wrap(true)
+            .justify(gtk::Justification::Center)
+            .css_classes(["title-1"])
+            .build();
+        column.append(&h);
+    }
+    if !subtitle.is_empty() {
+        let s = gtk::Label::builder()
+            .label(subtitle)
+            .wrap(true)
+            .justify(gtk::Justification::Center)
+            .css_classes(["dim-label"])
+            .margin_bottom(12)
+            .build();
+        column.append(&s);
+    }
+    column.append(body);
+    let clamp = adw::Clamp::builder()
+        .maximum_size(720)
+        .child(&column)
+        .margin_start(18)
+        .margin_end(18)
+        .build();
+    let scroller = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vexpand(true)
+        .child(&clamp)
+        .build();
+    let view = adw::ToolbarView::new();
+    view.add_top_bar(&ctx.header(step));
+    view.set_content(Some(&scroller));
+    if let Some(b) = button {
+        let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        bar.set_halign(gtk::Align::End);
+        bar.set_margin_end(18);
+        bar.set_margin_bottom(18);
+        bar.set_margin_top(6);
+        b.add_css_class("pill");
+        bar.append(b);
+        view.add_bottom_bar(&bar);
+    }
+    adw::NavigationPage::builder()
+        .title(if heading.is_empty() { title_of(ctx.mode) } else { heading.to_string() })
+        .tag(tag)
+        .child(&view)
+        .build()
+}
+
+/// The blue button that goes on.
+pub fn next_button(label: &str) -> gtk::Button {
+    gtk::Button::builder()
+        .label(label)
+        .css_classes(["suggested-action"])
+        .build()
+}
+
+/// A boxed list (rows with a border, like the settings).
+pub fn boxed_list() -> gtk::ListBox {
+    gtk::ListBox::builder()
+        .selection_mode(gtk::SelectionMode::None)
+        .css_classes(["boxed-list"])
+        .build()
+}
+
+/// A row that goes somewhere: icon, title, subtitle, arrow.
+pub fn nav_row(icon: &str, title: &str, subtitle: &str) -> adw::ActionRow {
+    let row = adw::ActionRow::builder()
+        .title(title)
+        .subtitle(subtitle)
+        .activatable(true)
+        .build();
+    if !icon.is_empty() {
+        row.add_prefix(&gtk::Image::from_icon_name(icon));
+    }
+    row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    row
+}
+
+/// A label that wraps, for explanations under a list.
+pub fn note(text: &str) -> gtk::Label {
+    gtk::Label::builder()
+        .label(text)
+        .wrap(true)
+        .xalign(0.0)
+        .css_classes(["dim-label"])
+        .build()
+}
+
+/// Run a program: did it succeed, its standard output and error.
+pub async fn run(args: &[&str]) -> (bool, String, String) {
+    let argv: Vec<&std::ffi::OsStr> = args.iter().map(|a| a.as_ref()).collect();
+    match gio::Subprocess::newv(
+        &argv,
+        gio::SubprocessFlags::STDOUT_PIPE | gio::SubprocessFlags::STDERR_PIPE,
+    ) {
+        Ok(p) => match p.communicate_utf8_future(None).await {
+            Ok((out, errors)) => (
+                p.is_successful(),
+                out.map(|s| s.to_string()).unwrap_or_default(),
+                errors.map(|s| s.to_string()).unwrap_or_default(),
+            ),
+            Err(e) => (false, String::new(), e.to_string()),
+        },
+        Err(e) => (false, String::new(), e.to_string()),
+    }
+}
+
+/// Run a program with `input` on its standard input (a password).
+pub async fn run_stdin(args: &[&str], input: &str) -> (bool, String, String) {
+    let argv: Vec<&std::ffi::OsStr> = args.iter().map(|a| a.as_ref()).collect();
+    match gio::Subprocess::newv(
+        &argv,
+        gio::SubprocessFlags::STDIN_PIPE
+            | gio::SubprocessFlags::STDOUT_PIPE
+            | gio::SubprocessFlags::STDERR_PIPE,
+    ) {
+        Ok(p) => match p.communicate_utf8_future(Some(format!("{input}\n"))).await {
+            Ok((out, errors)) => (
+                p.is_successful(),
+                out.map(|s| s.to_string()).unwrap_or_default(),
+                errors.map(|s| s.to_string()).unwrap_or_default(),
+            ),
+            Err(e) => (false, String::new(), e.to_string()),
+        },
+        Err(e) => (false, String::new(), e.to_string()),
+    }
+}
+
+/// xctl's JSON answer to `args`.
+pub async fn xctl_json(args: &[&str]) -> Result<serde_json::Value, String> {
+    let mut all = vec![XCTL.as_str()];
+    all.extend_from_slice(args);
+    let (ok, out, errors) = run(&all).await;
+    if !ok {
+        return Err(xctl_error(&errors));
+    }
+    serde_json::from_str(&out).map_err(|e| e.to_string())
+}
+
+/// An error of xctl, without its name in front.
+pub fn xctl_error(errors: &str) -> String {
+    let msg = errors
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or("")
+        .trim()
+        .trim_start_matches("xctl: ")
+        .to_string();
+    if msg.is_empty() {
+        tr("Something went wrong.")
+    } else {
+        msg
+    }
+}
+
+/// The status file xctl writes while it works (`key=value` lines).
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Status {
+    pub phase: String,
+    pub step: u32,
+    pub steps: u32,
+    pub percent: u32,
+    pub overall: u32,
+    pub detail: String,
+    pub bytes: Option<u64>,
+    pub total: Option<u64>,
+}
+
+pub fn parse_status(text: &str) -> Status {
+    let mut s = Status::default();
+    for line in text.lines() {
+        match line.split_once('=') {
+            Some(("phase", v)) => s.phase = v.into(),
+            Some(("step", v)) => s.step = v.parse().unwrap_or(0),
+            Some(("steps", v)) => s.steps = v.parse().unwrap_or(0),
+            Some(("percent", v)) => s.percent = v.parse().unwrap_or(0),
+            Some(("overall", v)) => s.overall = v.parse().unwrap_or(0),
+            Some(("detail", v)) => s.detail = v.into(),
+            Some(("bytes", v)) => s.bytes = v.parse().ok(),
+            Some(("total", v)) => s.total = v.parse().ok().filter(|t| *t > 0),
+            _ => {}
+        }
+    }
+    s
+}
+
+/// Run xctl with a status file; `on_status` is called with each change
+/// while it runs. Returns success and its error output.
+pub async fn run_following(
+    args: &[String],
+    status_file: &str,
+    on_status: impl Fn(&Status) + 'static,
+) -> (bool, String) {
+    let _ = std::fs::remove_file(status_file);
+    let argv: Vec<&std::ffi::OsStr> = args.iter().map(|a| a.as_ref()).collect();
+    let process = match gio::Subprocess::newv(
+        &argv,
+        gio::SubprocessFlags::STDOUT_PIPE | gio::SubprocessFlags::STDERR_PIPE,
+    ) {
+        Ok(p) => p,
+        Err(e) => return (false, e.to_string()),
+    };
+    let file = status_file.to_string();
+    let last = RefCell::new(Status::default());
+    let timer = glib::timeout_add_local(Duration::from_millis(300), move || {
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            let s = parse_status(&text);
+            if *last.borrow() != s {
+                on_status(&s);
+                *last.borrow_mut() = s;
+            }
+        }
+        glib::ControlFlow::Continue
+    });
+    let result = process.communicate_utf8_future(None).await;
+    timer.remove();
+    match result {
+        Ok((out, errors)) => {
+            let out = out.map(|s| s.to_string()).unwrap_or_default();
+            let errors = errors.map(|s| s.to_string()).unwrap_or_default();
+            log_output(&out, &errors);
+            (process.is_successful(), errors)
+        }
+        Err(e) => (false, e.to_string()),
+    }
+}
+
+// What the last command said, kept for "Save the log".
+thread_local! {
+    pub static LOG: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+fn log_output(out: &str, errors: &str) {
+    LOG.with(|l| {
+        let mut l = l.borrow_mut();
+        l.push_str(out);
+        l.push_str(errors);
+    });
+}
+
+/// 25769803776 -> "24.0 GiB" (with the local decimal separator).
+pub fn human(bytes: u64) -> String {
+    const MIB: f64 = 1024.0 * 1024.0;
+    const GIB: f64 = 1024.0 * MIB;
+    let b = bytes as f64;
+    if b < GIB {
+        format!("{:.0} MiB", b / MIB)
+    } else {
+        format!("{} GiB", decimal(b / GIB))
+    }
+}
+
+/// One decimal, with the decimal separator of the language.
+pub fn decimal(x: f64) -> String {
+    let s = format!("{x:.1}");
+    // Translators: the decimal separator, "." in English.
+    let sep = tr("decimal-separator");
+    if sep == "decimal-separator" {
+        s
+    } else {
+        s.replace('.', &sep)
+    }
+}
+
+/// Ask a question in a dialog; true for `yes`.
+pub async fn confirm(ctx: &Rcx, heading: &str, body: &str, yes: &str, destructive: bool) -> bool {
+    let dialog = adw::AlertDialog::new(Some(heading), Some(body));
+    dialog.add_response("cancel", &tr("Cancel"));
+    dialog.add_response("yes", yes);
+    dialog.set_response_appearance(
+        "yes",
+        if destructive {
+            adw::ResponseAppearance::Destructive
+        } else {
+            adw::ResponseAppearance::Suggested
+        },
+    );
+    dialog.set_default_response(Some("cancel"));
+    dialog.set_close_response("cancel");
+    dialog.choose_future(Some(&ctx.window)).await == "yes"
+}
+
+/// A message in a dialog.
+pub fn message(ctx: &Rcx, heading: &str, body: &str) {
+    let dialog = adw::AlertDialog::new(Some(heading), Some(body));
+    dialog.add_response("ok", &tr("OK"));
+    dialog.present(Some(&ctx.window));
+}
+
+/// A spinner page while something is being looked at.
+pub fn busy_page(ctx: &Rcx, tag: &str, text: &str) -> adw::NavigationPage {
+    let spinner = gtk::Spinner::builder()
+        .spinning(true)
+        .width_request(48)
+        .height_request(48)
+        .build();
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    body.append(&spinner);
+    body.append(&gtk::Label::new(Some(text)));
+    page(ctx, tag, None, "", "", &body, None)
+}
+
+/// Restart or power off the computer.
+pub fn power(action: &str) {
+    let _ = gio::Subprocess::newv(
+        &["systemctl".as_ref(), action.as_ref()],
+        gio::SubprocessFlags::NONE,
+    );
+}
+
+/// In a tour: run the steps one after the other, a few seconds apart.
+pub fn tour(steps: Vec<Box<dyn Fn()>>) {
+    let steps = Rc::new(steps);
+    let i = Rc::new(Cell::new(0usize));
+    glib::timeout_add_local(Duration::from_secs(4), move || {
+        let n = i.get();
+        if n >= steps.len() {
+            println!("ASSISTANT-TOUR-DONE");
+            return glib::ControlFlow::Break;
+        }
+        steps[n]();
+        i.set(n + 1);
+        glib::ControlFlow::Continue
+    });
+}

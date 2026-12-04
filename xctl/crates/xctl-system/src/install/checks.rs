@@ -31,6 +31,10 @@ pub struct Check {
     pub title: &'static str,
     pub level: Level,
     pub text: String,
+    /// For the graphical installer, which says it in the person's
+    /// language: which text it is, and the values in it.
+    pub key: &'static str,
+    pub values: Value,
 }
 
 pub fn run() -> Vec<Check> {
@@ -50,6 +54,8 @@ pub fn to_json(list: &[Check]) -> Value {
                 "title": c.title,
                 "level": match c.level { Level::Ok => "ok", Level::Warning => "warning", Level::Error => "error" },
                 "text": c.text,
+                "key": c.key,
+                "values": c.values,
             }))
             .collect::<Vec<_>>()
     )
@@ -61,6 +67,8 @@ fn uefi() -> Check {
         id: "uefi",
         title: "UEFI",
         level: if ok { Level::Ok } else { Level::Error },
+        key: if ok { "uefi-ok" } else { "uefi-error" },
+        values: json!({}),
         text: if ok {
             "The computer started in UEFI mode.".into()
         } else {
@@ -73,7 +81,13 @@ fn uefi() -> Check {
 }
 
 fn secure_boot() -> Check {
-    let text = match secureboot::state() {
+    let state = secureboot::state();
+    let key = match state {
+        secureboot::State::On => "secureboot-on",
+        secureboot::State::Setup => "secureboot-setup",
+        secureboot::State::Off => "secureboot-off",
+    };
+    let text = match state {
         secureboot::State::On => "On.".to_string(),
         secureboot::State::Setup => {
             "In setup mode: the keys of XeeonOS are enrolled at the first start, and \
@@ -90,6 +104,8 @@ fn secure_boot() -> Check {
         title: "Secure Boot",
         level: Level::Ok,
         text,
+        key,
+        values: json!({}),
     }
 }
 
@@ -110,24 +126,28 @@ fn memory() -> Check {
     // The firmware and the kernel keep some memory: a "4 GB" computer
     // reports a little less.
     let gb = (total as f64 / GIB as f64).round();
-    let (level, text) = if total + GIB / 2 < RAM_MIN {
+    let (level, text, key) = if total + GIB / 2 < RAM_MIN {
         (
             Level::Error,
             format!("{gb:.0} GB: XeeonOS needs at least 2 GB of memory."),
+            "memory-error",
         )
     } else if total + GIB / 2 < RAM_WARN {
         (
             Level::Warning,
             format!("{gb:.0} GB: XeeonOS works, but 4 GB or more are recommended."),
+            "memory-warning",
         )
     } else {
-        (Level::Ok, format!("{gb:.0} GB."))
+        (Level::Ok, format!("{gb:.0} GB."), "memory-ok")
     };
     Check {
         id: "memory",
         title: "Memory",
         level,
         text,
+        key,
+        values: json!({"gb": gb as u64}),
     }
 }
 
@@ -151,6 +171,8 @@ fn disk_health() -> Vec<Check> {
             id: "disks",
             title: "Disk health",
             level: Level::Ok,
+            key: "disks-ok",
+            values: json!({"n": disks.len()}),
             text: format!(
                 "{} found; none reports problems.",
                 match disks.len() {
@@ -164,6 +186,8 @@ fn disk_health() -> Vec<Check> {
             id: "disks",
             title: "Disk health",
             level: Level::Warning,
+            key: "disks-warning",
+            values: json!({"disks": failing.join(", ")}),
             text: format!(
                 "{} reports that it is failing (SMART): better not to install on it, \
                  and to copy its files somewhere safe.",
@@ -198,6 +222,8 @@ fn power() -> Option<Check> {
             id: "power",
             title: "Power",
             level: Level::Ok,
+            key: if mains { "power-mains" } else { "power-ok" },
+            values: json!({"level": level}),
             text: if mains {
                 format!("Charger connected (battery {level}%).")
             } else {
@@ -209,6 +235,8 @@ fn power() -> Option<Check> {
             id: "power",
             title: "Power",
             level: Level::Warning,
+            key: "power-warning",
+            values: json!({"level": level}),
             text: format!("Battery {level}%: connect the charger before installing."),
         }
     })

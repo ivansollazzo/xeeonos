@@ -24,7 +24,7 @@ plymouth quit; while plymouth --ping; do sleep 0.2; done; \
 plymouthd --mode=shutdown --attach-to-session --debug --debug-file=/run/plymouth-shutdown.log; until plymouth --ping; do sleep 0.2; done; \
 plymouth show-splash && echo SHUTDOWN-SPLASH-SHOWN; sleep 2; \
 echo SHOW-SHUTDOWN-SCREEN; sleep 20; plymouth quit; \
-grep -i -e renderer -e drm -e display -e device -e fail -e error /run/plymouth-shutdown.log | head -60 | sed s,^,PLYDEBUG-,; echo SCREENS-DONE'" \
+grep -v -e input -e /dev/tty /run/plymouth-shutdown.log | grep -i -e renderer -e drm -e simpledrm -e timeout -e frame -e fail | head -40 | sed s,^,PLYDEBUG-,; echo SCREENS-DONE'" \
     --expect "CMDLINE-SILENT" \
     --expect "PRINTK-3\\s" \
     --expect "PLYMOUTH-RUNNING" \

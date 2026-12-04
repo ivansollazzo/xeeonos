@@ -336,6 +336,10 @@ fn needs_download(a: &Args) -> bool {
 }
 
 fn medium_has_system() -> bool {
+    // In Recovery there is usually no installation medium: do not wait for one.
+    if boot::in_recovery() && !Path::new("/dev/disk/by-label").join(MEDIUM_LABEL).exists() {
+        return false;
+    }
     Mount::medium()
         .map(|m| m.0.join(MEDIUM_DIR).join("SHA256SUMS").exists())
         .unwrap_or(false)
@@ -359,6 +363,12 @@ fn install(
         Some(source) => {
             progress.step("download", "Downloading XeeonOS (about 2 GB)...");
             fetch_system(&source, &download, &a.keyrings, progress)?;
+            (download.clone(), None)
+        }
+        None if !medium_has_system() && boot::in_recovery() => {
+            // In Recovery: the newest version of the channel this system follows.
+            progress.step("download", "Downloading XeeonOS (about 2 GB)...");
+            fetch_system(&channel_source()?, &download, &a.keyrings, progress)?;
             (download.clone(), None)
         }
         None => {

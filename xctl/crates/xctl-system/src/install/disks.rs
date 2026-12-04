@@ -195,7 +195,8 @@ impl Disk {
 }
 
 /// Disks that XeeonOS can be installed on: whole, writable disks, except the
-/// one the live system was started from. `deep`: also look inside the file
+/// one the live system was started from and any disk in use (in Recovery,
+/// the disk of the running system). `deep`: also look inside the file
 /// systems (system names, used space, how far they shrink); slower, and
 /// only needed by the partition editor and the disk lists.
 pub fn disks(deep: bool) -> Result<Vec<Disk>> {
@@ -210,6 +211,7 @@ pub fn disks(deep: bool) -> Result<Vec<Disk>> {
         ],
     )?;
     let medium = medium_disk();
+    let busy = busy_disks();
     let list: Value =
         serde_json::from_str(&json).map_err(|e| err(format!("cannot read lsblk output: {e}")))?;
     let mut disks = Vec::new();
@@ -220,7 +222,7 @@ pub fn disks(deep: bool) -> Result<Vec<Disk>> {
         if d["type"] != "disk" || read_only || path.starts_with("/dev/zram") {
             continue;
         }
-        if medium.as_deref() == Some(path.as_str()) {
+        if medium.as_deref() == Some(path.as_str()) || busy.contains(&path) {
             continue;
         }
         let mut disk = Disk {
@@ -357,6 +359,32 @@ pub fn parse_free(text: &str) -> Vec<Free> {
             })
         })
         .filter(|f| f.size >= MIN_FREE_AREA)
+        .collect()
+}
+
+/// Disks with something mounted from them (also through device mapper,
+/// as the running system's /usr and data are).
+fn busy_disks() -> Vec<String> {
+    let json = output("lsblk", &["--json", "--output", "PATH,MOUNTPOINTS"]).unwrap_or_default();
+    let list: Value = serde_json::from_str(&json).unwrap_or_default();
+    parse_busy(&list)
+}
+
+fn parse_busy(list: &Value) -> Vec<String> {
+    fn mounted(dev: &Value) -> bool {
+        dev["mountpoints"]
+            .as_array()
+            .is_some_and(|m| m.iter().any(|p| p.as_str().is_some_and(|p| !p.is_empty())))
+            || dev["children"]
+                .as_array()
+                .is_some_and(|c| c.iter().any(mounted))
+    }
+    list["blockdevices"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|d| mounted(d))
+        .filter_map(|d| d["path"].as_str().map(String::from))
         .collect()
 }
 
@@ -611,6 +639,22 @@ pub fn human(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn busy() {
+        let list: Value = serde_json::from_str(
+            r#"{"blockdevices":[
+            {"path":"/dev/vda","mountpoints":[null],"children":[
+              {"path":"/dev/vda1","mountpoints":["/efi"]}]},
+            {"path":"/dev/vdb","mountpoints":[null],"children":[
+              {"path":"/dev/vdb1","mountpoints":[null],"children":[
+                {"path":"/dev/mapper/usr","mountpoints":["/usr"]}]}]},
+            {"path":"/dev/vdc","mountpoints":[null],"children":[
+              {"path":"/dev/vdc1","mountpoints":[null]}]}]}"#,
+        )
+        .unwrap();
+        assert_eq!(parse_busy(&list), ["/dev/vda", "/dev/vdb"]);
+    }
 
     #[test]
     fn numbers() {

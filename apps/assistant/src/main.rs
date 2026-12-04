@@ -125,7 +125,7 @@ fn main() {
             let _ = std::fs::create_dir_all(dir);
         }
         let _ = std::fs::write(STARTED, "");
-        println!("ASSISTANT-STARTED");
+        ui::say("ASSISTANT-STARTED");
     });
     app.run_with_args::<&str>(&[]);
     std::process::exit(exit.get());

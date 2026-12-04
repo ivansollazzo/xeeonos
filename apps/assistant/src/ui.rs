@@ -96,7 +96,7 @@ impl Ctx {
 
     fn announce(&self, page: &adw::NavigationPage) {
         if let Some(tag) = page.tag() {
-            println!("ASSISTANT-PAGE {tag}");
+            say(&format!("ASSISTANT-PAGE {tag}"));
         }
     }
 
@@ -575,6 +575,15 @@ pub fn power(action: &str) {
     );
 }
 
+/// A line on standard output for the CI test, never failing: println!
+/// stops the program when the output is gone (a console hung up).
+pub fn say(line: &str) {
+    use std::io::Write;
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "{line}");
+    let _ = out.flush();
+}
+
 /// In a tour: run the steps one after the other, ten seconds apart (the CI
 /// test looks at the console every five seconds, then takes a screenshot),
 /// then close.
@@ -584,7 +593,7 @@ pub fn tour(steps: Vec<Box<dyn Fn()>>) {
     glib::timeout_add_local(Duration::from_secs(10), move || {
         let n = i.get();
         if n >= steps.len() {
-            println!("ASSISTANT-TOUR-DONE");
+            say("ASSISTANT-TOUR-DONE");
             if let Some(app) = gio::Application::default() {
                 app.quit();
             }

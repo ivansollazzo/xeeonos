@@ -1228,7 +1228,7 @@ fn tour(i: &RInst) {
                 glib::spawn_future_local(async move {
                     match validate(&i).await {
                         Ok(v) => i.ctx.push(&summary_page(&i, &v)),
-                        Err(e) => println!("ASSISTANT-TOUR-ERROR {e}"),
+                        Err(e) => ui::say(&format!("ASSISTANT-TOUR-ERROR {e}")),
                     }
                 });
             })

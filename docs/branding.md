@@ -81,4 +81,4 @@ Caps Lock (grey text), then the right password, and the system starts. The
 test `desktop` checks the logo on the login screen (20-44 pixels high).
 The black screen at shutdown is checked on a real computer: in QEMU the
 screen keeps its last picture when Plymouth takes it over again. The
-screenshots are uploaded with the boot logs.
+screenshots are uploaded with the boot logs (PNG).

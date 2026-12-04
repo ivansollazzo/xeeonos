@@ -61,7 +61,7 @@ impl Ctx {
             .default_height(800)
             .content(&toasts)
             .build();
-        // In cage the window fills the screen; elsewhere (tests) maximized.
+        // Maximized: alone in mutter, the window fills the screen.
         window.maximize();
         Rc::new(Ctx {
             app: app.clone(),
@@ -124,7 +124,7 @@ impl Ctx {
     /// accessibility and (installer, Recovery) the power menu.
     pub fn header(self: &Rc<Self>, step: Option<(u32, u32)>) -> adw::HeaderBar {
         let header = adw::HeaderBar::new();
-        // Full screen in cage: nothing to minimize or close.
+        // Alone on the screen: nothing to minimize or close.
         header.set_show_start_title_buttons(false);
         header.set_show_end_title_buttons(false);
         let subtitle = step

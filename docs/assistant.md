@@ -16,16 +16,22 @@ there are no graphics.
 | `--recovery` | `xeeonos-recovery.service`, in Recovery | gnome |
 
 Each goes through `/usr/lib/xeeonos/assistant install|setup|recovery`,
-which runs the app alone, full screen, in the **cage** compositor, with a
-seat of its own (`seatd-launch`): no login and no desktop session are
-needed. Without a GPU (a virtual machine) cage draws with the CPU.
+which runs the app alone on the screen in **mutter**, the compositor of
+GNOME, without the rest of GNOME (no panels, no shell): the same pointer,
+scaling and keyboard handling as the desktop. mutter needs a login session
+on the console: the root shell of the live system, or the session that
+`xeeonos-setup.service` and `xeeonos-recovery.service` open on tty1
+(`PAMName=login`). It gets a session bus of its own (`dbus-run-session`).
+Without a GPU (a virtual machine) everything is drawn with the CPU. The
+keyboard layout chosen in the installer reaches the setup through localed,
+where mutter reads it when it starts.
 
 The text version (`xctl install-system`, `xctl setup`, `xctl recovery`)
 starts instead when:
 
 - the kernel command line has `xeeonos.text`;
-- there is no graphics device (`/dev/dri/card*`), or the app, cage or seatd
-  are missing (an image without the gnome module);
+- there is no graphics device (`/dev/dri/card*`), or the app, mutter or
+  dbus-run-session are missing (an image without the gnome module);
 - the app does not start, or ends with an error;
 - the person chooses "Use the Text Version" in its power menu (exit code 3);
 - automated tests run a command (`systemd.run=`), or the setup is

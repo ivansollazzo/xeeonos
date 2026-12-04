@@ -5,8 +5,8 @@
 //! - `xeeonos-assistant --setup`: the first-boot setup (`xctl setup`);
 //! - `xeeonos-assistant --recovery`: the Recovery menu (`xctl recovery`).
 //!
-//! It runs full screen in cage (a kiosk Wayland compositor), started by
-//! xeeonos-assistant@<mode>.service through /usr/lib/xeeonos/assistant,
+//! It runs alone on the screen in mutter (GNOME's compositor, without the
+//! rest of GNOME), started through /usr/lib/xeeonos/assistant,
 //! which falls back to the text windows of xctl if the graphics do not
 //! start. The app asks the questions; all the work is done by xctl, the
 //! same code as the text version: disks and plans
@@ -38,6 +38,8 @@ const DOMAIN: &str = "xeeonos-assistant";
 const LOCALE_DIR: &str = "/usr/share/locale";
 /// Written once the window is up: the launcher knows the graphics work.
 const STARTED: &str = "/run/xeeonos-assistant/started";
+/// The exit code, for the launcher (mutter does not pass it on).
+const EXIT: &str = "/run/xeeonos-assistant/exit";
 
 /// Switch the language of the app (the installer's welcome page): the
 /// texts drawn from now on are in `locale`.
@@ -109,7 +111,7 @@ fn main() {
             Mode::Setup => setup::start(&ctx),
             Mode::Recovery => recovery::start(&ctx),
         }
-        // Closing the window is not offered (no close button in cage);
+        // Closing the window is not offered (no close button);
         // elsewhere it ends the assistant without changes.
         let exit = exit_in.clone();
         let ctx_close = ctx.clone();
@@ -132,6 +134,7 @@ fn main() {
         ui::say("ASSISTANT-STARTED");
     });
     app.run_with_args::<&str>(&[]);
+    let _ = std::fs::write(EXIT, exit.get().to_string());
     std::process::exit(exit.get());
 }
 

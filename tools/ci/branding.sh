@@ -48,16 +48,16 @@ echo SHOW-BAR-FULL; sleep 15; echo SCREENS-DONE'" \
 python3 tools/ci/check-screen.py out/screen-boot.ppm logo
 python3 tools/ci/check-screen.py out/screen-bar-full.ppm bar-full
 
-# The steps start when the initrd starts opening the disk (systemd's status
-# lines on the serial console: rd.systemd.show_status=1); the password is
-# asked on the boot screen a moment later. Opening the disk with a password
-# takes a few seconds. All of it must fit in the time the initrd waits for
-# the disk (90 seconds by default, here 300). The started system then shows
-# what the initrd's xeeonos-plymouth-language.service did.
-asked="Cryptography Setup for root"
+# Plymouth takes over the console, so nothing of the initrd reaches the
+# serial port while it runs: the steps are timed from the start of the
+# firmware's boot entry. The password is asked on the boot screen within
+# ~15 s (KVM) and waits (here up to the 300 s the initrd waits for the
+# disk). The started system then shows what the initrd's
+# xeeonos-plymouth-language.service did.
+asked="BdsDxe: starting Boot"
 tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
-    --cmdline "plymouth.ignore-serial-consoles rd.systemd.show_status=1 systemd.default_device_timeout_sec=300" \
-    --wait "$asked" 10 \
+    --cmdline "plymouth.ignore-serial-consoles systemd.default_device_timeout_sec=300" \
+    --wait "$asked" 40 \
     --shot "$asked" out/screen-password.ppm \
     --keys "$asked" "w r o n g ret" \
     --wait "$asked" 25 \

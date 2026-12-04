@@ -1,0 +1,813 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: xeeonos-assistant\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Looking at the computer..."
+msgstr ""
+
+msgid "Language"
+msgstr ""
+
+msgid "Keyboard"
+msgstr ""
+
+msgid "Install XeeonOS"
+msgstr ""
+
+msgid "This program installs XeeonOS {version} on the computer. Choose the language and press Install."
+msgstr ""
+
+msgid "This program installs XeeonOS on the computer. Choose the language and press Install."
+msgstr ""
+
+msgid "Welcome"
+msgstr ""
+
+msgid "Looking at the disks..."
+msgstr ""
+
+msgid "XeeonOS cannot be installed here"
+msgstr ""
+
+msgid "The problem below must be fixed first."
+msgstr ""
+
+msgid "Before installing"
+msgstr ""
+
+msgid "XeeonOS can be installed, but read this first."
+msgstr ""
+
+msgid "Install Anyway"
+msgstr ""
+
+msgid "Memory"
+msgstr ""
+
+msgid "Disk health"
+msgstr ""
+
+msgid "Power supply"
+msgstr ""
+
+msgid "The computer started in UEFI mode."
+msgstr ""
+
+msgid "The computer started in legacy BIOS mode: XeeonOS needs UEFI. Turn on UEFI in the firmware settings (and turn off CSM or Legacy), then start the installation medium again."
+msgstr ""
+
+msgid "On."
+msgstr ""
+
+msgid "In setup mode: the keys of XeeonOS are enrolled at the first start, and Secure Boot turns on."
+msgstr ""
+
+msgid "Off. XeeonOS works without it; it can be turned on later."
+msgstr ""
+
+msgid "{gb} GB: XeeonOS needs at least 2 GB of memory."
+msgstr ""
+
+msgid "{gb} GB: XeeonOS works, but 4 GB or more are recommended."
+msgstr ""
+
+msgid "{gb} GB."
+msgstr ""
+
+msgid "Disks found: {n}; none reports problems."
+msgstr ""
+
+msgid "{disks}: reports that it is failing (SMART). Better not to install on it, and to copy its files somewhere safe."
+msgstr ""
+
+msgid "Charger connected (battery {level}%)."
+msgstr ""
+
+msgid "Battery {level}%."
+msgstr ""
+
+msgid "Battery {level}%: connect the charger before installing."
+msgstr ""
+
+msgid "EFI partition"
+msgstr ""
+
+msgid "Boot (kernels)"
+msgstr ""
+
+msgid "New partition"
+msgstr ""
+
+msgid "Partition"
+msgstr ""
+
+msgid "Erase the whole disk {disk} and install XeeonOS"
+msgstr ""
+
+msgid "Install XeeonOS in the free space of {disk}"
+msgstr ""
+
+msgid "Create a new EFI partition (1 GiB)"
+msgstr ""
+
+msgid "Create a boot partition (1 GiB) for the kernels"
+msgstr ""
+
+msgid "Use the existing EFI partition"
+msgstr ""
+
+msgid "Resize {name}: {from} → {to}"
+msgstr ""
+
+msgid "Delete {name}, {size}"
+msgstr ""
+
+msgid "Create the partition {name}: {fs}, {size}"
+msgstr ""
+
+msgid "Create a new EFI partition ({size})"
+msgstr ""
+
+msgid "Create a boot partition ({size}) for the kernels"
+msgstr ""
+
+msgid "Use {name} as the EFI partition"
+msgstr ""
+
+msgid "Create XeeonOS ({size})"
+msgstr ""
+
+msgid "Erase a disk and install XeeonOS"
+msgstr ""
+
+msgid "Everything on the chosen disk is erased."
+msgstr ""
+
+msgid "Install next to another system"
+msgstr ""
+
+msgid "In the free space of a disk with Windows or another Linux. The other partitions are not touched."
+msgstr ""
+
+msgid "Manual"
+msgstr ""
+
+msgid "Resize, delete and create partitions; choose the EFI partition and the space for XeeonOS."
+msgstr ""
+
+msgid "How do you want to install XeeonOS?"
+msgstr ""
+
+msgid "too small: XeeonOS needs at least {size}"
+msgstr ""
+
+msgid "no GPT partition table"
+msgstr ""
+
+msgid "{free} free: XeeonOS needs {size}"
+msgstr ""
+
+msgid "empty"
+msgstr ""
+
+msgid "1 partition"
+msgstr ""
+
+msgid "{n} partitions"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "reports that it is failing"
+msgstr ""
+
+msgid "No disk found"
+msgstr ""
+
+msgid "XeeonOS goes into the free space of the disk"
+msgstr ""
+
+msgid "Then you choose what to do with its partitions"
+msgstr ""
+
+msgid "Choose the Disk"
+msgstr ""
+
+msgid "Ask for a password at startup"
+msgstr ""
+
+msgid "A stolen disk cannot be read without the password."
+msgstr ""
+
+msgid "You choose the password at the first start, and get a recovery key to keep. Without a password the computer starts without asking for it.\n\nYou can change it at any time, in the settings or in Recovery."
+msgstr ""
+
+msgid "Disk Password"
+msgstr ""
+
+msgid "The data on the disk is always encrypted."
+msgstr ""
+
+msgid "Checking the plan..."
+msgstr ""
+
+msgid "The plan does not work"
+msgstr ""
+
+msgid "Disk"
+msgstr ""
+
+msgid "Mode"
+msgstr ""
+
+msgid "Erase the disk"
+msgstr ""
+
+msgid "Next to another system"
+msgstr ""
+
+msgid "Password at startup"
+msgstr ""
+
+msgid "Yes"
+msgstr ""
+
+msgid "No"
+msgstr ""
+
+msgid "What will be done"
+msgstr ""
+
+msgid "Erase and Install"
+msgstr ""
+
+msgid "Install"
+msgstr ""
+
+msgid "Everything on {disk} will be erased."
+msgstr ""
+
+msgid "The partitions to delete will be erased with everything on them."
+msgstr ""
+
+msgid "It cannot be undone."
+msgstr ""
+
+msgid "To confirm, type {disk}"
+msgstr ""
+
+msgid "Ready to Install"
+msgstr ""
+
+msgid "Downloading the system"
+msgstr ""
+
+msgid "Checking the signature and the files"
+msgstr ""
+
+msgid "Creating the partitions"
+msgstr ""
+
+msgid "Writing the system"
+msgstr ""
+
+msgid "Installing the boot loader"
+msgstr ""
+
+msgid "Installing XeeonOS"
+msgstr ""
+
+msgid "Do not turn off the computer."
+msgstr ""
+
+msgid "Restart"
+msgstr ""
+
+msgid "XeeonOS is installed"
+msgstr ""
+
+msgid "Remove the installation medium and restart the computer."
+msgstr ""
+
+msgid "Try Again"
+msgstr ""
+
+msgid "Save the Log to a USB Stick"
+msgstr ""
+
+msgid "Show the Details"
+msgstr ""
+
+msgid "The installation did not succeed"
+msgstr ""
+
+msgid "Saved: {file}"
+msgstr ""
+
+msgid "The log was not saved"
+msgstr ""
+
+msgid "Plug in a USB stick (FAT, exFAT or NTFS) and try again."
+msgstr ""
+
+msgid "Restart the computer?"
+msgstr ""
+
+msgid "Power off the computer?"
+msgstr ""
+
+msgid "Power Off"
+msgstr ""
+
+msgid "Looking..."
+msgstr ""
+
+msgid "XeeonOS is downloaded from the Internet (about 2 GB). A cable works by itself; or choose a Wi-Fi network."
+msgstr ""
+
+msgid "A cable works by itself; or choose a Wi-Fi network. You can also do it later."
+msgstr ""
+
+msgid "Network"
+msgstr ""
+
+msgid "Connected to the Internet"
+msgstr ""
+
+msgid "Not connected"
+msgstr ""
+
+msgid "Skip"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "The password of the Wi-Fi network:"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Connect"
+msgstr ""
+
+msgid "Connecting to {name}..."
+msgstr ""
+
+msgid "Could not connect"
+msgstr ""
+
+msgid "New"
+msgstr ""
+
+msgid "Resize"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Undo Changes"
+msgstr ""
+
+msgid "Partitions"
+msgstr ""
+
+msgid "Free space"
+msgstr ""
+
+msgid "to delete"
+msgstr ""
+
+msgid "Ready"
+msgstr ""
+
+msgid "nothing is written before the summary."
+msgstr ""
+
+msgid "Almost ready"
+msgstr ""
+
+msgid "A boot partition (1 GiB) is added by itself: the EFI partition is too small for the kernels."
+msgstr ""
+
+msgid "system (two copies) + encrypted user data"
+msgstr ""
+
+msgid "from the space for XeeonOS"
+msgstr ""
+
+msgid "the EFI partition is too small for the kernels"
+msgstr ""
+
+msgid "{size} used"
+msgstr ""
+
+msgid "To delete"
+msgstr ""
+
+msgid "Restore"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Automatic"
+msgstr ""
+
+msgid "Size…"
+msgstr ""
+
+msgid "Use for XeeonOS"
+msgstr ""
+
+msgid "Create…"
+msgstr ""
+
+msgid "Resized"
+msgstr ""
+
+msgid "Leave as Is"
+msgstr ""
+
+msgid "EFI"
+msgstr ""
+
+msgid "Choose the EFI partition (or create a new one)."
+msgstr ""
+
+msgid "Choose the space for XeeonOS: a free area, or a partition to give to XeeonOS."
+msgstr ""
+
+msgid "XeeonOS needs at least {min}; the space chosen is {size}."
+msgstr ""
+
+msgid "{size} would stay free: give it to XeeonOS or create a partition there (XeeonOS takes all the free space at its first start)."
+msgstr ""
+
+msgid "The space for XeeonOS is not free space."
+msgstr ""
+
+msgid "{name} cannot be smaller than {min}: its files need the space."
+msgstr ""
+
+msgid "{name} belongs to another system of a kind XeeonOS uses for itself: delete it, or XeeonOS would take it for its own."
+msgstr ""
+
+msgid "The disk has an old MBR partition table: the partition editor works only on GPT disks."
+msgstr ""
+
+msgid "{name}: {size} now, at least {min} (its files need the space). The space freed comes after it."
+msgstr ""
+
+msgid "New size"
+msgstr ""
+
+msgid "ext4 (Linux)"
+msgstr ""
+
+msgid "NTFS (Windows)"
+msgstr ""
+
+msgid "exFAT (every system)"
+msgstr ""
+
+msgid "FAT32 (every system)"
+msgstr ""
+
+msgid "File system"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Size"
+msgstr ""
+
+msgid "New Partition"
+msgstr ""
+
+msgid "In the free space."
+msgstr ""
+
+msgid "Create"
+msgstr ""
+
+msgid "At least {min}. What stays free must then get a partition: XeeonOS takes all the free space at its first start."
+msgstr ""
+
+msgid "OK"
+msgstr ""
+
+msgid "Starting..."
+msgstr ""
+
+msgid "Reinstall XeeonOS"
+msgstr ""
+
+msgid "Download the newest version of the channel. Users, files and settings stay."
+msgstr ""
+
+msgid "Go Back to the Previous Version"
+msgstr ""
+
+msgid "There is no previous version on this disk"
+msgstr ""
+
+msgid "Restore Data from a Snapshot"
+msgstr ""
+
+msgid "Settings and files as they were before an update"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "On · unlocked by the TPM"
+msgstr ""
+
+msgid "On"
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "Terminal"
+msgstr ""
+
+msgid "Needs the password of an administrator"
+msgstr ""
+
+msgid "Install XeeonOS on Another Disk"
+msgstr ""
+
+msgid "As from the installation medium"
+msgstr ""
+
+msgid "Erase Everything and Start Again"
+msgstr ""
+
+msgid "Users, files and settings are erased; the first-boot setup starts again"
+msgstr ""
+
+msgid "XeeonOS {version} · What do you want to do?"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "It did not work"
+msgstr ""
+
+msgid "Back to Recovery"
+msgstr ""
+
+msgid "No network"
+msgstr ""
+
+msgid "Reinstalling downloads XeeonOS: connect to the Internet first (Network)."
+msgstr ""
+
+msgid "Reinstall XeeonOS?"
+msgstr ""
+
+msgid "The newest version of XeeonOS is downloaded and installed next to this one. Users, files and settings stay."
+msgstr ""
+
+msgid "Reinstall"
+msgstr ""
+
+msgid "Reinstalling XeeonOS"
+msgstr ""
+
+msgid "Restart to start the new version."
+msgstr ""
+
+msgid "Go back to XeeonOS {version}?"
+msgstr ""
+
+msgid "The computer starts the previous version from now on. Your data is not changed."
+msgstr ""
+
+msgid "Go Back"
+msgstr ""
+
+msgid "Going Back"
+msgstr ""
+
+msgid "Restart to start the previous version."
+msgstr ""
+
+msgid "Restore and Restart"
+msgstr ""
+
+msgid "No snapshots yet: one is taken before every update."
+msgstr ""
+
+msgid "The data as it is now is saved as a snapshot before restoring: you can go back."
+msgstr ""
+
+msgid "Restore Data"
+msgstr ""
+
+msgid "Choose a snapshot. Settings and files go back to that moment; the system (/usr) does not change."
+msgstr ""
+
+msgid "Restoring Data"
+msgstr ""
+
+msgid "Restart to use the restored data."
+msgstr ""
+
+msgid "Unlock with the security chip (TPM)"
+msgstr ""
+
+msgid "Only with Secure Boot on: the password is needed only if something changes."
+msgstr ""
+
+msgid "The new disk password:"
+msgstr ""
+
+msgid "The current disk password (or the recovery key):"
+msgstr ""
+
+msgid "Recovery Key"
+msgstr ""
+
+msgid "If you forget the disk password, this key is the only way to read your data."
+msgstr ""
+
+msgid "It is shown only now."
+msgstr ""
+
+msgid "TPM"
+msgstr ""
+
+msgid "Repeat the password"
+msgstr ""
+
+msgid "There is no administrator on this computer."
+msgstr ""
+
+msgid "Administrator"
+msgstr ""
+
+msgid "The terminal asks for the password of the administrator. In it, sudo -i gives root rights."
+msgstr ""
+
+msgid "Open the Terminal"
+msgstr ""
+
+#. Translators: the word typed to confirm erasing everything.
+msgid "ERASE"
+msgstr ""
+
+msgid "Users, files, settings and applications are erased."
+msgstr ""
+
+msgid "At the restart the computer is as just installed and the first-boot setup starts. The XeeonOS system stays."
+msgstr ""
+
+msgid "To confirm, type {word}"
+msgstr ""
+
+msgid "Erase and Restart"
+msgstr ""
+
+msgid "Setting up XeeonOS..."
+msgstr ""
+
+msgid "Welcome to XeeonOS"
+msgstr ""
+
+msgid "Choose your language"
+msgstr ""
+
+msgid "Choose the keyboard layout"
+msgstr ""
+
+msgid "Search for a city"
+msgstr ""
+
+msgid "Time zone"
+msgstr ""
+
+msgid "Time Zone"
+msgstr ""
+
+msgid "The clock follows it"
+msgstr ""
+
+msgid "Install the default applications"
+msgstr ""
+
+msgid "Any of them can be removed later, and others added, with Software."
+msgstr ""
+
+msgid "Web browser, mail, text editor, image and document viewers, calculator, videos, camera, calendar, contacts and a few more, from Flathub. They are downloaded in the background as soon as there is a network connection."
+msgstr ""
+
+msgid "Applications"
+msgstr ""
+
+msgid "Full name"
+msgstr ""
+
+msgid "User name"
+msgstr ""
+
+msgid "Computer name"
+msgstr ""
+
+msgid "Can install updates and change the system settings (sudo)."
+msgstr ""
+
+msgid "Your Account"
+msgstr ""
+
+msgid "With this account you log in to the computer."
+msgstr ""
+
+msgid "A user name starts with a lowercase letter and has lowercase letters, digits, '-' and '_' only."
+msgstr ""
+
+msgid "A computer name has letters, digits and '-' only."
+msgstr ""
+
+msgid "The passwords do not match."
+msgstr ""
+
+msgid "Use the account password"
+msgstr ""
+
+msgid "One password less to remember"
+msgstr ""
+
+msgid "Use another password"
+msgstr ""
+
+msgid "Disk password"
+msgstr ""
+
+msgid "It is typed with the US keyboard layout at the start: letters and digits are in the same place as on most keyboards."
+msgstr ""
+
+msgid "You chose to ask for a password at every start. Without it, the disk cannot be read."
+msgstr ""
+
+msgid "The setup did not succeed"
+msgstr ""
+
+msgid "I saved the key in a safe place"
+msgstr ""
+
+msgid "If you forget the disk password, this key is the only way to read your data. Write it down or take a photo, and keep it somewhere safe."
+msgstr ""
+
+msgid "Start Using XeeonOS"
+msgstr ""
+
+msgid "All Done"
+msgstr ""
+
+msgid "XeeonOS is set up. The default applications are downloaded in the background."
+msgstr ""
+
+msgid "XeeonOS is set up."
+msgstr ""
+
+msgid "Step {i} of {n}"
+msgstr ""
+
+msgid "Use the Text Version"
+msgstr ""
+
+msgid "Power"
+msgstr ""
+
+msgid "Accessibility"
+msgstr ""
+
+msgid "Large Text"
+msgstr ""
+
+msgid "High Contrast"
+msgstr ""
+
+msgid "Setup"
+msgstr ""
+
+msgid "XeeonOS Recovery"
+msgstr ""
+
+msgid "Something went wrong."
+msgstr ""
+
+#. Translators: the decimal separator, "." in English.
+msgid "decimal-separator"
+msgstr ""
+

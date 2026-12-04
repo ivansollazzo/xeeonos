@@ -97,20 +97,23 @@ workflow run as the `xeeonos-iso` artifact.
   Secure Boot off to try it, or enroll the XeeonOS keys
   ([docs/secure-boot.md](docs/secure-boot.md)).
 
-The live system runs entirely from RAM (allow at least 4 GB) and logs in as
-`root` on the console. It does not touch your disks unless you install:
-`xctl install-system` installs XeeonOS on a whole disk, or next to another
-system in its free space, or manually. See
-[docs/install.md](docs/install.md).
+The live system runs entirely from RAM (allow at least 4 GB) and opens the
+graphical installer by itself (XeeonOS Assistant, `apps/assistant`,
+[docs/assistant.md](docs/assistant.md)); without graphics, the text
+installer `xctl install-system`. It does not touch your disks unless you
+install: on a whole disk, next to another system in its free space, or
+manually with a partition editor. See [docs/install.md](docs/install.md).
 
 ## First boot and Recovery
 
-At the first boot `xctl setup` asks, in black and white dialog windows, for
-the language, keyboard and time zone (applied at once), the network, the
-computer name and the first user ([docs/setup.md](docs/setup.md)). The boot
-menu has a **Recovery** entry (also `sudo xctl recovery`) with a menu to
-reinstall, go back to the previous version, set up the network, open an
-administrator shell or erase everything ([docs/recovery.md](docs/recovery.md)).
+At the first boot the setup (graphical with GNOME, or `xctl setup` in
+dialog windows) asks for the language and keyboard (unless the installer
+did), the time zone, the network, the computer name and the first user
+([docs/setup.md](docs/setup.md)). The boot menu has a **Recovery** entry
+(also `sudo xctl recovery`) with a menu to reinstall, go back to the
+previous version, restore a snapshot, set up the network, open an
+administrator terminal, install on another disk or erase everything
+([docs/recovery.md](docs/recovery.md)).
 The data partition is always encrypted; a disk password can be turned on
 and off at any time ([docs/encryption.md](docs/encryption.md)).
 

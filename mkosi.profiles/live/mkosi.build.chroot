@@ -1,0 +1,4 @@
+#!/bin/bash
+# XeeonOS Assistant: the graphical installer of the live ISO.
+set -euo pipefail
+"$SRCDIR/apps/assistant/build.sh"

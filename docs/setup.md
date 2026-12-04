@@ -1,11 +1,15 @@
 # First boot
 
-At the first boot, before the login prompt, `xctl setup` asks, in black and
-white dialog windows ("Back" goes to the previous step):
+At the first boot, before the login prompt, the setup opens: the graphical
+**XeeonOS Assistant** ([assistant.md](assistant.md)) with a desktop module
+(GNOME), otherwise, or without graphics, `xctl setup` in black and white
+dialog windows ("Back" goes to the previous step). Both ask the same:
 
 - the **language** (a short list, or any other locale name such as
-  `nl_NL.UTF-8`: every language is in the image);
-- the **keyboard layout** (suggested from the language);
+  `nl_NL.UTF-8`: every language is in the image) and the **keyboard
+  layout** (suggested from the language), only if the installer did not
+  already ask them (it writes them to `EFI/xeeonos/locale` on the boot
+  partition);
 - the **time zone** (suggested from the language; region, then city);
 - the **network**: a wired or Wi-Fi connection, automatic (DHCP) or with a
   manual address, gateway and DNS (`xctl network`, see below); "Done" skips
@@ -17,8 +21,10 @@ white dialog windows ("Back" goes to the previous step):
 - the **first user**: full name, user name, password, and whether it is an
   administrator (member of `wheel`, can use `sudo`);
 - the **disk password**, only if it was chosen in the installer: the account
-  password or another one. The recovery key is shown once at the end
-  ([encryption.md](encryption.md)).
+  password or another one, and, with a TPM and Secure Boot on, whether the
+  security chip unlocks the disk by itself. The recovery key is shown once
+  at the end; in the graphical setup "Next" works only after ticking "I
+  saved the key in a safe place" ([encryption.md](encryption.md)).
 
 Language, keyboard and time zone take effect as soon as they are chosen:
 after choosing the Italian keyboard, the next answer is already typed with
@@ -47,8 +53,7 @@ change the settings one by one as below.
   `xctl network status`.
 - Users: `useradd`, `passwd`, `usermod -aG wheel <user>` as usual.
 
-With GNOME the same settings are in Settings; the setup may become a
-graphical assistant later.
+With GNOME the same settings are in Settings.
 
 ## Unattended setup
 
@@ -72,6 +77,12 @@ admin=yes
 account password); the recovery key is printed on the console. CI
 uses this (`tools/boot-test.sh --setup <file>`, which adds `apps=no`
 unless the test says otherwise: the CI never downloads them).
+
+The graphical setup collects the answers and passes them to
+`xctl setup --answers FILE --key-file FILE` (the same keys as below, plus
+`tpm=yes`; the recovery key is written to the key file and shown).
+`xctl setup --info` tells it what to ask (JSON: languages, keyboards, time
+zones, the installer's choices, whether a disk password was chosen).
 
 ## What is not in the image
 

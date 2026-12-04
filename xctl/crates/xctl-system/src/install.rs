@@ -6,7 +6,15 @@
 //!   partitions are not touched (nor resized). The existing EFI System
 //!   Partition is used if it has room for the kernels; otherwise a separate
 //!   boot partition (XBOOTLDR, 1 GiB) is created in the free space;
-//! - manually: the same two, with every choice asked.
+//! - manually, in a partition editor: shrink, delete and create partitions,
+//!   choose the EFI System Partition and the space for XeeonOS
+//!   (install/editor.rs). A boot partition for the kernels is added by
+//!   itself when the EFI System Partition is too small.
+//!
+//! Every way ends in a plan (install/plan.rs), checked before anything is
+//! written; the graphical installer makes the same plans and hands them to
+//! `xctl install-system --plan <file>`, and follows the installation through
+//! the status file named by `--status-file` (install/progress.rs).
 //!
 //! The full ISO carries the system to install in its `xeeonos/` directory:
 //! the same files as an update (kernel, /usr and its verity hash tree,
@@ -17,57 +25,53 @@
 //!
 //! 1. get the files (from the ISO, or downloaded and their signature
 //!    checked), and check them against the manifest;
-//! 2. create the partitions with systemd-repart: the EFI System Partition
-//!    (if needed) and /usr slot A (verity + data), exactly as in the disk image;
+//! 2. create the partitions: the boot partition (if needed) and /usr slot A
+//!    (verity + data), exactly as in the disk image; in a manual plan, first
+//!    shrink, delete and create the partitions asked for;
 //! 3. decompress /usr and its hash tree straight onto their partitions;
-//! 4. install systemd-boot and the kernel into the ESP.
+//! 4. install systemd-boot and the kernel into the boot partitions.
 //!
 //! Slot B and the data partition are not created here: the installed system
 //! creates them itself at its first boot (/usr/lib/repart.d), as it does when
 //! started from the disk image, so there is a single source of truth for the
 //! layout.
 
+mod apply;
+pub mod checks;
+pub mod disks;
+mod editor;
+pub mod plan;
+mod progress;
+
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use serde_json::Value;
+use disks::{Disk, ESP_TYPE, MEDIUM_LABEL, XBOOTLDR_TYPE, human};
+use plan::{ESP_NEEDS_BYTES, MIN_BYTES, Mode, NewBoot, Plan};
+use progress::Progress;
 
 use crate::ui;
 use crate::update::{
     Cleanup, Source, check_hashes, fetch_files, fetch_manifest, manifest_files, newest_version,
     versions_in,
 };
-use crate::util::{Result, err, need_root, output, run};
+use crate::util::{self, Result, err, need_root, output, run};
 use crate::{boot, bootmenu, config};
 
-/// File system label of the live ISO (see tools/mkiso.sh).
-const MEDIUM_LABEL: &str = "XEEONOS";
 /// Where the system to install is, on the ISO.
 const MEDIUM_DIR: &str = "xeeonos";
-/// The installed system needs: ESP 1G, two /usr slots of 8G + 128M, and at
-/// least 4G of data. Below this size the first boot cannot create its layout.
-const MIN_DISK_BYTES: u64 = 24 * 1024 * 1024 * 1024;
-/// Free space an existing EFI System Partition needs to be used: two
-/// kernels (the running version and the next one) and systemd-boot.
-const ESP_NEEDS_BYTES: u64 = 300 * 1024 * 1024;
-/// GPT types (Discoverable Partitions Specification).
-const ESP_TYPE: &str = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
-const XBOOTLDR_TYPE: &str = "bc13c2ff-59e6-4262-a352-b275fd6f7172";
-const USR_VERITY_TYPE: &str = "77ff5f63-e7b6-4633-acf4-1565b864c0e6";
-/// Partitions of these types would be taken for XeeonOS's own at its first
-/// boot (systemd-repart matches partitions by type): XeeonOS is not
-/// installed next to a system that has them.
-const OWN_TYPES: &[(&str, &str)] = &[
-    ("4f68bce3-e8cd-4db1-96e7-fbcaf984b709", "root"),
-    (crate::config::USR_PARTITION_TYPE, "/usr"),
-    (USR_VERITY_TYPE, "/usr verity"),
-    (XBOOTLDR_TYPE, "boot (XBOOTLDR)"),
-];
+/// Written next to the kernels when a language and a keyboard were chosen
+/// in the installer: the first-boot setup uses them instead of asking (and
+/// again after a factory reset, which keeps the boot partitions).
+pub const LOCALE_FILE: &str = "EFI/xeeonos/locale";
+
+/// The messages of the programs the text installer runs (see `COMMAND_LOG`).
+const INSTALL_LOG: &str = "/run/xeeonos-install.log";
 
 /// The files of one XeeonOS version, ready to install.
-struct Payload {
+pub struct Payload {
     version: String,
     uki: PathBuf,
     usr: PathBuf,
@@ -76,111 +80,108 @@ struct Payload {
     verity_uuid: String,
 }
 
-/// A disk the system can be installed on.
-struct Disk {
-    path: String, // e.g. /dev/sda
-    size: u64,    // bytes
-    model: String,
-    /// The partitions already on it: (device, GPT type, size).
-    parts: Vec<(String, String, u64)>,
-    /// GPT partition table (the only kind "next to" works with).
-    gpt: bool,
-    /// The largest unpartitioned space, in bytes.
-    free: u64,
+/// What the command line asked for.
+#[derive(Default)]
+struct Args {
+    disk: Option<String>,
+    from: Option<String>,
+    keyrings: Vec<PathBuf>,
+    yes: bool,
+    encrypt: bool,
+    free_space: bool,
+    separate_boot: bool,
+    plan: Option<PathBuf>,
+    validate: bool,
+    list_disks: bool,
+    check: bool,
+    disk_info: Option<PathBuf>,
+    language: Option<String>,
+    keyboard: Option<String>,
 }
 
-impl Disk {
-    fn label(&self) -> String {
-        format!("{}  {}  {}", self.path, human(self.size), self.model)
-    }
-
-    fn esp(&self) -> Option<&str> {
-        self.parts
-            .iter()
-            .find(|p| p.1.eq_ignore_ascii_case(ESP_TYPE))
-            .map(|p| p.0.as_str())
-    }
-
-    /// Why XeeonOS cannot go into the free space of this disk, if it can't.
-    fn free_space_problem(&self) -> Option<String> {
-        if !self.gpt {
-            return Some(format!(
-                "{} has no GPT partition table (an old MBR disk, or empty)",
-                self.path
-            ));
-        }
-        if let Some((_, name)) = OWN_TYPES
-            .iter()
-            .find(|(t, _)| self.parts.iter().any(|p| p.1.eq_ignore_ascii_case(t)))
-        {
-            return Some(format!(
-                "{} already has a {name} partition of another system",
-                self.path
-            ));
-        }
-        if self.free < MIN_DISK_BYTES {
-            return Some(format!(
-                "{} has {} of free space; XeeonOS needs {}",
-                self.path,
-                human(self.free),
-                human(MIN_DISK_BYTES)
-            ));
-        }
-        None
-    }
-}
-
-/// Where to install, as chosen.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Space {
-    /// Erase the whole disk.
-    Whole,
-    /// Use the free space; the kernels go into the existing EFI System
-    /// Partition (`separate_boot: false`, when it has room) or into a new
-    /// boot partition.
-    Free { separate_boot: bool },
-}
-
-/// The boot partitions systemd-repart creates.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum NewBoot {
-    /// An EFI System Partition (whole disk, or a disk without one).
-    Esp,
-    /// A boot partition next to an EFI System Partition that is too small.
-    Xbootldr,
-    /// Nothing: the existing ESP is used.
-    None,
-}
-
-pub fn run_install(args: &[String]) -> Result<()> {
-    let mut disk_arg = None;
-    let mut from = None;
-    let mut yes = false;
-    let mut free_space = false;
-    let mut separate_boot = false;
-    let mut encrypt = false;
-    let mut keyrings = vec![PathBuf::from(config::KEYRING)];
+fn parse_args(args: &[String]) -> Result<Args> {
+    let mut a = Args {
+        keyrings: vec![PathBuf::from(config::KEYRING)],
+        ..Args::default()
+    };
     let mut it = args.iter();
     while let Some(arg) = it.next() {
+        let mut value = |what: &str| -> Result<String> {
+            it.next()
+                .cloned()
+                .ok_or_else(|| err(format!("{arg} needs {what}")))
+        };
         match arg.as_str() {
-            "--disk" => disk_arg = Some(it.next().ok_or_else(|| err("--disk needs a device"))?),
-            "--from" => from = Some(it.next().ok_or_else(|| err("--from needs a source"))?),
-            "--keyring" => keyrings.push(PathBuf::from(
-                it.next().ok_or_else(|| err("--keyring needs a file"))?,
-            )),
-            "--yes" => yes = true,
-            "--encrypt" => encrypt = true,
-            "--free-space" => free_space = true,
-            "--separate-boot" => {
-                free_space = true;
-                separate_boot = true;
+            "--disk" => a.disk = Some(value("a device")?),
+            "--from" => a.from = Some(value("a source")?),
+            "--keyring" => a.keyrings.push(PathBuf::from(value("a file")?)),
+            "--plan" => a.plan = Some(PathBuf::from(value("a file")?)),
+            "--disk-info" => a.disk_info = Some(PathBuf::from(value("a file")?)),
+            "--status-file" => {
+                let file = value("a file")?;
+                // SAFETY: xctl has one thread; nothing reads the environment meanwhile.
+                unsafe { std::env::set_var("XCTL_STATUS", file) };
             }
+            "--language" => a.language = Some(value("a language")?),
+            "--keyboard" => a.keyboard = Some(value("a keyboard layout")?),
+            "--yes" => a.yes = true,
+            "--encrypt" => a.encrypt = true,
+            "--free-space" => a.free_space = true,
+            "--separate-boot" => {
+                a.free_space = true;
+                a.separate_boot = true;
+            }
+            "--validate" => a.validate = true,
+            "--list-disks" => a.list_disks = true,
+            "--check" => a.check = true,
             other => {
                 return Err(err(format!("unknown option for install-system: {other}")));
             }
         }
     }
+    Ok(a)
+}
+
+pub fn run_install(args: &[String]) -> Result<()> {
+    let a = parse_args(args)?;
     need_root("install-system")?;
+
+    // Questions that change nothing: the checks, the disks, a plan.
+    if a.check {
+        println!("{}", checks::to_json(&checks::run()));
+        return Ok(());
+    }
+    if a.list_disks {
+        let disks = disks::disks(true)?;
+        let json = serde_json::json!({
+            "disks": disks.iter().map(Disk::to_json).collect::<Vec<_>>(),
+            "min_size": MIN_BYTES,
+            "esp_needs": ESP_NEEDS_BYTES,
+            "download": needs_download(&a),
+            "version": medium_version(),
+        });
+        println!("{json}");
+        return Ok(());
+    }
+    if a.validate {
+        let file = a
+            .plan
+            .as_ref()
+            .ok_or_else(|| err("--validate needs --plan <file>"))?;
+        let plan = Plan::parse(&fs::read_to_string(file)?)?;
+        // --disk-info: the disk as --list-disks described it (looking inside
+        // its file systems again for every change would be slow).
+        let disk = match &a.disk_info {
+            Some(f) => Disk::from_json(&fs::read_to_string(f)?, &plan.disk)?,
+            None => disks::disk(&plan.disk, true)?,
+        };
+        let (layout, ops) = describe(&disk, &plan);
+        let mut json = layout.to_json();
+        json["operations"] = serde_json::json!(ops);
+        println!("{json}");
+        return Ok(());
+    }
+
     if !installer_allowed() {
         return Err(err(
             "XeeonOS is already installed and running here. To reinstall it, \
@@ -188,15 +189,237 @@ pub fn run_install(args: &[String]) -> Result<()> {
         ));
     }
 
+    // 1. What to do: a plan given as a file, the options, or the windows.
+    let mut plan = match (&a.plan, &a.disk) {
+        (Some(file), _) => Plan::parse(&fs::read_to_string(file)?)?,
+        (None, Some(disk)) => {
+            let mut p = Plan::new(
+                disk,
+                if a.free_space {
+                    Mode::Free
+                } else {
+                    Mode::Whole
+                },
+            );
+            p.separate_boot = a.separate_boot;
+            p
+        }
+        (None, None) => {
+            if !ui::interactive() {
+                return Err(err("give the disk with --disk (no terminal to ask on)"));
+            }
+            let Some((language, keyboard)) = crate::setup::ask_installer_locale()? else {
+                return Err(err("stopped; nothing was changed"));
+            };
+            if !show_checks()? {
+                return Err(err("stopped; nothing was changed"));
+            }
+            // As in the graphical installer: the network before the choices,
+            // when the system is downloaded.
+            if needs_download(&a) {
+                wait_for_network()?;
+            }
+            let disks = disks::disks(false)?;
+            let Some(mut p) = editor::choose(disks)? else {
+                return Err(err("stopped; nothing was changed"));
+            };
+            p.encrypt = ui::yes_no(
+                "Disk password",
+                "The data on the disk is always encrypted. Should a password be asked \
+                 every time the computer starts?\n\n- Yes: a stolen disk cannot be read \
+                 without the password. You choose it at the first start, and get a \
+                 recovery key.\n- No: the computer starts without it.\n\nIt can be \
+                 changed at any time (xctl encryption, or Recovery).",
+                false,
+            )?;
+            p.language = Some(language);
+            p.keyboard = Some(keyboard);
+            p
+        }
+    };
+    plan.encrypt |= a.encrypt;
+    if a.language.is_some() {
+        plan.language = a.language.clone();
+    }
+    if a.keyboard.is_some() {
+        plan.keyboard = a.keyboard.clone();
+    }
+
+    // The plan is checked against the disk as it is now, whoever made it.
+    let disk = disks::disk(&plan.disk, plan.mode == Mode::Manual)?;
+    let (layout, ops) = describe(&disk, &plan);
+    if !layout.errors.is_empty() {
+        return Err(err(layout.errors.join("\n")));
+    }
+    if !a.yes && a.plan.is_none() && !editor::confirm(&disk, &plan, &ops)? {
+        return Err(err("stopped; nothing was changed"));
+    }
+
+    // 2. The installation itself. Under the progress bar of the windows,
+    // the messages of the programs (systemd-repart, mkfs, bootctl...) go to
+    // a log instead of over it.
+    if ui::interactive() && std::env::var_os("XCTL_STATUS").is_none() {
+        let _ = fs::write(INSTALL_LOG, "");
+        // SAFETY: xctl has one thread; nothing reads the environment meanwhile.
+        unsafe { std::env::set_var(util::COMMAND_LOG, INSTALL_LOG) };
+    }
+    let steps = if needs_download(&a) { 5 } else { 4 };
+    let mut progress = Progress::new(steps);
+    let result = install(&a, &disk, &plan, &layout, &mut progress);
+    match &result {
+        Ok(done) => {
+            progress.finish(None);
+            println!("{done}");
+            // As in the graphical installer: done, restart.
+            if ui::interactive()
+                && std::env::var_os("XCTL_STATUS").is_none()
+                && ui::yes_no(
+                    "XeeonOS is installed",
+                    &format!("{done}\n\nRestart now?"),
+                    false,
+                )?
+            {
+                let _ = Command::new("systemctl").arg("reboot").status();
+            }
+        }
+        Err(e) => {
+            progress.finish(Some(&e.to_string()));
+            if std::env::var_os(util::COMMAND_LOG).is_some() {
+                eprintln!("The messages of the installation: {INSTALL_LOG}");
+            }
+        }
+    }
+    result.map(|_| ())
+}
+
+/// The layout a plan leads to, and its operations for people. Whole disk
+/// and next to another system are described here too (their checks are the
+/// ones the installer always made).
+fn describe(disk: &Disk, plan: &Plan) -> (plan::Layout, Vec<String>) {
+    match plan.mode {
+        Mode::Manual => {
+            let layout = plan::layout(disk, plan, &|node| esp_free(node).ok());
+            let ops = layout.operations(disk);
+            (layout, ops)
+        }
+        Mode::Whole | Mode::Free => {
+            let mut errors = Vec::new();
+            let new_boot = match check_choice(disk, plan) {
+                Ok(b) => b,
+                Err(e) => {
+                    errors.push(e.to_string());
+                    NewBoot::Esp
+                }
+            };
+            let ops = match plan.mode {
+                Mode::Whole => vec![format!("ERASE   {}  everything on it", disk.label())],
+                _ => vec![
+                    format!("Create  XeeonOS  in the free space of {}", disk.path),
+                    match new_boot {
+                        NewBoot::Esp => "Create  EFI System Partition  1.0 GiB".to_string(),
+                        NewBoot::Xbootldr => "Create  Boot (kernels)  1.0 GiB".to_string(),
+                        NewBoot::None => "Use     the existing EFI System Partition".to_string(),
+                    },
+                ],
+            };
+            let layout = plan::Layout {
+                items: Vec::new(),
+                free: Vec::new(),
+                new_boot,
+                efi: None,
+                errors,
+            };
+            (layout, ops)
+        }
+    }
+}
+
+/// Whole disk and next to another system: does it fit, and which boot
+/// partition is created?
+fn check_choice(disk: &Disk, plan: &Plan) -> Result<NewBoot> {
+    match plan.mode {
+        Mode::Whole => {
+            if disk.size < MIN_BYTES {
+                return Err(err(format!(
+                    "{} is too small: XeeonOS needs at least {}",
+                    disk.path,
+                    human(MIN_BYTES)
+                )));
+            }
+            Ok(NewBoot::Esp)
+        }
+        _ => {
+            if let Some(why) = editor::free_space_problem(disk) {
+                return Err(err(why));
+            }
+            let Some(esp) = disk.esp() else {
+                return Ok(NewBoot::Esp);
+            };
+            if plan.separate_boot {
+                return Ok(NewBoot::Xbootldr);
+            }
+            Ok(if esp_free(&esp.node)? >= ESP_NEEDS_BYTES {
+                NewBoot::None
+            } else {
+                NewBoot::Xbootldr
+            })
+        }
+    }
+}
+
+/// The files come from the network: the network ISO, or --from a web
+/// directory or registry.
+fn needs_download(a: &Args) -> bool {
+    match a.from.as_deref().map(Source::parse) {
+        Some(Source::Dir(_)) => false,
+        Some(_) => true,
+        None => !medium_has_system(),
+    }
+}
+
+/// The version on the installation medium, if it carries one.
+fn medium_version() -> Option<String> {
+    if !medium_has_system() {
+        return None;
+    }
+    let mount = Mount::medium().ok()?;
+    newest_version(&mount.0.join(MEDIUM_DIR)).ok().flatten()
+}
+
+fn medium_has_system() -> bool {
+    // In Recovery there is usually no installation medium: do not wait for one.
+    if boot::in_recovery() && !Path::new("/dev/disk/by-label").join(MEDIUM_LABEL).exists() {
+        return false;
+    }
+    Mount::medium()
+        .map(|m| m.0.join(MEDIUM_DIR).join("SHA256SUMS").exists())
+        .unwrap_or(false)
+}
+
+/// Install, following the plan. Returns the message for the end.
+fn install(
+    a: &Args,
+    disk: &Disk,
+    plan: &Plan,
+    layout: &plan::Layout,
+    progress: &mut Progress,
+) -> Result<String> {
     // 1. The files to install, checked against their manifest: from a
     //    directory (the full ISO's `xeeonos/`), or downloaded (the network
     //    ISO, or --from a web directory or registry).
     let download = std::env::temp_dir().join(format!("xctl-install-{}", std::process::id()));
     let _cleanup = Cleanup(&download);
-    let (dir, _mount) = match from.map(|f| Source::parse(f)) {
+    let (dir, _mount) = match a.from.as_deref().map(Source::parse) {
         Some(Source::Dir(d)) => (d, None),
         Some(source) => {
-            fetch_system(&source, &download, &keyrings)?;
+            progress.step("download", "Downloading XeeonOS (about 2 GB)...");
+            fetch_system(&source, &download, &a.keyrings, progress)?;
+            (download.clone(), None)
+        }
+        None if !medium_has_system() && boot::in_recovery() => {
+            // In Recovery: the newest version of the channel this system follows.
+            progress.step("download", "Downloading XeeonOS (about 2 GB)...");
+            fetch_system(&channel_source()?, &download, &a.keyrings, progress)?;
             (download.clone(), None)
         }
         None => {
@@ -205,83 +428,68 @@ pub fn run_install(args: &[String]) -> Result<()> {
             if on_medium.join("SHA256SUMS").exists() {
                 (on_medium, Some(mount))
             } else {
-                fetch_system(&channel_source()?, &download, &keyrings)?;
+                progress.step("download", "Downloading XeeonOS (about 2 GB)...");
+                fetch_system(&channel_source()?, &download, &a.keyrings, progress)?;
                 (download.clone(), Some(mount))
             }
         }
     };
     let payload = find_payload(&dir)?;
-    ui::working(
-        "Installing XeeonOS",
+    progress.step(
+        "verify",
         &format!("Checking the files of XeeonOS {}...", payload.version),
     );
     check_hashes(&dir).map_err(|_| err("the installation files are damaged"))?;
 
-    // 2. Which disk, and how?
-    let disks = disks()?;
-    let (disk, space) = match disk_arg {
-        Some(path) => {
-            let disk = disks
-                .into_iter()
-                .find(|d| &d.path == path)
-                .ok_or_else(|| err(format!("{path} is not a disk XeeonOS can be installed on")))?;
-            let space = if free_space {
-                Space::Free { separate_boot }
-            } else {
-                Space::Whole
-            };
-            (disk, space)
-        }
-        None => match choose(disks, &payload.version)? {
-            Some(choice) => choice,
-            None => return Err(err("stopped; nothing was changed")),
-        },
-    };
-    let new_boot = check_choice(&disk, space)?;
-    if disk_arg.is_none() {
-        encrypt = ui::yes_no(
-            "Disk password",
-            "The data on the disk is always encrypted. Should a password be asked \
-             every time the computer starts?\n\n- Yes: a stolen disk cannot be read \
-             without the password. You choose it at the first start, and get a \
-             recovery key.\n- No: the computer starts without it.\n\nIt can be \
-             changed at any time (xctl encryption, or Recovery).",
-            false,
-        )?;
-    }
-    if !yes && !confirm(&disk, space, new_boot)? {
-        return Err(err("stopped; nothing was changed"));
-    }
-
-    // 3. Partitions: the boot partition if needed, and /usr slot A.
-    ui::working(
-        "Installing XeeonOS",
+    // 2. Partitions.
+    progress.step(
+        "partitions",
         &format!("Creating the partitions on {}...", disk.path),
     );
     // (The ESP may just have been mounted to measure it: let udev finish.)
     let _ = run("udevadm", &["settle"]);
-    match space {
-        Space::Whole => repart_whole_disk(&disk.path, &payload)?,
-        Space::Free { .. } => append_partitions(&disk.path, &payload, new_boot)?,
+    let (esp, kernels_part) = match plan.mode {
+        Mode::Whole => {
+            repart_whole_disk(&disk.path, &payload)?;
+            run("udevadm", &["settle"])?;
+            (partition_of_type(&disk.path, ESP_TYPE)?, None)
+        }
+        Mode::Free => {
+            append_partitions(&disk.path, &payload, layout.new_boot)?;
+            run("udevadm", &["settle"])?;
+            let boot = match layout.new_boot {
+                NewBoot::Xbootldr => Some(partition_of_type(&disk.path, XBOOTLDR_TYPE)?),
+                _ => None,
+            };
+            (partition_of_type(&disk.path, ESP_TYPE)?, boot)
+        }
+        Mode::Manual => {
+            let made = apply::apply(disk, plan, layout, &payload, progress)?;
+            run("udevadm", &["settle"])?;
+            (made.esp, made.boot)
+        }
+    };
+
+    // 3. /usr and its verity hash tree.
+    progress.step("write", "Writing the system...");
+    let total = size_of(&payload.verity) + size_of(&payload.usr);
+    let mut done = 0;
+    for (file, uuid) in [
+        (&payload.verity, &payload.verity_uuid),
+        (&payload.usr, &payload.usr_uuid),
+    ] {
+        write_partition(file, &by_partuuid(uuid), &mut |n| {
+            progress.percent(((done + n) * 100 / total.max(1)) as u32);
+        })?;
+        done += size_of(file);
     }
-    // Wait until udev has created the device nodes of the new partitions.
-    run("udevadm", &["settle"])?;
 
-    // 4. /usr and its verity hash tree.
-    ui::working("Installing XeeonOS", "Writing the system...");
-    write_partition(&payload.verity, &by_partuuid(&payload.verity_uuid))?;
-    write_partition(&payload.usr, &by_partuuid(&payload.usr_uuid))?;
-
-    // 5. Boot loader and kernel.
-    ui::working("Installing XeeonOS", "Installing the boot loader...");
-    let esp = partition_of_type(&disk.path, ESP_TYPE)?;
+    // 4. Boot loader and kernel.
+    progress.step("boot", "Installing the boot loader...");
     let esp_dir = Mounted::new(&esp, "xctl-install-esp")?;
-    let boot_dir = match new_boot {
-        NewBoot::Xbootldr => Some(Mounted::new(
-            &partition_of_type(&disk.path, XBOOTLDR_TYPE)?,
-            "xctl-install-boot",
-        )?),
-        _ => None,
+    let boot_dir = match &kernels_part {
+        Some(dev) => Some(Mounted::new(dev, "xctl-install-boot")?),
+        None => None,
     };
     let kernels = boot_dir.as_ref().map(Mounted::path);
     install_boot(esp_dir.path(), kernels, &payload)?;
@@ -292,27 +500,87 @@ pub fn run_install(args: &[String]) -> Result<()> {
         )?;
         install_secure_boot(esp_dir.path(), usr.path())?;
     }
-    if encrypt {
+    let kernels_dir = kernels.unwrap_or(esp_dir.path());
+    if plan.encrypt {
         // The first-boot setup asks for the disk password (the data
         // partition does not exist yet: it is created at the first start).
-        let flag = kernels
-            .unwrap_or(esp_dir.path())
-            .join(crate::setup::ENCRYPT_FLAG);
+        let flag = kernels_dir.join(crate::setup::ENCRYPT_FLAG);
         fs::create_dir_all(flag.parent().unwrap_or(Path::new("/")))?;
         fs::write(&flag, "")?;
     }
+    if plan.language.is_some() || plan.keyboard.is_some() {
+        let file = kernels_dir.join(LOCALE_FILE);
+        fs::create_dir_all(file.parent().unwrap_or(Path::new("/")))?;
+        let mut text = String::new();
+        if let Some(l) = &plan.language {
+            text.push_str(&format!("language={l}\n"));
+        }
+        if let Some(k) = &plan.keyboard {
+            text.push_str(&format!("keyboard={k}\n"));
+        }
+        fs::write(&file, text)?;
+    }
+    progress.percent(100);
     drop(boot_dir);
     drop(esp_dir);
 
-    let done = format!(
+    Ok(format!(
         "XeeonOS {} is installed on {}. Remove the installation medium and restart.",
         payload.version, disk.path
-    );
-    if ui::interactive() {
-        ui::message("Installing XeeonOS", &done)?;
+    ))
+}
+
+/// The checks, in a window: errors stop the installation, warnings are
+/// shown and the person decides. Returns whether to go on.
+fn show_checks() -> Result<bool> {
+    let list = checks::run();
+    let errors: Vec<_> = list
+        .iter()
+        .filter(|c| c.level == checks::Level::Error)
+        .collect();
+    let warnings: Vec<_> = list
+        .iter()
+        .filter(|c| c.level == checks::Level::Warning)
+        .collect();
+    if !errors.is_empty() {
+        let text: Vec<String> = errors
+            .iter()
+            .map(|c| format!("{}: {}", c.title, c.text))
+            .collect();
+        ui::message("XeeonOS cannot be installed here", &text.join("\n\n"))?;
+        return Ok(false);
     }
-    println!("{done}");
-    Ok(())
+    if warnings.is_empty() {
+        return Ok(true);
+    }
+    let text: Vec<String> = warnings
+        .iter()
+        .map(|c| format!("- {}: {}", c.title, c.text))
+        .collect();
+    ui::yes_no(
+        "Before installing",
+        &format!("{}\n\nInstall anyway?", text.join("\n")),
+        false,
+    )
+}
+
+fn size_of(file: &Path) -> u64 {
+    fs::metadata(file).map(|m| m.len()).unwrap_or(0)
+}
+
+/// Free bytes in an existing EFI System Partition (mounted read-only).
+pub fn esp_free(esp: &str) -> Result<u64> {
+    let mnt = TempDir::new("xctl-install-esp-check")?;
+    run("mount", &["-o", "ro", esp, &mnt.0.to_string_lossy()])?;
+    let df = output(
+        "df",
+        &["--output=avail", "--block-size=1", &mnt.0.to_string_lossy()],
+    );
+    let _ = run("umount", &[&mnt.0.to_string_lossy()]);
+    df?.lines()
+        .nth(1)
+        .and_then(|l| l.trim().parse().ok())
+        .ok_or_else(|| err(format!("cannot read the free space of {esp}")))
 }
 
 /// Where the network ISO downloads the system: the registry tag of the
@@ -329,11 +597,18 @@ fn channel_source() -> Result<Source> {
 /// signature checked), then only the files that are installed (kernel, /usr,
 /// verity), not the extensions or the package list. They stay in memory
 /// (the live system runs from RAM) until the installation is done.
-fn fetch_system(source: &Source, dir: &Path, keyrings: &[PathBuf]) -> Result<()> {
+fn fetch_system(
+    source: &Source,
+    dir: &Path,
+    keyrings: &[PathBuf],
+    progress: &mut Progress,
+) -> Result<()> {
     let _ = fs::remove_dir_all(dir);
     fs::create_dir_all(dir)?;
+    // The questions about the network and the download's own progress line
+    // draw on the screen: the progress bar steps aside meanwhile.
+    progress.pause();
     wait_for_network()?;
-    ui::working("Installing XeeonOS", "Downloading XeeonOS (about 2 GB)...");
     fetch_manifest(source, dir, keyrings)?;
     let names = manifest_files(&fs::read_to_string(dir.join("SHA256SUMS"))?)?;
     let wanted = files_to_install(&names)?;
@@ -447,16 +722,15 @@ fn repart_whole_disk(disk: &str, payload: &Payload) -> Result<()> {
     write_definitions(&defs.0, payload, NewBoot::Esp)?;
     // SYSTEMD_LOG_TARGET=console: its messages on the screen, also when the
     // installer runs as a service (tests), not only in the journal.
-    let status = Command::new("systemd-repart")
-        .args([
-            "--empty=force",
-            "--dry-run=no",
-            &format!("--definitions={}", defs.0.display()),
-            disk,
-        ])
-        .env("SYSTEMD_LOG_TARGET", "console")
-        .status()
-        .map_err(|e| err(format!("cannot run systemd-repart: {e}")))?;
+    let status = util::log_output(Command::new("systemd-repart").args([
+        "--empty=force",
+        "--dry-run=no",
+        &format!("--definitions={}", defs.0.display()),
+        disk,
+    ]))
+    .env("SYSTEMD_LOG_TARGET", "console")
+    .status()
+    .map_err(|e| err(format!("cannot run systemd-repart: {e}")))?;
     if status.success() {
         Ok(())
     } else {
@@ -470,6 +744,7 @@ fn repart_whole_disk(disk: &str, payload: &Payload) -> Result<()> {
 /// `sfdisk --append`, which never touches the existing ones. (systemd-repart
 /// refuses to place new partitions after partitions it does not manage.)
 fn append_partitions(disk: &str, p: &Payload, boot: NewBoot) -> Result<()> {
+    use disks::USR_VERITY_TYPE;
     let v = &p.version;
     let mut script = String::new();
     match boot {
@@ -488,8 +763,7 @@ fn append_partitions(disk: &str, p: &Payload, boot: NewBoot) -> Result<()> {
         config::USR_PARTITION_TYPE,
         p.usr_uuid
     ));
-    let mut child = Command::new("sfdisk")
-        .args(["--append", "--quiet", disk])
+    let mut child = util::log_output(Command::new("sfdisk").args(["--append", "--quiet", disk]))
         .stdin(Stdio::piped())
         .spawn()
         .map_err(|e| err(format!("cannot run sfdisk: {e}")))?;
@@ -550,20 +824,39 @@ fn write_definitions(dir: &Path, p: &Payload, boot: NewBoot) -> Result<()> {
     Ok(())
 }
 
-/// Decompress a `.raw.zst` file onto a partition.
-fn write_partition(file: &Path, device: &Path) -> Result<()> {
+/// Decompress a `.raw.zst` file onto a partition. `on_progress` is told
+/// how many compressed bytes zstd has read so far.
+fn write_partition(file: &Path, device: &Path, on_progress: &mut dyn FnMut(u64)) -> Result<()> {
     let target = fs::OpenOptions::new()
         .write(true)
         .open(device)
         .map_err(|e| err(format!("cannot open {}: {e}", device.display())))?;
-    // `Stdio::from(file)`: zstd writes straight into the partition.
-    let status = Command::new("zstd")
-        .args(["--decompress", "--stdout", "--quiet"])
-        .arg(file)
-        .stdout(Stdio::from(target))
-        .status()
-        .map_err(|e| err(format!("cannot run zstd: {e}")))?;
-    if !status.success() {
+    // `Stdio::from(file)`: zstd writes straight into the partition; the
+    // compressed file goes in through its standard input, so its progress
+    // can be followed.
+    let mut child =
+        util::log_errors(Command::new("zstd").args(["--decompress", "--stdout", "--quiet"]))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::from(target))
+            .spawn()
+            .map_err(|e| err(format!("cannot run zstd: {e}")))?;
+    let mut input = fs::File::open(file)?;
+    let fed = (|| -> std::io::Result<()> {
+        let mut stdin = child.stdin.take().ok_or(std::io::ErrorKind::BrokenPipe)?;
+        let mut buf = vec![0u8; 4 * 1024 * 1024];
+        let mut done = 0u64;
+        loop {
+            let n = input.read(&mut buf)?;
+            if n == 0 {
+                return Ok(());
+            }
+            stdin.write_all(&buf[..n])?;
+            done += n as u64;
+            on_progress(done);
+        }
+    })();
+    let status = child.wait()?;
+    if fed.is_err() || !status.success() {
         return Err(err(format!("writing {} failed", device.display())));
     }
     // Make sure everything reached the disk.
@@ -574,10 +867,12 @@ fn write_partition(file: &Path, device: &Path) -> Result<()> {
 /// The first partition of GPT type `kind` on `disk` (the ESP or the boot
 /// partition, just created or already there).
 fn partition_of_type(disk: &str, kind: &str) -> Result<String> {
-    partitions(disk)
+    let json = output("sfdisk", &["--json", disk]).unwrap_or_default();
+    let (_, _, parts) = disks::parse_sfdisk(&json);
+    parts
         .into_iter()
-        .find(|p| p.1.eq_ignore_ascii_case(kind))
-        .map(|p| p.0)
+        .find(|p| p.ptype.eq_ignore_ascii_case(kind))
+        .map(|p| p.node)
         .ok_or_else(|| err(format!("no partition of type {kind} found on {disk}")))
 }
 
@@ -637,357 +932,6 @@ fn install_secure_boot(esp: &Path, usr: &Path) -> Result<()> {
     let menu = bootmenu::default_menu(esp);
     bootmenu::write(esp, menu, keys.as_deref(), false)?;
     Ok(())
-}
-
-/// Disks that XeeonOS can be installed on: whole, writable disks, except the
-/// one the live system was started from.
-fn disks() -> Result<Vec<Disk>> {
-    let json = output(
-        "lsblk",
-        &[
-            "--json",
-            "--bytes",
-            "--nodeps",
-            "--output",
-            "PATH,SIZE,TYPE,RO,MODEL,PTTYPE",
-        ],
-    )?;
-    let medium = medium_disk();
-    let list: Value =
-        serde_json::from_str(&json).map_err(|e| err(format!("cannot read lsblk output: {e}")))?;
-    let mut disks = Vec::new();
-    for d in list["blockdevices"].as_array().into_iter().flatten() {
-        let path = d["path"].as_str().unwrap_or_default().to_string();
-        // lsblk prints "ro" as a JSON boolean (newer) or as "0"/"1" (older).
-        let read_only = d["ro"].as_bool().unwrap_or(d["ro"] == "1");
-        if d["type"] != "disk" || read_only || path.starts_with("/dev/zram") {
-            continue;
-        }
-        if medium.as_deref() == Some(path.as_str()) {
-            continue;
-        }
-        disks.push(Disk {
-            parts: partitions(&path),
-            free: largest_free(&path),
-            gpt: output("sfdisk", &["--json", &path])
-                .is_ok_and(|json| parse_sfdisk(&json).0 == "gpt"),
-            size: d["size"].as_u64().unwrap_or(0),
-            model: d["model"].as_str().unwrap_or("").trim().to_string(),
-            path,
-        });
-    }
-    Ok(disks)
-}
-
-/// The disk holding the live medium (a USB stick written with the ISO), if any.
-fn medium_disk() -> Option<String> {
-    let dev = fs::canonicalize(Path::new("/dev/disk/by-label").join(MEDIUM_LABEL)).ok()?;
-    let dev = dev.to_string_lossy().into_owned();
-    // The ISO file system is on the whole stick, or on one of its partitions.
-    match output(
-        "lsblk",
-        &["--noheadings", "--nodeps", "--output", "PKNAME", &dev],
-    ) {
-        Ok(parent) if !parent.trim().is_empty() => Some(format!("/dev/{}", parent.trim())),
-        _ => Some(dev),
-    }
-}
-
-/// The partitions on `disk`: (device, GPT type, size).
-fn partitions(disk: &str) -> Vec<(String, String, u64)> {
-    output("sfdisk", &["--json", disk])
-        .map(|json| parse_sfdisk(&json).1)
-        .unwrap_or_default()
-}
-
-/// `sfdisk --json` reads the partition table itself (lsblk depends on what
-/// udev has probed so far, which can be nothing early in the boot): the
-/// table's kind ("gpt", "dos") and the partitions (device, type, bytes).
-fn parse_sfdisk(json: &str) -> (String, Vec<(String, String, u64)>) {
-    let v: Value = serde_json::from_str(json).unwrap_or_default();
-    let table = &v["partitiontable"];
-    let sector = table["sectorsize"].as_u64().unwrap_or(512);
-    let parts = table["partitions"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|p| {
-            (
-                p["node"].as_str().unwrap_or_default().to_string(),
-                p["type"].as_str().unwrap_or_default().to_lowercase(),
-                p["size"].as_u64().unwrap_or(0) * sector,
-            )
-        })
-        .collect();
-    (
-        table["label"].as_str().unwrap_or_default().to_string(),
-        parts,
-    )
-}
-
-/// The largest unpartitioned area of `disk`, in bytes, from `sfdisk
-/// --list-free`.
-fn largest_free(disk: &str) -> u64 {
-    output("sfdisk", &["--list-free", disk])
-        .map(|text| parse_free(&text))
-        .unwrap_or(0)
-}
-
-/// `sfdisk --list-free` prints the sector size, then one line per free area:
-/// "Start End Sectors Size".
-fn parse_free(text: &str) -> u64 {
-    let sector: u64 = text
-        .lines()
-        .find(|l| l.starts_with("Units:"))
-        .and_then(|l| l.rsplit('=').next())
-        .and_then(|r| r.split_whitespace().next())
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(512);
-    text.lines()
-        .skip_while(|l| !l.trim_start().starts_with("Start"))
-        .skip(1)
-        .filter_map(|l| l.split_whitespace().nth(2)?.parse::<u64>().ok())
-        .max()
-        .unwrap_or(0)
-        * sector
-}
-
-/// The windows of the installer: how, which disk, which boot partition.
-/// `None`: the user went back from the first window.
-fn choose(disks: Vec<Disk>, version: &str) -> Result<Option<(Disk, Space)>> {
-    if disks.is_empty() {
-        return Err(err("no disk found to install XeeonOS on"));
-    }
-    if !ui::interactive() {
-        return Err(err("give the disk with --disk (no terminal to ask on)"));
-    }
-    loop {
-        let how = [
-            ("whole", "Erase a disk and install XeeonOS"),
-            ("free", "Install next to another system (in the free space)"),
-            (
-                "manual",
-                "Manual: choose the disk, the space and the boot partition",
-            ),
-        ];
-        let items: Vec<(String, String)> = how
-            .iter()
-            .map(|(t, d)| (t.to_string(), d.to_string()))
-            .collect();
-        let Some(mode) = ui::menu(
-            &format!("Install XeeonOS {version}"),
-            "How do you want to install XeeonOS?",
-            &items,
-            None,
-        )?
-        else {
-            return Ok(None);
-        };
-        // Disks that fit the chosen way.
-        let fits = |d: &Disk| match mode.as_str() {
-            "whole" => d.size >= MIN_DISK_BYTES,
-            "free" => d.free_space_problem().is_none(),
-            _ => true,
-        };
-        let items: Vec<(String, String)> = disks
-            .iter()
-            .filter(|d| fits(d))
-            .map(|d| {
-                let what = if d.parts.is_empty() {
-                    "empty".to_string()
-                } else {
-                    format!("{} partitions, {} free", d.parts.len(), human(d.free))
-                };
-                (d.path.clone(), format!("{}  ({what})", d.label()))
-            })
-            .collect();
-        if items.is_empty() {
-            let why: Vec<String> = disks
-                .iter()
-                .filter_map(|d| d.free_space_problem())
-                .collect();
-            ui::message(
-                "Install XeeonOS",
-                &format!(
-                    "No disk fits. XeeonOS needs {} on a whole disk, or {} of free \
-                     space next to another system.\n\n{}",
-                    human(MIN_DISK_BYTES),
-                    human(MIN_DISK_BYTES),
-                    why.join("\n")
-                ),
-            )?;
-            continue;
-        }
-        let Some(path) = ui::menu("Install XeeonOS", "Choose the disk:", &items, None)? else {
-            continue;
-        };
-        let Some(disk) = disks.iter().position(|d| d.path == path) else {
-            continue;
-        };
-        let space = match mode.as_str() {
-            "whole" => Space::Whole,
-            "free" => Space::Free {
-                separate_boot: false,
-            },
-            _ => match manual(&disks[disk])? {
-                Some(space) => space,
-                None => continue,
-            },
-        };
-        // `swap_remove`: take the chosen disk out of the list (no copy).
-        let mut disks = disks;
-        return Ok(Some((disks.swap_remove(disk), space)));
-    }
-}
-
-/// Manual: the whole disk or its free space, and where the kernels go.
-fn manual(disk: &Disk) -> Result<Option<Space>> {
-    let mut items = vec![(
-        "whole".to_string(),
-        format!("Erase the whole disk ({})", human(disk.size)),
-    )];
-    match disk.free_space_problem() {
-        None => items.push((
-            "free".to_string(),
-            format!(
-                "Use the free space ({}); keep the other partitions",
-                human(disk.free)
-            ),
-        )),
-        Some(why) => items.push(("cannot".to_string(), format!("(Free space: {why})"))),
-    }
-    let Some(choice) = ui::menu("Manual installation", &disk.label(), &items, None)? else {
-        return Ok(None);
-    };
-    match choice.as_str() {
-        "whole" => Ok(Some(Space::Whole)),
-        "free" if disk.esp().is_none() => Ok(Some(Space::Free {
-            separate_boot: false,
-        })),
-        "free" => {
-            let items = vec![
-                (
-                    "esp".to_string(),
-                    format!(
-                        "Use the existing EFI System Partition (needs {} free)",
-                        human(ESP_NEEDS_BYTES)
-                    ),
-                ),
-                (
-                    "boot".to_string(),
-                    "Create a separate boot partition (1 GiB of the free space)".to_string(),
-                ),
-            ];
-            Ok(ui::menu(
-                "Manual installation",
-                "Where should the boot loader and the kernels go?",
-                &items,
-                Some("esp"),
-            )?
-            .map(|c| Space::Free {
-                separate_boot: c == "boot",
-            }))
-        }
-        _ => Ok(None),
-    }
-}
-
-/// Check that the choice works on this disk, and decide which boot
-/// partition to create.
-fn check_choice(disk: &Disk, space: Space) -> Result<NewBoot> {
-    match space {
-        Space::Whole => {
-            if disk.size < MIN_DISK_BYTES {
-                return Err(err(format!(
-                    "{} is too small: XeeonOS needs at least {}",
-                    disk.path,
-                    human(MIN_DISK_BYTES)
-                )));
-            }
-            Ok(NewBoot::Esp)
-        }
-        Space::Free { separate_boot } => {
-            if let Some(why) = disk.free_space_problem() {
-                return Err(err(why));
-            }
-            let Some(esp) = disk.esp() else {
-                return Ok(NewBoot::Esp);
-            };
-            if separate_boot {
-                return Ok(NewBoot::Xbootldr);
-            }
-            let free = esp_free(esp)?;
-            Ok(if free >= ESP_NEEDS_BYTES {
-                NewBoot::None
-            } else {
-                NewBoot::Xbootldr
-            })
-        }
-    }
-}
-
-/// Free bytes in an existing EFI System Partition (mounted read-only).
-fn esp_free(esp: &str) -> Result<u64> {
-    let mnt = TempDir::new("xctl-install-esp-check")?;
-    run("mount", &["-o", "ro", esp, &mnt.0.to_string_lossy()])?;
-    let df = output(
-        "df",
-        &["--output=avail", "--block-size=1", &mnt.0.to_string_lossy()],
-    );
-    let _ = run("umount", &[&mnt.0.to_string_lossy()]);
-    df?.lines()
-        .nth(1)
-        .and_then(|l| l.trim().parse().ok())
-        .ok_or_else(|| err(format!("cannot read the free space of {esp}")))
-}
-
-/// What is going to happen, and the user's go. Erasing a disk cannot be
-/// undone: the user types its name.
-fn confirm(disk: &Disk, space: Space, boot: NewBoot) -> Result<bool> {
-    if !ui::interactive() {
-        return Err(err("give --yes to install without a terminal to ask on"));
-    }
-    match space {
-        Space::Whole => {
-            let name = disk.path.trim_start_matches("/dev/");
-            let answer = ui::input(
-                "Erase the disk",
-                &format!(
-                    "EVERYTHING on {} will be erased.\n\nType {name} to continue:",
-                    disk.label()
-                ),
-                "",
-            )?;
-            Ok(answer.as_deref() == Some(name))
-        }
-        Space::Free { .. } => {
-            let boot = match boot {
-                NewBoot::Esp => "a new EFI System Partition (1 GiB)",
-                NewBoot::Xbootldr => {
-                    "a boot partition (1 GiB); the existing EFI System Partition gets \
-                     only systemd-boot"
-                }
-                NewBoot::None => {
-                    "the existing EFI System Partition (for systemd-boot and the kernels)"
-                }
-            };
-            ui::yes_no(
-                "Install next to another system",
-                &format!(
-                    "XeeonOS goes into the free space of {}. The other partitions are \
-                     not changed.\n\nBoot: {boot}.\n\nThe boot menu (systemd-boot) will \
-                     also offer the other system. Install?",
-                    disk.label()
-                ),
-                true,
-            )
-        }
-    }
-}
-
-/// 25769803776 -> "24.0 GiB"
-fn human(bytes: u64) -> String {
-    format!("{:.1} GiB", bytes as f64 / (1024.0 * 1024.0 * 1024.0))
 }
 
 /// A temporary directory, removed when dropped.
@@ -1115,34 +1059,6 @@ mod tests {
             "7581d84d-0bdc-1119-dfef-227c25b31ee9"
         );
         assert!(dashed_uuid("xyz").is_err());
-    }
-
-    #[test]
-    fn sfdisk_json() {
-        let json = r#"{"partitiontable":{"label":"gpt","device":"/dev/vda","unit":"sectors",
-            "sectorsize":512,"partitions":[
-            {"node":"/dev/vda1","start":2048,"size":204800,"type":"C12A7328-F81F-11D2-BA4B-00A0C93EC93B"},
-            {"node":"/dev/vda2","start":206848,"size":4194304,"type":"0FC63DAF-8483-4772-8E79-3D69D8477DE4"}]}}"#;
-        let (label, parts) = parse_sfdisk(json);
-        assert_eq!(label, "gpt");
-        assert_eq!(parts[0].0, "/dev/vda1");
-        assert_eq!(parts[0].1, ESP_TYPE);
-        assert_eq!(parts[0].2, 100 * 1024 * 1024);
-        assert_eq!(parts.len(), 2);
-    }
-
-    #[test]
-    fn free_space() {
-        let text = "Unpartitioned space /dev/sda: 27.8 GiB, 29827260416 bytes, 58256368 sectors
-Units: sectors of 1 * 512 = 512 bytes
-Sector size (logical/physical): 512 bytes / 512 bytes
-
-   Start      End  Sectors  Size
-    2048   411647   409600  200M
- 4605952 62914526 58308575 27.8G
-";
-        assert_eq!(parse_free(text), 58308575 * 512);
-        assert_eq!(parse_free(""), 0);
     }
 
     #[test]

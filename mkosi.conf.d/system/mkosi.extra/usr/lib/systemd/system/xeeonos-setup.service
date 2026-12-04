@@ -14,17 +14,26 @@ Wants=NetworkManager.service first-boot-complete.target
 After=NetworkManager.service
 # kernel-command-line.service: commands given with systemd.run= (tests) run
 # after the setup.
-Before=systemd-user-sessions.service getty-pre.target display-manager.service first-boot-complete.target kernel-command-line.service
+# The graphical setup has a login session of its own (mutter needs one):
+# after systemd-user-sessions.service, which the session's user manager
+# waits for; logins stay closed until the setup is over (getty, GDM).
+After=systemd-user-sessions.service
+Before=getty-pre.target display-manager.service first-boot-complete.target kernel-command-line.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 # The boot screen covers the console: close it before the dialogs.
 ExecStartPre=-/usr/bin/plymouth quit
-ExecStart=/usr/bin/xctl setup
+# The graphical setup (XeeonOS Assistant), or the text version of xctl.
+ExecStart=/usr/lib/xeeonos/assistant setup
 # The dialog windows (whiptail) need to know the kind of terminal.
 Environment=TERM=linux
 ImportCredential=xeeonos.setup
+# A login session on the first console, for the graphical setup (mutter).
+PAMName=login
+Environment=XDG_SESSION_TYPE=wayland
+TTYPath=/dev/tty1
 StandardInput=tty
 StandardOutput=tty
 StandardError=tty

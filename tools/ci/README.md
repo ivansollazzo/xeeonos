@@ -35,7 +35,8 @@ channel branches (after a merge, before publishing) and pull requests to
 | `secureboot.sh` | Secure Boot (firmware without keys): keys enrolled, signed start, TPM unlock without password, signed update, another TPM asks the password | disk image, next version |
 | `encryption.sh` | disk password on and off (recovery key), then a normal start | disk image |
 | `iso-install.sh` | live ISO boots, installs on a blank disk, installed system boots; the network ISO downloads the system and installs it | live image, system |
-| `iso-alongside.sh` | install next to another system | live image, system |
+| `iso-alongside.sh` | install next to another system; manual partitioning from a plan (shrink ext4, create NTFS, delete a partition, existing EFI + boot partition) | live image, system |
+| `assistant.sh` | XeeonOS Assistant: the graphical installer starts by itself in the live ISO, the graphical setup at the first boot, the graphical Recovery; every page as a screenshot (`out/assistant-*.png`, uploaded with the logs) | live image, system, disk image |
 
 Environment: `VERSION` (and `NEXT` for update.sh) from `tools/version.sh`;
 the build job's artifacts in `build/`; boot logs go to `out/serial-*.log`.

@@ -1,0 +1,130 @@
+#!/bin/sh
+# Start the graphical XeeonOS Assistant (apps/assistant) for `install`,
+# `setup` or `recovery`, alone on the screen in mutter (the compositor of
+# GNOME, without the rest of GNOME); if there are no graphics, or it does
+# not start, or the person asks for it, the text windows of xctl.
+#
+# mutter needs a login session on the console (logind): the shell of the
+# live system, or the session of xeeonos-setup.service and
+# xeeonos-recovery.service (PAMName=login on tty1).
+#
+#   /usr/lib/xeeonos/assistant install|setup|recovery
+#
+# Text only: the kernel parameter xeeonos.text, automated tests
+# (systemd.run=) and an unattended setup (credential xeeonos.setup).
+# xeeonos.assistant-tour: the pages step by themselves, their names on the
+# serial console (CI screenshots); then /run/xeeonos-assistant/tour-done,
+# and the live ISO powers off. xeeonos.assistant-drive: the same, but the
+# pages' buttons are pressed (see below).
+mode=$1
+
+text() {
+    case $mode in
+        install) exec /usr/bin/xctl install-system ;;
+        setup)
+            # Unattended (credential xeeonos.setup): its messages on the
+            # system console (tests read them on the serial port), not only
+            # on tty1, where the service runs for the graphical setup.
+            if [ -n "$CREDENTIALS_DIRECTORY" ] &&
+                [ -e "$CREDENTIALS_DIRECTORY/xeeonos.setup" ]; then
+                exec /usr/bin/xctl setup </dev/null >/dev/console 2>&1
+            fi
+            exec /usr/bin/xctl setup ;;
+        recovery) exec /usr/bin/xctl recovery ;;
+        *) echo "usage: $0 install|setup|recovery" >&2; exit 2 ;;
+    esac
+}
+
+cmdline=$(cat /proc/cmdline)
+has() { case " $cmdline " in *" $1 "* | *" $1="*) return 0 ;; esac; return 1; }
+
+tour=""
+has xeeonos.assistant-tour && tour=--tour
+# xeeonos.assistant-drive: the main button of every page is pressed by
+# itself (CI: a whole installation and setup through the windows).
+has xeeonos.assistant-drive && tour=--drive
+[ -n "$tour" ] || ! has systemd.run || text
+has xeeonos.text && text
+if [ "$mode" = setup ] && [ -n "$CREDENTIALS_DIRECTORY" ] &&
+    [ -e "$CREDENTIALS_DIRECTORY/xeeonos.setup" ]; then
+    text
+fi
+for tool in /usr/bin/xeeonos-assistant /usr/bin/mutter /usr/bin/dbus-run-session; do
+    [ -x "$tool" ] || text
+done
+ls /dev/dri/card* >/dev/null 2>&1 || text
+
+dir=/run/xeeonos-assistant
+mkdir -p "$dir"
+rm -f "$dir/started" "$dir/exit"
+if [ -z "$XDG_RUNTIME_DIR" ]; then
+    export XDG_RUNTIME_DIR=$dir/xdg
+    mkdir -p -m 0700 "$XDG_RUNTIME_DIR"
+fi
+# No GPU to draw with (a virtual machine): GTK draws in software.
+if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
+    export GSK_RENDERER=cairo
+fi
+export NO_AT_BRIDGE=1
+# In a tour the output goes to the serial console, line by line: the serial
+# getty hangs up the console when it (re)starts, which breaks a file
+# descriptor kept open (and a program writing to it fails).
+serial() {
+    while IFS= read -r line; do
+        printf '%s\n' "$line" 2>/dev/null >/dev/ttyS0
+    done
+}
+if [ -n "$tour" ]; then
+    # What GLib and GTK do, for the CI log.
+    export G_MESSAGES_DEBUG=all
+fi
+
+# The setup: the keyboard chosen in the installer, for typing the account.
+if [ "$mode" = setup ]; then
+    locale="$(bootctl --print-boot-path 2>/dev/null)/EFI/xeeonos/locale"
+    keymap=$(sed -n 's/^keyboard=//p' "$locale" 2>/dev/null)
+    if [ -n "$keymap" ]; then
+        set -- $(awk -v k="$keymap" '!/^#/ && $1 == k { print $2, $4; exit }' \
+            /usr/share/systemd/kbd-model-map)
+        # mutter takes the layout from localed when it starts.
+        [ "$2" = - ] && set -- "$1" ""
+        [ -n "$1" ] && localectl --no-convert set-x11-keymap "$1" "" "$2" 2>/dev/null
+    fi
+    language=$(sed -n 's/^language=//p' "$locale" 2>/dev/null)
+    [ -n "$language" ] && export LANG=$language
+fi
+
+# mutter, alone, with the app inside; it ends when the app ends. A session
+# bus of its own (dbus-run-session): nothing else of the user is needed.
+# The app writes its exit code in $dir/exit (mutter does not pass it on).
+run() {
+    dbus-run-session -- mutter --wayland --display-server -- \
+        /usr/bin/xeeonos-assistant "--$mode" $tour
+}
+if [ -n "$tour" ]; then
+    {
+        run
+        echo "XeeonOS Assistant ($mode): ended with code $(cat "$dir/exit" 2>/dev/null)"
+    } 2>&1 | serial
+    touch "$dir/tour-done"
+    [ "$mode" = install ] && systemctl poweroff
+    exit 0
+fi
+# Its messages in a log, to read from a shell if something goes wrong.
+run >"$dir/log" 2>&1
+code=$(cat "$dir/exit" 2>/dev/null || echo 1)
+echo "XeeonOS Assistant ($mode): ended with code $code" >&2
+case $code in
+    0) exit 0 ;;
+    3) text ;;   # "Use the text version"
+esac
+if [ ! -e "$dir/started" ]; then
+    echo "XeeonOS Assistant: the graphics did not start; text version." >&2
+    text
+fi
+if [ "$mode" = install ]; then
+    # Closed by the person: back to the shell of the live system.
+    echo "To install XeeonOS: /usr/lib/xeeonos/assistant install (or xctl install-system)."
+    exit 0
+fi
+text

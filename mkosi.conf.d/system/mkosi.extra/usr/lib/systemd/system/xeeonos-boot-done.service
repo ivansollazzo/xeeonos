@@ -1,0 +1,14 @@
+# The start is over: the boot screen fills its progress bar (instead of
+# stopping where Plymouth's own estimate is), just before the login screen,
+# the first-boot setup or Recovery takes the screen. See docs/branding.md.
+[Unit]
+Description=Boot screen: the start is over
+ConditionPathExists=/run/plymouth/pid
+Before=systemd-user-sessions.service display-manager.service xeeonos-setup.service xeeonos-recovery.service plymouth-quit.service plymouth-quit-wait.service
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/plymouth update --status=xeeonos-boot-done
+
+[Install]
+WantedBy=multi-user.target

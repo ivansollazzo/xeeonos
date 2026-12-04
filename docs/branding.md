@@ -9,7 +9,8 @@ The logo lives in [`branding/`](../branding):
 - `branding/system/`: what goes into the system: the icons `xeeonos`
   (icon), `xeeonos-text` and `xeeonos-text-dark` (wordmark, for GNOME
   Settings > About, which reads `LOGO=xeeonos` in os-release) and the
-  logo of the login screen.
+  logo of the login screen (`xeeonos-logo-light.svg`, 32 pixels high:
+  GNOME shows it at its own size, sharp at any scale).
 - `branding/plymouth/`: the boot screen.
 
 ## Boot screen (Plymouth)
@@ -20,15 +21,40 @@ login screen:
 - **at start**: black, the wordmark in the middle and a thin progress bar
   under it;
 - **disk password** (encryption on): a lock and a field under the logo, a
-  dot for every character typed;
+  dot for every character typed; under the field, only when needed, "Wrong
+  password. Try again." (red, after a wrong password) or "Caps Lock is on"
+  (grey), in the language of the system;
 - **when the computer shuts down or restarts**: black, nothing else.
 
-There is no text at all: the initrd carries no fonts. The theme is a
-Plymouth "script" (`xeeonos.script`); sizes follow the height of the
-screen. In the initrd it draws on the firmware's framebuffer (simpledrm,
-built into the kernel), so no graphics driver has to be in the initrd;
-`UseSimpledrm=1` in `plymouthd.defaults` makes Plymouth use it at once
-instead of waiting for a graphics driver (also at shutdown, which is quick).
+The theme is a Plymouth "script" (`xeeonos.script`); sizes follow the
+height of the screen. In the initrd it draws on the firmware's framebuffer
+(simpledrm, built into the kernel), so no graphics driver has to be in the
+initrd; `UseSimpledrm=1` in `plymouthd.defaults` makes Plymouth use it at
+once instead of waiting for a graphics driver (also at shutdown, which is
+quick).
+
+### The progress bar
+
+Plymouth cannot know how long a start takes: it guesses from the times of
+earlier starts, which the initrd (inside the signed UKI) never has, so it
+assumes one minute and its estimate stops halfway on a quicker computer.
+The theme follows the larger of Plymouth's estimate and a curve of its own
+(half after 8 seconds, slower and slower, never past 95%), and
+`xeeonos-boot-done.service` fills the bar when the start is over, just
+before the login screen (or the first-boot setup, or Recovery) takes the
+screen.
+
+### The language of the texts
+
+The password is asked before the disk is open, so the initrd cannot read
+the system's language from `/etc/locale.conf`. `xeeonos-boot-language.service`
+copies it (the code, e.g. `it`) into the UEFI variable
+`XeeonOSLanguage-583aeff8-76a3-40b0-9a0f-ec4a26907dfb` at every start and at
+shutdown, when it has changed; in the initrd
+`xeeonos-plymouth-language.service` reads it and sends the texts to the
+theme (`/usr/lib/xeeonos/plymouth-language`: Italian, German, French,
+Spanish, Portuguese; English otherwise). The font is Adwaita Sans, the
+same as GNOME's, in the initrd too (`mkosi.initrd.conf`).
 
 ## Silent start
 
@@ -44,9 +70,15 @@ dialogs (`plymouth quit`).
 ## Tests
 
 The CI turns Plymouth off in its tests (`plymouth.enable=0`): it takes over
-the console the tests read. The test `branding` keeps it: it checks the
-command line, that Plymouth runs with the XeeonOS theme, takes a
-screenshot (at start only the logo and the bar are lit, no text:
-tools/ci/check-screen.py) and powers the virtual machine off. The black
-screen at shutdown is checked on a real computer: in QEMU the screen keeps
-its last picture when Plymouth takes it over again.
+the console the tests read. The test `branding` keeps it, in two starts.
+The first checks the command line, that Plymouth runs with the XeeonOS
+theme and that only the logo and the bar are lit (a screenshot:
+tools/ci/check-screen.py); it sets the language to Italian, turns the disk
+password on and checks that the bar is full after
+`xeeonos-boot-done.service`. The second types on the boot screen (QEMU's
+keyboard): the field with no text under it, a wrong password (red text),
+Caps Lock (grey text), then the right password, and the system starts. The
+test `desktop` checks the logo on the login screen (20-44 pixels high).
+The black screen at shutdown is checked on a real computer: in QEMU the
+screen keeps its last picture when Plymouth takes it over again. The
+screenshots are uploaded with the boot logs (PNG).

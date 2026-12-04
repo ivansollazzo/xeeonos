@@ -35,12 +35,14 @@ check_shots() {
 
 echo "::group::1. The graphical installer"
 mapfile -d '' opts < <(shots install welcome checks how disk partitions password summary)
-tools/boot-test.sh "${tour[@]}" "${opts[@]}" \
+# (A blank disk to install on: the tour chooses it, nothing is written.)
+tools/boot-test.sh "${tour[@]}" "${opts[@]}" --disk out/blank.raw \
     --expect "ASSISTANT-STARTED" \
     --expect "ASSISTANT-PAGE summary" \
     --expect "ASSISTANT-TOUR-DONE" \
     "out/xeeonos-$VERSION.iso" out/serial-assistant-install.log
 ! grep -q "ASSISTANT-TOUR-ERROR" out/serial-assistant-install.log
+rm out/blank.raw
 check_shots install
 echo "::endgroup::"
 

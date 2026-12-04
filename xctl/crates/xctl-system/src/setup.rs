@@ -241,7 +241,8 @@ fn ask_all() -> Result<Answers> {
     let mut back = false;
     loop {
         let forward = match step {
-            0 | 1 if from_installer => !back,
+            // (Back from the first real step: on to it again.)
+            0 | 1 if from_installer => !back || step == 0,
             0 => ask_language(&mut a)?,
             1 => ask_keyboard(&mut a)?,
             2 => ask_timezone(&mut a)?,
@@ -524,13 +525,15 @@ fn parse_locale(text: &str) -> (Option<String>, Option<String>) {
 
 /// A secret into a file only root can read.
 fn write_secret(file: &Path, text: &str) -> Result<()> {
-    use std::os::unix::fs::OpenOptionsExt;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let mut f = fs::OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(true)
         .mode(0o600)
         .open(file)?;
+    // .mode() only applies to a new file.
+    f.set_permissions(fs::Permissions::from_mode(0o600))?;
     writeln!(f, "{text}")?;
     Ok(())
 }

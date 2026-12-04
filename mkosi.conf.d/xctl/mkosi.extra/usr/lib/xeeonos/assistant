@@ -44,8 +44,10 @@ if [ -z "$XDG_RUNTIME_DIR" ]; then
     export XDG_RUNTIME_DIR=$dir/xdg
     mkdir -p -m 0700 "$XDG_RUNTIME_DIR"
 fi
-# No GPU to draw with (a virtual machine): wlroots draws in software.
-ls /dev/dri/renderD* >/dev/null 2>&1 || export WLR_RENDERER=pixman
+# No GPU to draw with (a virtual machine): wlroots and GTK draw in software.
+if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
+    export WLR_RENDERER=pixman GSK_RENDERER=cairo
+fi
 export NO_AT_BRIDGE=1 XCURSOR_SIZE=24
 if [ -n "$tour" ] && [ -w /dev/ttyS0 ]; then
     exec >/dev/ttyS0 2>&1

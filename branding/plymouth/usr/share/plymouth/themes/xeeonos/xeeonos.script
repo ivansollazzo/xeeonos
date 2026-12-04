@@ -50,8 +50,9 @@ if (!quiet_mode) {
 # minute, so on a quicker computer its own estimate stops halfway. The bar
 # follows the larger of Plymouth's estimate and a curve of its own (half
 # after 8 seconds, then slower and slower, never past 95%), and fills up
-# completely when xeeonos-boot-done.service says that the start is over, just
-# before the login screen. It glides to each new value and never goes back.
+# completely (at once) when xeeonos-boot-done.service says that the start is
+# over, just before the login screen. It glides to each new value and never
+# goes back.
 target = 0;
 shown = 0;
 fill_w = 0;
@@ -87,8 +88,12 @@ fun starts_with(string, prefix) {
 
 fun status_callback(status) {
     if (status == "xeeonos-boot-done") {
+        # At once, not gliding: the login screen may take the screen
+        # right after.
         global.boot_done = 1;
         global.target = 1;
+        global.shown = 1;
+        if (!quiet_mode) draw_bar();
     } else if (starts_with(status, "xeeonos-wrong:")) {
         global.text_wrong = status.SubString(14, status.Length());
         global.hints_made = 0;

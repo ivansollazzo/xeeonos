@@ -33,7 +33,7 @@ echo SHOW-BOOT-SCREEN; sleep 15; \
 localectl set-locale LANG=it_IT.UTF-8; \
 /usr/lib/xeeonos/boot-language | sed s,^,LANG-,; \
 printf test-disk-pw | xctl encryption on --password-stdin > /dev/null && echo PASSWORD-ON; \
-systemctl start xeeonos-boot-done.service; \
+systemctl start xeeonos-boot-done.service; sleep 2; \
 echo SHOW-BAR-FULL; sleep 15; echo SCREENS-DONE'" \
     --expect "CMDLINE-SILENT" \
     --expect "PRINTK-3\\s" \

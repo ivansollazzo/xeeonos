@@ -21,9 +21,10 @@ plymouth --ping && echo PLYMOUTH-RUNNING; \
 plymouth-set-default-theme | sed s,^,THEME-,; \
 echo SHOW-BOOT-SCREEN; sleep 20; \
 plymouth quit; while plymouth --ping; do sleep 0.2; done; \
-plymouthd --mode=shutdown; until plymouth --ping; do sleep 0.2; done; \
+plymouthd --mode=shutdown --attach-to-session --debug --debug-file=/run/plymouth-shutdown.log; until plymouth --ping; do sleep 0.2; done; \
 plymouth show-splash && echo SHUTDOWN-SPLASH-SHOWN; sleep 2; \
-echo SHOW-SHUTDOWN-SCREEN; sleep 20; plymouth quit; echo SCREENS-DONE'" \
+echo SHOW-SHUTDOWN-SCREEN; sleep 20; plymouth quit; \
+grep -v -e input -e /dev/tty /run/plymouth-shutdown.log | grep -i -e renderer -e drm -e simpledrm -e timeout -e frame -e fail | head -40 | sed s,^,PLYDEBUG-,; echo SCREENS-DONE'" \
     --expect "CMDLINE-SILENT" \
     --expect "PRINTK-3\\s" \
     --expect "PLYMOUTH-RUNNING" \

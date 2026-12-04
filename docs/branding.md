@@ -26,7 +26,9 @@ login screen:
 There is no text at all: the initrd carries no fonts. The theme is a
 Plymouth "script" (`xeeonos.script`); sizes follow the height of the
 screen. In the initrd it draws on the firmware's framebuffer (simpledrm,
-built into the kernel), so no graphics driver has to be in the initrd.
+built into the kernel), so no graphics driver has to be in the initrd;
+`UseSimpledrm=1` in `plymouthd.defaults` makes Plymouth use it at once
+instead of waiting for a graphics driver (also at shutdown, which is quick).
 
 ## Silent start
 

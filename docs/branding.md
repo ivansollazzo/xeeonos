@@ -45,6 +45,8 @@ dialogs (`plymouth quit`).
 
 The CI turns Plymouth off in its tests (`plymouth.enable=0`): it takes over
 the console the tests read. The test `branding` keeps it: it checks the
-command line, that Plymouth runs with the XeeonOS theme, and takes
-screenshots: at start only the logo (and the bar) is lit, nothing else
-(no text); the shutdown screen is all black (tools/ci/check-screen.py).
+command line, that Plymouth runs with the XeeonOS theme, takes a
+screenshot (at start only the logo and the bar are lit, no text:
+tools/ci/check-screen.py) and powers the virtual machine off. The black
+screen at shutdown is checked on a real computer: in QEMU the screen keeps
+its last picture when Plymouth takes it over again.

@@ -204,3 +204,15 @@ msgstr ""
 
 msgid "Open"
 msgstr ""
+
+msgid "Restart into Recovery…"
+msgstr ""
+
+msgid "Restart into Recovery?"
+msgstr ""
+
+msgid "Recovery can reinstall XeeonOS, go back to the previous version, restore your data from a snapshot or erase everything. The computer restarts now: save your work first."
+msgstr ""
+
+msgid "Restart"
+msgstr ""

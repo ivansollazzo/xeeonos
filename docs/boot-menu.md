@@ -1,26 +1,46 @@
 # Boot menu
 
-At power on, systemd-boot shows its menu for **2 seconds**: the newest
-version of XeeonOS is highlighted and starts by itself; with the arrow keys
-you can pick the previous version or Recovery (see [rollback.md](rollback.md)
-and [recovery.md](recovery.md)).
+At power on there is no menu: XeeonOS starts at once, with its boot screen
+([branding.md](branding.md)). The menu holds only two entries, **XeeonOS**
+and **Recovery** (the running version, and its Recovery: see
+[recovery.md](recovery.md)); holding a key (Space) at power on shows it,
+on computers whose firmware passes keys in time.
 
-The same on every computer: `loader/loader.conf` on the EFI System Partition
-belongs to XeeonOS. The installer writes it, and at every start
-`xeeonos-boot-menu.service` (`xctl boot-menu --sync`) writes it again if it
-is not what it should be, so a change made by hand, or by another tool, is
-undone. (bootctl's own default file, which XeeonOS used before 26.12, hides
-the menu: timeout 0. On some firmware, e.g. ThinkPads, the key that should
-show a hidden menu is never seen in time.)
+Recovery can also be reached without a key: "Restart into Recovery…" in the
+menu of the app XeeonOS Updates, or `sudo xctl recovery`, restart into it
+once. If a new version cannot start, the previous one starts by itself
+([rollback.md](rollback.md)).
+
+Installed next to another system (Windows, another Linux on the same boot
+partition), the menu is shown for 5 seconds instead, to choose.
+
+## The previous version
+
+Only the running version is in the menu. Once it has started correctly
+(systemd-bless-boot), `xeeonos-boot-menu.service` moves the others from
+`EFI/Linux` to `EFI/xeeonos/previous` on the boot partition, which
+systemd-boot does not read: the previous version stays there, with its
+`/usr` slot, for `sudo xctl rollback`, which puts it back in the menu. The
+next update deletes it (its slot receives the new version). Right after an
+update, while the new version is on trial, the previous one is in the menu
+too, so that systemd-boot can fall back to it.
+
+## loader.conf
+
+`loader/loader.conf` on the EFI System Partition belongs to XeeonOS. The
+installer writes it, and at every start `xeeonos-boot-menu.service`
+(`xctl boot-menu --sync`) writes it again if it is not what it should be, so
+a change made by hand, or by another tool, is undone.
 
 ```text
-# XeeonOS boot menu. Written by xctl: change it with `sudo xctl boot-menu`
+# XeeonOS boot menu. Written by xctl: change it with `sudo xctl boot-menu --set-timeout`
 # (changes made here are undone at the next start).
-timeout 2
+timeout menu-hidden
 editor no
 secure-boot-enroll force      (only until Secure Boot is on, see below)
 ```
 
+- `timeout menu-hidden`: no menu, unless a key is held at power on.
 - `editor no`: the kernel command line cannot be changed from the menu (with
   Secure Boot, that would get around it).
 - No `default` line: the newest version that is not marked as bad starts
@@ -32,16 +52,13 @@ secure-boot-enroll force      (only until Secure Boot is on, see below)
 ## Changing it
 
 ```sh
-xctl boot-menu               # how it is now
-sudo xctl boot-menu 5        # shown for 5 seconds (1 to 30)
-sudo xctl boot-menu hidden   # hidden: hold a key (Space) at power on to show it
-sudo xctl boot-menu default  # back to 2 seconds
+xctl boot-menu                       # how it is now
+sudo xctl boot-menu --set-timeout 5  # shown for 5 seconds (1 to 30)
+sudo xctl boot-menu --set-timeout 0  # hidden (the default)
 ```
 
-The choice is kept in `/etc/xeeonos/boot-menu` (absent: 2 seconds), so it
-stays across updates. "hidden" is `timeout menu-hidden`: on firmware that
-passes keys late, the menu may then never show; `sudo xctl boot-menu 2`
-brings it back (from Recovery too).
+The choice is kept in `/etc/xeeonos/boot-menu` (absent: hidden, or 5
+seconds next to another system), so it stays across updates.
 
 ## Secure Boot keys
 

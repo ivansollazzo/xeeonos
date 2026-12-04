@@ -7,10 +7,10 @@
 //! (bootctl's default file hides the menu: timeout 0).
 //!
 //! What it holds:
-//! - `timeout`: the menu is shown for 2 seconds (or what was chosen with
-//!   `xctl boot-menu <seconds>`, kept in /etc/xeeonos/boot-menu), or hidden
-//!   (`menu-hidden`: a key held at power on shows it, where the firmware
-//!   passes keys in time);
+//! - `timeout`: the menu is hidden (`menu-hidden`: a key held at power on
+//!   shows it, where the firmware passes keys in time), or shown for the
+//!   seconds chosen with `xctl boot-menu --set-timeout <seconds>` (kept in
+//!   /etc/xeeonos/boot-menu);
 //! - `editor no`: the kernel command line cannot be changed from the menu;
 //! - `secure-boot-enroll force`, only while the XeeonOS keys still have to
 //!   go into the firmware (docs/secure-boot.md). Once Secure Boot is on, the
@@ -19,18 +19,21 @@
 //!
 //! No `default` line: systemd-boot starts the newest version that is not
 //! marked as bad (automatic rollback, docs/rollback.md).
+//!
+//! At every start it also leaves only the running version in the menu
+//! ("XeeonOS" and "Recovery"), once it has started correctly: the previous
+//! one is kept out of the menu for `xctl rollback` (boot::park).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::config;
 use crate::secureboot;
 use crate::util::{Result, err, need_root, output_opt, run};
+use crate::{boot, config, version};
 
-/// The choice of `xctl boot-menu` (absent: the default).
+/// The choice of `xctl boot-menu --set-timeout` (absent: hidden, or 5
+/// seconds next to another system).
 pub const CHOICE: &str = "/etc/xeeonos/boot-menu";
-/// Seconds the menu is shown when nothing was chosen.
-pub const DEFAULT_SECONDS: u32 = 2;
 const MAX_SECONDS: u32 = 30;
 /// systemd-boot keeps a timeout changed from the menu (keys +, -, t) in
 /// this EFI variable, and it wins over loader.conf: it is removed.
@@ -48,18 +51,11 @@ pub enum Menu {
 impl Menu {
     fn parse(s: &str) -> Option<Menu> {
         match s.trim() {
-            "hidden" => Some(Menu::Hidden),
+            "hidden" | "0" => Some(Menu::Hidden),
             n => match n.parse::<u32>() {
                 Ok(n) if (1..=MAX_SECONDS).contains(&n) => Some(Menu::Seconds(n)),
                 _ => None,
             },
-        }
-    }
-
-    fn word(self) -> String {
-        match self {
-            Menu::Seconds(n) => n.to_string(),
-            Menu::Hidden => "hidden".into(),
         }
     }
 
@@ -72,13 +68,48 @@ impl Menu {
     }
 }
 
-/// The choice saved in /etc/xeeonos/boot-menu (the default if none, or
-/// if the file holds something else).
-pub fn choice() -> Menu {
+/// Seconds the menu is shown by default when there is another system to
+/// choose (installed next to Windows or another Linux).
+pub const OTHER_SYSTEM_SECONDS: u32 = 5;
+
+/// The menu when nothing was chosen: hidden, or shown for 5 seconds when
+/// the boot partition `esp` also starts another system.
+pub fn default_menu(esp: &Path) -> Menu {
+    if other_system(esp) {
+        Menu::Seconds(OTHER_SYSTEM_SECONDS)
+    } else {
+        Menu::Hidden
+    }
+}
+
+/// Another system on the boot partition: Windows' boot manager, boot loader
+/// entries, or kernels that are not XeeonOS's.
+fn other_system(esp: &Path) -> bool {
+    let windows = esp.join("EFI/Microsoft/Boot/bootmgfw.efi").exists();
+    let has = |dir: &str, ok: &dyn Fn(&str) -> bool| {
+        fs::read_dir(esp.join(dir)).is_ok_and(|d| {
+            d.filter_map(|e| e.ok())
+                .any(|e| ok(&e.file_name().to_string_lossy()))
+        })
+    };
+    windows
+        || has("loader/entries", &|n| n.ends_with(".conf"))
+        || has("EFI/Linux", &|n| {
+            n.ends_with(".efi") && !n.starts_with("xeeonos_")
+        })
+}
+
+/// The choice saved in /etc/xeeonos/boot-menu (None if none, or if the
+/// file holds something else).
+pub fn saved() -> Option<Menu> {
     fs::read_to_string(CHOICE)
         .ok()
         .and_then(|s| Menu::parse(&s))
-        .unwrap_or(Menu::Seconds(DEFAULT_SECONDS))
+}
+
+/// How the menu is shown on the running system.
+pub fn choice() -> Menu {
+    saved().unwrap_or_else(|| esp().map_or(Menu::Hidden, |esp| default_menu(&esp)))
 }
 
 /// The text of loader.conf.
@@ -88,7 +119,7 @@ pub fn loader_conf(menu: Menu, enroll: bool) -> String {
         Menu::Hidden => "menu-hidden".into(),
     };
     let mut conf = format!(
-        "# XeeonOS boot menu. Written by xctl: change it with `sudo xctl boot-menu`\n\
+        "# XeeonOS boot menu. Written by xctl: change it with `sudo xctl boot-menu --set-timeout`\n\
          # (changes made here are undone at the next start).\n\
          timeout {timeout}\n\
          editor no\n"
@@ -159,6 +190,14 @@ fn sync() -> Result<bool> {
         run("bootctl", &["set-timeout", ""])?;
         changed = true;
     }
+    // Only the running version in the menu (once it started correctly).
+    let os = version::read_os_release(config::OS_RELEASE)?;
+    if let Some(running) = os.get("IMAGE_VERSION") {
+        for v in boot::park(&boot::esp(), running)? {
+            println!("Boot menu: XeeonOS {v} kept for rollback, out of the menu");
+            changed = true;
+        }
+    }
     Ok(changed)
 }
 
@@ -168,7 +207,9 @@ pub fn run_boot_menu(args: &[String]) -> Result<()> {
     match words.as_slice() {
         [] | ["status"] => {
             println!("Boot menu: {}", choice().describe());
-            println!("Change it with: sudo xctl boot-menu <seconds (1-{MAX_SECONDS})>|hidden");
+            println!(
+                "Change it with: sudo xctl boot-menu --set-timeout <seconds (1-{MAX_SECONDS}), 0 = hidden>"
+            );
             Ok(())
         }
         // At every start (xeeonos-boot-menu.service). Not on the live
@@ -183,30 +224,24 @@ pub fn run_boot_menu(args: &[String]) -> Result<()> {
             }
             Ok(())
         }
-        [value] => {
-            let menu = match *value {
-                "default" => Menu::Seconds(DEFAULT_SECONDS),
-                v => Menu::parse(v).ok_or_else(|| {
-                    err(format!(
-                        "'{v}': give a number of seconds from 1 to {MAX_SECONDS}, \
-                         or 'hidden' (or 'default': {DEFAULT_SECONDS} seconds)"
-                    ))
-                })?,
+        ["--set-timeout", value] => {
+            let menu = Menu::parse(value).ok_or_else(|| {
+                err(format!(
+                    "'{value}': give a number of seconds from 1 to {MAX_SECONDS}, or 0 to hide the menu"
+                ))
+            })?;
+            need_root("boot-menu --set-timeout")?;
+            let word = match menu {
+                Menu::Hidden => "0".to_string(),
+                Menu::Seconds(n) => n.to_string(),
             };
-            need_root("boot-menu")?;
-            if menu == Menu::Seconds(DEFAULT_SECONDS) {
-                if Path::new(CHOICE).exists() {
-                    fs::remove_file(CHOICE)?;
-                }
-            } else {
-                fs::create_dir_all(Path::new(CHOICE).parent().unwrap_or(Path::new("/")))?;
-                fs::write(CHOICE, format!("{}\n", menu.word()))?;
-            }
+            fs::create_dir_all(Path::new(CHOICE).parent().unwrap_or(Path::new("/")))?;
+            fs::write(CHOICE, format!("{word}\n"))?;
             sync()?;
             println!("Boot menu: {}", menu.describe());
             Ok(())
         }
-        _ => Err(err("usage: xctl boot-menu [<seconds>|hidden|default]")),
+        _ => Err(err("usage: xctl boot-menu [--set-timeout <seconds>]")),
     }
 }
 
@@ -218,7 +253,7 @@ mod tests {
     fn parse() {
         assert_eq!(Menu::parse("2\n"), Some(Menu::Seconds(2)));
         assert_eq!(Menu::parse("hidden"), Some(Menu::Hidden));
-        assert_eq!(Menu::parse("0"), None);
+        assert_eq!(Menu::parse("0"), Some(Menu::Hidden));
         assert_eq!(Menu::parse("31"), None);
         assert_eq!(Menu::parse("x"), None);
     }
@@ -227,7 +262,7 @@ mod tests {
     fn conf() {
         assert_eq!(
             loader_conf(Menu::Seconds(2), true),
-            "# XeeonOS boot menu. Written by xctl: change it with `sudo xctl boot-menu`\n\
+            "# XeeonOS boot menu. Written by xctl: change it with `sudo xctl boot-menu --set-timeout`\n\
              # (changes made here are undone at the next start).\n\
              timeout 2\neditor no\nsecure-boot-enroll force\n"
         );

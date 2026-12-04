@@ -33,6 +33,9 @@ update work itself: `xctl` does, exactly as in a terminal
   ask for a restart too. Any error is shown as xctl reports it.
 - **Preferences** (menu ☰): the channel (Stable, Testing) and how often to
   look for updates (every 6 hours, every day, every week, never).
+- **Restart into Recovery…** (menu ☰): asks for confirmation, then restarts
+  into Recovery once (`xeeonos-restart-recovery.service`, the same as
+  `sudo xctl recovery --yes`).
 
 **Password.** Installing, cancelling and changing the preferences always
 ask for the password of an administrator, whoever is at the computer (an

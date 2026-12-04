@@ -9,6 +9,7 @@ pub mod health;
 pub mod install;
 pub mod network;
 pub mod packages;
+pub mod power;
 pub mod recovery;
 pub mod report;
 pub mod setup;

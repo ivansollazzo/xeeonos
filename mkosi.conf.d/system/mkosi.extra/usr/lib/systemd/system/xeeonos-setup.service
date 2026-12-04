@@ -19,6 +19,8 @@ Before=systemd-user-sessions.service getty-pre.target display-manager.service fi
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+# The boot screen covers the console: close it before the dialogs.
+ExecStartPre=-/usr/bin/plymouth quit
 ExecStart=/usr/bin/xctl setup
 # The dialog windows (whiptail) need to know the kind of terminal.
 Environment=TERM=linux

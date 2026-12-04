@@ -4,3 +4,9 @@
 # packages, whose own hook compiled the schemas already.
 set -euo pipefail
 mkosi-chroot glib-compile-schemas /usr/share/glib-2.0/schemas
+
+# The same for the icons: the XeeonOS logo (branding/system) joins the
+# hicolor theme after the packages built its cache.
+if [[ -x $BUILDROOT/usr/bin/gtk-update-icon-cache ]]; then
+    mkosi-chroot gtk-update-icon-cache --quiet --force /usr/share/icons/hicolor
+fi

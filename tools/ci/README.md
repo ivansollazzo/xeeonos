@@ -31,6 +31,7 @@ channel branches (after a merge, before publishing) and pull requests to
 | `extension-relations.sh` | what extensions need and cannot be on with: ci-needs (Requires=ci-hello) asks, then brings ci-hello; turning off ci-hello asks; ci-clash (Conflicts=ci-hello) turns both off; still so after a restart | disk image, system |
 | `stable-update.sh` | only for pull requests to stable and the publishing of stable: the stable version published today (disk made from ghcr.io, with data and the extension ci-hello) updates itself to this build, which starts with the data and the extension | system, ghcr.io, xeeonos-extensions |
 | `hibernate.sh` | hibernate into the swap file, start again: the session resumes | disk image |
+| `branding.sh` | silent start: Plymouth with the XeeonOS theme, a screenshot shows only the logo; the VM powers off | disk image |
 | `secureboot.sh` | Secure Boot (firmware without keys): keys enrolled, signed start, TPM unlock without password, signed update, another TPM asks the password | disk image, next version |
 | `encryption.sh` | disk password on and off (recovery key), then a normal start | disk image |
 | `iso-install.sh` | live ISO boots, installs on a blank disk, installed system boots; the network ISO downloads the system and installs it | live image, system |

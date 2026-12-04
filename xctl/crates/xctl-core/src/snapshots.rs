@@ -52,7 +52,7 @@ pub fn run_snapshots(args: &[String]) -> Result<()> {
         }
         ["restore", name] => {
             need_root("snapshots")?;
-            restore(name, yes)
+            restore(name, yes).map(|_| ())
         }
         _ => Err(err(
             "usage: xctl snapshots [list | create | restore <name> [--yes]]",
@@ -104,7 +104,8 @@ pub fn create(reason: &str) -> Result<String> {
 }
 
 /// Bring back /etc and /home from a snapshot (Recovery only).
-fn restore(name: &str, yes: bool) -> Result<()> {
+/// Returns false when the person answered No: nothing was restored.
+fn restore(name: &str, yes: bool) -> Result<bool> {
     if !boot::in_recovery() {
         return Err(err(
             "restoring works only in Recovery; run `sudo xctl recovery` to restart into it",
@@ -125,7 +126,7 @@ fn restore(name: &str, yes: bool) -> Result<()> {
             true,
         )?
     {
-        return Ok(());
+        return Ok(false);
     }
     let saved = create("before-restore")?;
     let from = Path::new(DIR).join(name);
@@ -158,7 +159,33 @@ fn restore(name: &str, yes: bool) -> Result<()> {
         }
     }
     println!("Restored settings and files from {name} (the state before is in {saved}).");
-    Ok(())
+    Ok(true)
+}
+
+/// How a snapshot is shown in the Recovery menu: "2026-12-03 22:10  before
+/// update 26.12.1" for 2026-12-03_221005-before-26.12.1.
+fn label(name: &str) -> String {
+    let Some((date, reason)) = name.split_once('-').and_then(|(y, rest)| {
+        // The date is the first three dash-separated parts.
+        let (m, rest) = rest.split_once('-')?;
+        let (d, reason) = rest.split_once('-').unwrap_or((rest, ""));
+        Some((format!("{y}-{m}-{d}"), reason))
+    }) else {
+        return name.to_string();
+    };
+    let when = match date.split_once('_') {
+        Some((day, time)) if time.len() >= 4 => format!("{day} {}:{}", &time[..2], &time[2..4]),
+        _ => date,
+    };
+    let why = match reason {
+        "manual" => "taken by hand".to_string(),
+        "before-restore" => "before a restore".to_string(),
+        r => match r.strip_prefix("before-") {
+            Some(version) => format!("before the update to {version}"),
+            None => r.to_string(),
+        },
+    };
+    format!("{when}  {why}")
 }
 
 /// The Recovery menu item: pick a snapshot, then restore it.
@@ -167,11 +194,7 @@ pub fn screen() -> Result<()> {
     if names.is_empty() {
         return ui::message("Restore data", "There are no snapshots yet.");
     }
-    let items: Vec<(String, String)> = names
-        .iter()
-        .rev()
-        .map(|n| (n.clone(), String::new()))
-        .collect();
+    let items: Vec<(String, String)> = names.iter().rev().map(|n| (n.clone(), label(n))).collect();
     let Some(name) = ui::menu(
         "Restore data",
         "Settings and users' files as they were at:",
@@ -181,9 +204,33 @@ pub fn screen() -> Result<()> {
     else {
         return Ok(());
     };
-    restore(&name, false)?;
+    if !restore(&name, false)? {
+        return Ok(());
+    }
     ui::message(
         "Restore data",
         &format!("Done: settings and files are back as in {name}."),
     )
+}
+
+#[cfg(test)]
+mod label_tests {
+    use super::label;
+
+    #[test]
+    fn labels() {
+        assert_eq!(
+            label("2026-12-03_221005-manual"),
+            "2026-12-03 22:10  taken by hand"
+        );
+        assert_eq!(
+            label("2026-12-03_221005-before-26.12.1"),
+            "2026-12-03 22:10  before the update to 26.12.1"
+        );
+        assert_eq!(
+            label("2026-12-03_221005-before-restore"),
+            "2026-12-03 22:10  before a restore"
+        );
+        assert_eq!(label("odd"), "odd");
+    }
 }

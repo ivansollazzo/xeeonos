@@ -191,3 +191,15 @@ msgstr "Nuove build di: {names}."
 
 msgid "Open"
 msgstr "Apri"
+
+msgid "Restart into Recovery…"
+msgstr "Riavvia in Recovery…"
+
+msgid "Restart into Recovery?"
+msgstr "Riavviare in Recovery?"
+
+msgid "Recovery can reinstall XeeonOS, go back to the previous version, restore your data from a snapshot or erase everything. The computer restarts now: save your work first."
+msgstr "Recovery può reinstallare XeeonOS, tornare alla versione precedente, ripristinare i tuoi dati da uno snapshot o cancellare tutto. Il computer si riavvia subito: salva prima il tuo lavoro."
+
+msgid "Restart"
+msgstr "Riavvia"

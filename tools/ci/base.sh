@@ -44,20 +44,22 @@ xctl report && tar --zstd -tf /var/tmp/xeeonos-report-*.tar.zst | grep -c .txt |
     out/disk.raw out/serial-base.log
 
 # The boot menu, in a second start of the same disk (the kernel command line,
-# which carries the test command, has a size limit).
+# which carries the test command, has a size limit): hidden by default,
+# xctl boot-menu --set-timeout, put back at every start; a stray kernel of
+# another system makes the default 5 seconds (installed next to another one).
 tools/boot-test.sh \
     --run "/bin/sh -c '\
 L=\$(bootctl -p)/loader/loader.conf; systemctl start xeeonos-boot-menu.service; \
-grep -qx timeout.2 \$L && grep -qx editor.no \$L && echo MENU-2S; \
+grep -qx timeout.menu-hidden \$L && grep -qx editor.no \$L && echo MENU-HIDDEN; \
 grep -qx secure-boot-enroll.force \$L && test -e \$(bootctl -p)/loader/keys/auto/db.auth && echo MENU-ENROLL; \
-xctl boot-menu 5 && grep -qx timeout.5 \$L && echo MENU-5S; \
-xctl boot-menu hidden && grep -qx timeout.menu-hidden \$L && test -e /etc/xeeonos/boot-menu && echo MENU-HIDDEN; \
-xctl boot-menu default && echo timeout 0 > \$L && systemctl restart xeeonos-boot-menu.service && grep -qx timeout.2 \$L && grep -qx editor.no \$L && echo MENU-RESTORED; \
-xctl boot-menu 99 || echo MENU-REFUSED'" \
-    --expect "MENU-2S" \
+xctl boot-menu --set-timeout 5 && grep -qx timeout.5 \$L && echo MENU-5S; \
+xctl boot-menu --set-timeout 0 && grep -qx timeout.menu-hidden \$L && echo timeout 2 > \$L && systemctl restart xeeonos-boot-menu.service && grep -qx timeout.menu-hidden \$L && grep -qx editor.no \$L && echo MENU-RESTORED; \
+rm /etc/xeeonos/boot-menu; touch \$(bootctl -p)/EFI/Linux/other.efi; systemctl restart xeeonos-boot-menu.service; grep -qx timeout.5 \$L && echo MENU-OTHER-SYSTEM; rm \$(bootctl -p)/EFI/Linux/other.efi; \
+xctl boot-menu --set-timeout 99 || echo MENU-REFUSED'" \
+    --expect "MENU-HIDDEN" \
     --expect "MENU-ENROLL" \
     --expect "MENU-5S" \
-    --expect "MENU-HIDDEN" \
     --expect "MENU-RESTORED" \
+    --expect "MENU-OTHER-SYSTEM" \
     --expect "MENU-REFUSED" \
     out/disk.raw out/serial-base-boot-menu.log

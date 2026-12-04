@@ -166,9 +166,11 @@ for l in /sys/block/loop*; do
     udevadm info -q property "/dev/${l##*/}" | grep -q '^UDISKS_IGNORE=1' || shown="$shown ${l##*/}:$backing"
 done
 echo "EXT-LOOPS-$extensions shown:${shown:- none}"
-# No Arch Linux logo on the login screen; "Log Out" with a single user.
+# The XeeonOS logo on the login screen (not Arch's); "Log Out" with a single user.
+# (The file must exist too.)
 runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
     gsettings get org.gnome.login-screen logo | sed s,^,LOGO-,
+test -s /usr/share/pixmaps/xeeonos-logo-light.png && echo LOGO-FILE-OK
 runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
     gsettings get org.gnome.shell always-show-log-out | sed s,^,LOGOUT-,
 SCRIPT
@@ -206,6 +208,7 @@ TIMEOUT=900 tools/boot-test.sh \
     --expect "HIDDEN-usr" \
     --expect "HIDDEN-xeeonos-root" \
     --expect "EXT-LOOPS-[1-9][0-9]* shown: none" \
-    --expect "LOGO-''" \
+    --expect "LOGO-'/usr/share/pixmaps/xeeonos-logo-light.png'" \
+    --expect "LOGO-FILE-OK" \
     --expect "LOGOUT-true" \
     out/disk.raw out/serial-desktop.log

@@ -37,6 +37,13 @@
 #                           (and restarts: use --allow-reboot)
 #   --tpm <dir>             a TPM 2.0 chip (swtpm), whose state is kept in
 #                           <dir> (created if missing) for the next boots
+#   --plymouth              keep the boot screen (Plymouth); by default it is
+#                           off (plymouth.enable=0), because it takes over the
+#                           console that the tests read
+#   --screenshot <regex> <file>
+#                           when <regex> appears on the console, save what the
+#                           screen shows into <file> (PPM), e.g. the boot
+#                           screen; may be given several times
 # Env: TIMEOUT (seconds, default 300), MEMORY (MiB, default 6144),
 #      DISK_SIZE (default 24G), OVMF_CODE / OVMF_VARS (Ubuntu defaults).
 set -euo pipefail
@@ -51,6 +58,8 @@ http_dir=""
 efivars=""
 secure_boot=no
 tpm_dir=""
+plymouth=no
+shots=()
 no_reboot=(-no-reboot)
 while (( $# )); do
     case $1 in
@@ -65,6 +74,8 @@ while (( $# )); do
         --allow-reboot) no_reboot=(); shift ;;
         --secure-boot) secure_boot=yes; shift ;;
         --tpm) tpm_dir=$2; shift 2 ;;
+        --plymouth) plymouth=yes; shift ;;
+        --screenshot) shots+=("$2" "$3"); shift 3 ;;
         -*) echo "unknown option: $1" >&2; exit 2 ;;
         *) break ;;
     esac
@@ -107,6 +118,7 @@ run_media() {
     bless="test -e /sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
     bless+=" || exit 0; systemctl start systemd-bless-boot.service"
     cmdline="console=ttyS0,115200"
+    [[ $plymouth == yes ]] || cmdline+=" plymouth.enable=0"
     if [[ -n $setup ]]; then
         # The CI never downloads the default applications from Flathub
         # (several GB): "no" unless the test answers itself.
@@ -187,7 +199,8 @@ qemu-system-x86_64 \
     -drive if=pflash,format=raw,file="$vars" \
     -nic user,model=virtio-net-pci \
     "${media[@]}" \
-    -display none -serial file:"$log" "${no_reboot[@]}" &
+    -display none -serial file:"$log" "${no_reboot[@]}" \
+    -monitor unix:"$work/monitor.sock",server,nowait &
 qemu=$!
 pids+=("$qemu")
 
@@ -204,7 +217,24 @@ all_found() {
     done
 }
 
+# The screen, through QEMU's monitor.
+screenshot() {
+    python3 - "$work/monitor.sock" "$1" <<'PY'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX)
+s.connect(sys.argv[1])
+s.sendall(f"screendump {sys.argv[2]}\n".encode())
+time.sleep(2)
+s.close()
+PY
+}
+
 for (( waited = 0; waited < timeout; waited += 5 )); do
+    for (( i = 0; i < ${#shots[@]}; i += 2 )); do
+        if [[ ! -e ${shots[i+1]} ]] && grep -qE -- "${shots[i]}" "$log"; then
+            screenshot "${shots[i+1]}" && echo "Screenshot saved: ${shots[i+1]}"
+        fi
+    done
     if all_found; then
         echo "PASS: all expected output seen after ~${waited}s"
         # Let the VM finish powering off (or hibernating), so the disk is

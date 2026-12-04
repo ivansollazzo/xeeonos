@@ -91,15 +91,29 @@ def check_bar(path, width, height, pixels, u):
 
 
 def check_gdm_logo(path, width, height, pixels):
-    rows, left, right = [], width, 0
+    # Bright pixels in the bottom fifth, grouped into blocks separated by at
+    # least 40 empty columns: the logo is the block in the middle (other
+    # things may be lit at the sides, e.g. buttons in the corners).
+    lit = {}
     for y in range(int(height * 0.8), height):
-        lit = [x for x in range(width) if sum(pixel(pixels, width, x, y)) > 600]
-        if lit:
-            rows.append(y)
-            left, right = min(left, lit[0]), max(right, lit[-1])
-    if not rows:
+        for x in range(width):
+            if sum(pixel(pixels, width, x, y)) > 600:
+                lit.setdefault(x, []).append(y)
+    if not lit:
         sys.exit(f"{path}: FAIL: no logo at the bottom of the login screen")
-    logo_h, logo_w = rows[-1] - rows[0] + 1, right - left + 1
+    blocks, columns = [], sorted(lit)
+    for x in columns:
+        if blocks and x - blocks[-1][-1] <= 40:
+            blocks[-1].append(x)
+        else:
+            blocks.append([x])
+    for b in blocks:
+        ys = [y for x in b for y in lit[x]]
+        print(f"{path}: lit block x {b[0]}-{b[-1]}, y {min(ys)}-{max(ys)}")
+    middle = width / 2
+    logo = min(blocks, key=lambda b: 0 if b[0] <= middle <= b[-1] else min(abs(b[0] - middle), abs(b[-1] - middle)))
+    ys = [y for x in logo for y in lit[x]]
+    logo_w, logo_h = logo[-1] - logo[0] + 1, max(ys) - min(ys) + 1
     print(f"{path}: logo {logo_w}x{logo_h} pixels")
     if not 20 <= logo_h <= 44 or logo_w > width * 0.3:
         sys.exit("FAIL: the logo is not about 32 pixels high")
@@ -142,6 +156,8 @@ def main():
     path, want = sys.argv[1], sys.argv[2]
     width, height, pixels = read_ppm(path)
     u = max(height / 1080, 0.6)
+    if want != "window":
+        write_png(path + ".png", width, height, pixels)
     if want == "gdm-logo":
         return check_gdm_logo(path, width, height, pixels)
     if want == "bar-full":

@@ -91,6 +91,7 @@ struct Args {
     validate: bool,
     list_disks: bool,
     check: bool,
+    disk_info: Option<PathBuf>,
     language: Option<String>,
     keyboard: Option<String>,
 }
@@ -112,6 +113,7 @@ fn parse_args(args: &[String]) -> Result<Args> {
             "--from" => a.from = Some(value("a source")?),
             "--keyring" => a.keyrings.push(PathBuf::from(value("a file")?)),
             "--plan" => a.plan = Some(PathBuf::from(value("a file")?)),
+            "--disk-info" => a.disk_info = Some(PathBuf::from(value("a file")?)),
             "--status-file" => {
                 let file = value("a file")?;
                 // SAFETY: xctl has one thread; nothing reads the environment meanwhile.
@@ -152,6 +154,8 @@ pub fn run_install(args: &[String]) -> Result<()> {
             "disks": disks.iter().map(Disk::to_json).collect::<Vec<_>>(),
             "min_size": MIN_BYTES,
             "esp_needs": ESP_NEEDS_BYTES,
+            "download": needs_download(&a),
+            "version": medium_version(),
         });
         println!("{json}");
         return Ok(());
@@ -162,7 +166,12 @@ pub fn run_install(args: &[String]) -> Result<()> {
             .as_ref()
             .ok_or_else(|| err("--validate needs --plan <file>"))?;
         let plan = Plan::parse(&fs::read_to_string(file)?)?;
-        let disk = disks::disk(&plan.disk, true)?;
+        // --disk-info: the disk as --list-disks described it (looking inside
+        // its file systems again for every change would be slow).
+        let disk = match &a.disk_info {
+            Some(f) => Disk::from_json(&fs::read_to_string(f)?, &plan.disk)?,
+            None => disks::disk(&plan.disk, true)?,
+        };
         let (layout, ops) = describe(&disk, &plan);
         let mut json = layout.to_json();
         json["operations"] = serde_json::json!(ops);
@@ -333,6 +342,15 @@ fn needs_download(a: &Args) -> bool {
         Some(_) => true,
         None => !medium_has_system(),
     }
+}
+
+/// The version on the installation medium, if it carries one.
+fn medium_version() -> Option<String> {
+    if !medium_has_system() {
+        return None;
+    }
+    let mount = Mount::medium().ok()?;
+    newest_version(&mount.0.join(MEDIUM_DIR)).ok().flatten()
 }
 
 fn medium_has_system() -> bool {

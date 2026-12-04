@@ -170,7 +170,9 @@ impl Disk {
             "size": self.size,
             "model": self.model,
             "transport": self.transport,
+            "sector": self.sector,
             "gpt": self.gpt,
+            "table": self.table,
             "failing": self.failing,
             "systems": self.systems(),
             "partitions": self.parts.iter().map(|p| json!({
@@ -190,6 +192,63 @@ impl Disk {
                 "no_shrink": p.no_shrink,
             })).collect::<Vec<_>>(),
             "free": self.free.iter().map(|f| json!({"start": f.start, "size": f.size})).collect::<Vec<_>>(),
+        })
+    }
+}
+
+impl Disk {
+    /// A disk as `to_json` (or `--list-disks`, with `path`) described it.
+    pub fn from_json(text: &str, path: &str) -> Result<Disk> {
+        let v: Value =
+            serde_json::from_str(text).map_err(|e| err(format!("not a disk description: {e}")))?;
+        let d = match v["disks"].as_array() {
+            Some(list) => list
+                .iter()
+                .find(|d| d["path"] == path)
+                .ok_or_else(|| err(format!("{path} is not in the disk description")))?,
+            None => &v,
+        };
+        let s = |v: &Value, k: &str| v[k].as_str().unwrap_or_default().to_string();
+        let n = |v: &Value, k: &str| v[k].as_u64().unwrap_or(0);
+        Ok(Disk {
+            path: s(d, "path"),
+            size: n(d, "size"),
+            model: s(d, "model"),
+            transport: s(d, "transport"),
+            sector: d["sector"].as_u64().unwrap_or(512),
+            gpt: d["gpt"].as_bool().unwrap_or(false),
+            table: d["table"]
+                .as_bool()
+                .unwrap_or(!d["partitions"].as_array().is_none_or(Vec::is_empty)),
+            failing: d["failing"].as_bool().unwrap_or(false),
+            parts: d["partitions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|p| Part {
+                    node: s(p, "node"),
+                    number: n(p, "number") as u32,
+                    start: n(p, "start"),
+                    size: n(p, "size"),
+                    ptype: s(p, "type"),
+                    name: s(p, "name"),
+                    fstype: s(p, "filesystem"),
+                    label: s(p, "label"),
+                    os: p["os"].as_str().map(String::from),
+                    used: p["used"].as_u64(),
+                    min_size: p["min_size"].as_u64(),
+                    no_shrink: p["no_shrink"].as_str().map(String::from),
+                })
+                .collect(),
+            free: d["free"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|f| Free {
+                    start: n(f, "start"),
+                    size: n(f, "size"),
+                })
+                .collect(),
         })
     }
 }
@@ -675,6 +734,36 @@ mod tests {
         assert_eq!(free.len(), 1);
         assert_eq!(free[0].start, 1050624 * 512);
         assert_eq!(free[0].size, 41938944 * 512);
+    }
+
+    #[test]
+    fn json_round_trip() {
+        let disk = Disk {
+            path: "/dev/vda".into(),
+            size: 100 * GIB,
+            sector: 4096,
+            gpt: true,
+            table: true,
+            parts: vec![Part {
+                node: "/dev/vda1".into(),
+                number: 1,
+                start: MIB,
+                size: 100 * MIB,
+                ptype: ESP_TYPE.into(),
+                fstype: "vfat".into(),
+                min_size: Some(20 * MIB),
+                ..Part::default()
+            }],
+            free: vec![Free {
+                start: 101 * MIB,
+                size: 50 * GIB,
+            }],
+            ..Disk::default()
+        };
+        let list = serde_json::json!({"disks": [disk.to_json()]}).to_string();
+        let back = Disk::from_json(&list, "/dev/vda").unwrap();
+        assert_eq!(back.to_json(), disk.to_json());
+        assert!(Disk::from_json(&list, "/dev/vdb").is_err());
     }
 
     #[test]

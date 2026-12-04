@@ -21,7 +21,15 @@ mode=$1
 text() {
     case $mode in
         install) exec /usr/bin/xctl install-system ;;
-        setup) exec /usr/bin/xctl setup ;;
+        setup)
+            # Unattended (credential xeeonos.setup): its messages on the
+            # system console (tests read them on the serial port), not only
+            # on tty1, where the service runs for the graphical setup.
+            if [ -n "$CREDENTIALS_DIRECTORY" ] &&
+                [ -e "$CREDENTIALS_DIRECTORY/xeeonos.setup" ]; then
+                exec /usr/bin/xctl setup </dev/null >/dev/console 2>&1
+            fi
+            exec /usr/bin/xctl setup ;;
         recovery) exec /usr/bin/xctl recovery ;;
         *) echo "usage: $0 install|setup|recovery" >&2; exit 2 ;;
     esac

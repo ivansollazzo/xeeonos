@@ -48,22 +48,29 @@ echo SHOW-BAR-FULL; sleep 15; echo SCREENS-DONE'" \
 python3 tools/ci/check-screen.py out/screen-boot.ppm logo
 python3 tools/ci/check-screen.py out/screen-bar-full.ppm bar-full
 
-# The language reaches the initrd just before the password is asked
-# ("Boot screen language: it"); then the steps, one after the other.
-# Opening the disk with a password takes a while in a VM without KVM.
-asked="Boot screen language: it"
+# The steps start when the initrd starts opening the disk (systemd's status
+# lines on the serial console: rd.systemd.show_status=1); the password is
+# asked on the boot screen a moment later. Opening the disk with a password
+# takes a few seconds. All of it must fit in the time the initrd waits for
+# the disk (90 seconds by default, here 300). The started system then shows
+# what the initrd's xeeonos-plymouth-language.service did.
+asked="Cryptography Setup for root"
 tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
-    --cmdline "plymouth.ignore-serial-consoles" \
-    --wait "$asked" 20 \
+    --cmdline "plymouth.ignore-serial-consoles rd.systemd.show_status=1 systemd.default_device_timeout_sec=300" \
+    --wait "$asked" 10 \
     --shot "$asked" out/screen-password.ppm \
     --keys "$asked" "w r o n g ret" \
-    --wait "$asked" 60 \
+    --wait "$asked" 25 \
     --shot "$asked" out/screen-password-wrong.ppm \
     --keys "$asked" "caps_lock" \
     --shot "$asked" out/screen-password-caps.ppm \
     --keys "$asked" "caps_lock t e s t minus d i s k minus p w ret" \
-    --run "/bin/sh -c 'echo UNLOCKED > /dev/ttyS0'" \
+    --run "/bin/sh -c 'exec > /dev/ttyS0 2>&1; echo UNLOCKED; \
+ls /sys/firmware/efi/efivars | grep XeeonOS | sed s,^,EFIVAR-,; \
+journalctl -b --no-pager -o cat -u xeeonos-plymouth-language.service | sed s,^,INITRD-,'" \
     --expect "$asked" \
+    --expect "EFIVAR-XeeonOSLanguage-" \
+    --expect "INITRD-Boot screen language: it" \
     --expect "UNLOCKED" \
     --expect "reboot: Power down" \
     out/disk.raw out/serial-branding-2.log

@@ -55,7 +55,11 @@ pub fn start(ctx: &Rcx) {
         plan: RefCell::new(Value::Null),
         encrypt: Cell::new(false),
     });
-    ctx.replace(&ui::busy_page(ctx, "loading", &tr("Looking at the computer...")));
+    ctx.replace(&ui::busy_page(
+        ctx,
+        "loading",
+        &tr("Looking at the computer..."),
+    ));
     let i = inst.clone();
     glib::spawn_future_local(async move {
         if let Ok(v) = ui::xctl_json(&["setup", "--info"]).await {
@@ -173,7 +177,9 @@ fn welcome(i: &RInst) -> adw::NavigationPage {
     let langs2 = langs.clone();
     lang_row.connect_selected_notify(move |row| {
         let Some(i) = weak.upgrade() else { return };
-        let Some((locale, _)) = langs2.get(row.selected() as usize) else { return };
+        let Some((locale, _)) = langs2.get(row.selected() as usize) else {
+            return;
+        };
         if *locale == *i.language.borrow() {
             return;
         }
@@ -204,7 +210,11 @@ pub fn logo() -> gtk::Widget {
     let dark = adw::StyleManager::default().is_dark();
     let file = format!(
         "/usr/share/icons/hicolor/scalable/apps/{}.svg",
-        if dark { "xeeonos-text-dark" } else { "xeeonos-text" }
+        if dark {
+            "xeeonos-text-dark"
+        } else {
+            "xeeonos-text"
+        }
     );
     if std::path::Path::new(&file).exists() {
         let p = gtk::Picture::for_filename(&file);
@@ -227,10 +237,16 @@ pub fn logo() -> gtk::Widget {
 /// something is wrong), the network (only if needed), how.
 fn after_welcome(i: &RInst) {
     if !i.loaded.get() {
-        i.ctx.push(&ui::busy_page(&i.ctx, "loading-disks", &tr("Looking at the disks...")));
+        i.ctx.push(&ui::busy_page(
+            &i.ctx,
+            "loading-disks",
+            &tr("Looking at the disks..."),
+        ));
         let weak = Rc::downgrade(i);
         glib::timeout_add_local(std::time::Duration::from_millis(300), move || {
-            let Some(i) = weak.upgrade() else { return glib::ControlFlow::Break };
+            let Some(i) = weak.upgrade() else {
+                return glib::ControlFlow::Break;
+            };
             if !i.loaded.get() {
                 return glib::ControlFlow::Continue;
             }
@@ -292,7 +308,15 @@ fn checks_page(i: &RInst, checks: &Value) -> adw::NavigationPage {
         )
     };
     let button = label.map(|l| ui::next_button(&l));
-    let page = ui::page(&i.ctx, "checks", None, &heading, &subtitle, &list, button.as_ref());
+    let page = ui::page(
+        &i.ctx,
+        "checks",
+        None,
+        &heading,
+        &subtitle,
+        &list,
+        button.as_ref(),
+    );
     if let Some(b) = button {
         let weak = Rc::downgrade(i);
         b.connect_clicked(move |_| {
@@ -325,15 +349,21 @@ fn check_text(c: &Value) -> String {
     };
     let text = match c["key"].as_str().unwrap_or("") {
         "uefi-ok" => tr("The computer started in UEFI mode."),
-        "uefi-error" => tr("The computer started in legacy BIOS mode: XeeonOS needs UEFI. Turn on UEFI in the firmware settings (and turn off CSM or Legacy), then start the installation medium again."),
+        "uefi-error" => tr(
+            "The computer started in legacy BIOS mode: XeeonOS needs UEFI. Turn on UEFI in the firmware settings (and turn off CSM or Legacy), then start the installation medium again.",
+        ),
         "secureboot-on" => tr("On."),
-        "secureboot-setup" => tr("In setup mode: the keys of XeeonOS are enrolled at the first start, and Secure Boot turns on."),
+        "secureboot-setup" => tr(
+            "In setup mode: the keys of XeeonOS are enrolled at the first start, and Secure Boot turns on.",
+        ),
         "secureboot-off" => tr("Off. XeeonOS works without it; it can be turned on later."),
         "memory-error" => tr("{gb} GB: XeeonOS needs at least 2 GB of memory."),
         "memory-warning" => tr("{gb} GB: XeeonOS works, but 4 GB or more are recommended."),
         "memory-ok" => tr("{gb} GB."),
         "disks-ok" => tr("Disks found: {n}; none reports problems."),
-        "disks-warning" => tr("{disks}: reports that it is failing (SMART). Better not to install on it, and to copy its files somewhere safe."),
+        "disks-warning" => tr(
+            "{disks}: reports that it is failing (SMART). Better not to install on it, and to copy its files somewhere safe.",
+        ),
         "power-mains" => tr("Charger connected (battery {level}%)."),
         "power-ok" => tr("Battery {level}%."),
         "power-warning" => tr("Battery {level}%: connect the charger before installing."),
@@ -365,7 +395,10 @@ fn operations(v: &Value, how: &str, disk_name: &str) -> Vec<(String, bool)> {
             true,
         )],
         "free" => vec![
-            (tr("Install XeeonOS in the free space of {disk}").replace("{disk}", disk_name), false),
+            (
+                tr("Install XeeonOS in the free space of {disk}").replace("{disk}", disk_name),
+                false,
+            ),
             (
                 match v["boot"].as_str().unwrap_or("") {
                     "esp" => tr("Create a new EFI partition (1 GiB)"),
@@ -393,31 +426,44 @@ fn operations(v: &Value, how: &str, disk_name: &str) -> Vec<(String, bool)> {
                         false,
                     )),
                     "deleted" => ops.push((
-                        tr("Delete {name}, {size}").replace("{name}", &name).replace("{size}", &size(i, "size")),
+                        tr("Delete {name}, {size}")
+                            .replace("{name}", &name)
+                            .replace("{size}", &size(i, "size")),
                         true,
                     )),
                     "created" => ops.push((
                         tr("Create the partition {name}: {fs}, {size}")
                             .replace("{name}", i["title"].as_str().unwrap_or(""))
-                            .replace("{fs}", &i["filesystem"].as_str().unwrap_or("").to_uppercase())
+                            .replace(
+                                "{fs}",
+                                &i["filesystem"].as_str().unwrap_or("").to_uppercase(),
+                            )
                             .replace("{size}", &size(i, "size")),
                         false,
                     )),
                     "new-esp" => ops.push((
-                        tr("Create a new EFI partition ({size})").replace("{size}", &size(i, "size")),
+                        tr("Create a new EFI partition ({size})")
+                            .replace("{size}", &size(i, "size")),
                         false,
                     )),
                     "boot" => ops.push((
-                        tr("Create a boot partition ({size}) for the kernels").replace("{size}", &size(i, "size")),
+                        tr("Create a boot partition ({size}) for the kernels")
+                            .replace("{size}", &size(i, "size")),
                         false,
                     )),
-                    "efi" => ops.push((tr("Use {name} as the EFI partition").replace("{name}", &name), false)),
+                    "efi" => ops.push((
+                        tr("Use {name} as the EFI partition").replace("{name}", &name),
+                        false,
+                    )),
                     "xeeonos" | "xeeonos-data" => xeeonos += i["size"].as_u64().unwrap_or(0),
                     _ => {}
                 }
             }
             if xeeonos > 0 {
-                ops.push((tr("Create XeeonOS ({size})").replace("{size}", &ui::human(xeeonos)), false));
+                ops.push((
+                    tr("Create XeeonOS ({size})").replace("{size}", &ui::human(xeeonos)),
+                    false,
+                ));
             }
             ops
         }
@@ -465,13 +511,17 @@ fn how_page(i: &RInst) -> adw::NavigationPage {
             "free",
             "view-dual-symbolic",
             tr("Install next to another system"),
-            tr("In the free space of a disk with Windows or another Linux. The other partitions are not touched."),
+            tr(
+                "In the free space of a disk with Windows or another Linux. The other partitions are not touched.",
+            ),
         ),
         (
             "manual",
             "applications-engineering-symbolic",
             tr("Manual"),
-            tr("Resize, delete and create partitions; choose the EFI partition and the space for XeeonOS."),
+            tr(
+                "Resize, delete and create partitions; choose the EFI partition and the space for XeeonOS.",
+            ),
         ),
     ];
     for (how, icon, title, subtitle) in choices {
@@ -510,9 +560,9 @@ fn unfit(i: &RInst, d: &Value) -> Option<String> {
         .max()
         .unwrap_or(0);
     match i.how.borrow().as_str() {
-        "whole" if size < min => Some(
-            tr("too small: XeeonOS needs at least {size}").replace("{size}", &ui::human(min)),
-        ),
+        "whole" if size < min => {
+            Some(tr("too small: XeeonOS needs at least {size}").replace("{size}", &ui::human(min)))
+        }
         "free" if !d["gpt"].as_bool().unwrap_or(false) => Some(tr("no GPT partition table")),
         "free" if largest < min => Some(
             tr("{free} free: XeeonOS needs {size}")
@@ -555,7 +605,11 @@ fn disk_page(i: &RInst) -> adw::NavigationPage {
     let mut first: Option<gtk::CheckButton> = None;
     for d in disks["disks"].as_array().into_iter().flatten() {
         let path = d["path"].as_str().unwrap_or("").to_string();
-        let model = d["model"].as_str().filter(|m| !m.is_empty()).unwrap_or(&path).to_string();
+        let model = d["model"]
+            .as_str()
+            .filter(|m| !m.is_empty())
+            .unwrap_or(&path)
+            .to_string();
         let mut subtitle = disk_subtitle(d);
         let why = unfit(i, d);
         if let Some(w) = &why {
@@ -620,7 +674,15 @@ fn disk_page(i: &RInst) -> adw::NavigationPage {
         "free" => tr("XeeonOS goes into the free space of the disk"),
         _ => tr("Then you choose what to do with its partitions"),
     };
-    let page = ui::page(&i.ctx, "disk", Some((2, STEPS)), &tr("Choose the Disk"), &subtitle, &list, Some(&next));
+    let page = ui::page(
+        &i.ctx,
+        "disk",
+        Some((2, STEPS)),
+        &tr("Choose the Disk"),
+        &subtitle,
+        &list,
+        Some(&next),
+    );
     let weak = Rc::downgrade(i);
     next.connect_clicked(move |_| {
         let Some(i) = weak.upgrade() else { return };
@@ -686,7 +748,11 @@ fn encrypt_page(i: &RInst) -> adw::NavigationPage {
     let weak = Rc::downgrade(i);
     next.connect_clicked(move |_| {
         let Some(i) = weak.upgrade() else { return };
-        i.ctx.push(&ui::busy_page(&i.ctx, "checking", &tr("Checking the plan...")));
+        i.ctx.push(&ui::busy_page(
+            &i.ctx,
+            "checking",
+            &tr("Checking the plan..."),
+        ));
         glib::spawn_future_local(async move {
             let result = validate(&i).await;
             i.ctx.nav.pop();
@@ -711,7 +777,15 @@ fn plan_json(i: &RInst) -> Value {
 /// xctl's verdict on the plan: layout, operations, errors.
 pub async fn validate_plan(plan: &Value) -> Result<Value, String> {
     std::fs::write(PLAN, plan.to_string()).map_err(|e| e.to_string())?;
-    ui::xctl_json(&["install-system", "--validate", "--plan", PLAN, "--disk-info", DISK_INFO]).await
+    ui::xctl_json(&[
+        "install-system",
+        "--validate",
+        "--plan",
+        PLAN,
+        "--disk-info",
+        DISK_INFO,
+    ])
+    .await
 }
 
 async fn validate(i: &RInst) -> Result<Value, String> {
@@ -760,7 +834,10 @@ fn summary_page(i: &RInst, v: &Value) -> adw::NavigationPage {
     let model = disk["model"].as_str().unwrap_or("");
     fact(
         &tr("Disk"),
-        &format!("{model} · {name} · {}", ui::human(disk["size"].as_u64().unwrap_or(0))),
+        &format!(
+            "{model} · {name} · {}",
+            ui::human(disk["size"].as_u64().unwrap_or(0))
+        ),
     );
     fact(
         &tr("Mode"),
@@ -776,7 +853,9 @@ fn summary_page(i: &RInst, v: &Value) -> adw::NavigationPage {
     );
     body.append(&facts);
 
-    let ops = adw::PreferencesGroup::builder().title(tr("What will be done")).build();
+    let ops = adw::PreferencesGroup::builder()
+        .title(tr("What will be done"))
+        .build();
     for (text, losing) in operations(v, &how, &name) {
         let row = adw::ActionRow::builder()
             .title(glib::markup_escape_text(&text).as_str())
@@ -790,8 +869,16 @@ fn summary_page(i: &RInst, v: &Value) -> adw::NavigationPage {
     body.append(&ops);
 
     let button = gtk::Button::builder()
-        .label(if losing { tr("Erase and Install") } else { tr("Install") })
-        .css_classes([if losing { "destructive-action" } else { "suggested-action" }])
+        .label(if losing {
+            tr("Erase and Install")
+        } else {
+            tr("Install")
+        })
+        .css_classes([if losing {
+            "destructive-action"
+        } else {
+            "suggested-action"
+        }])
         .build();
     if losing {
         let warn = adw::ActionRow::builder()
@@ -820,7 +907,15 @@ fn summary_page(i: &RInst, v: &Value) -> adw::NavigationPage {
             entry.set_text(&name);
         }
     }
-    let page = ui::page(&i.ctx, "summary", Some((4, STEPS)), &tr("Ready to Install"), "", &body, Some(&button));
+    let page = ui::page(
+        &i.ctx,
+        "summary",
+        Some((4, STEPS)),
+        &tr("Ready to Install"),
+        "",
+        &body,
+        Some(&button),
+    );
     let weak = Rc::downgrade(i);
     button.connect_clicked(move |_| {
         let Some(i) = weak.upgrade() else { return };
@@ -863,7 +958,10 @@ fn installing(i: &RInst, plan: Value) {
         list.append(&row);
         rows.push((p.to_string(), icon, percent));
     }
-    let bar = gtk::ProgressBar::builder().show_text(true).margin_top(12).build();
+    let bar = gtk::ProgressBar::builder()
+        .show_text(true)
+        .margin_top(12)
+        .build();
     let detail = ui::note("");
     detail.set_xalign(0.5);
     let body = gtk::Box::new(gtk::Orientation::Vertical, 12);
@@ -939,7 +1037,9 @@ fn done_page(i: &RInst) -> adw::NavigationPage {
     let status = adw::StatusPage::builder()
         .icon_name("emblem-ok-symbolic")
         .title(tr("XeeonOS is installed"))
-        .description(tr("Remove the installation medium and restart the computer."))
+        .description(tr(
+            "Remove the installation medium and restart the computer.",
+        ))
         .child(&restart)
         .build();
     restart.connect_clicked(|_| ui::power("reboot"));
@@ -1015,11 +1115,16 @@ pub fn error_page(i: &RInst, error: &str) -> adw::NavigationPage {
 /// Write what xctl said and the system journal to a USB stick (FAT,
 /// exFAT or NTFS; not the installation medium, which is read-only).
 pub async fn save_log() -> Result<String, String> {
-    let (_, out, _) = ui::run(&["lsblk", "--json", "--output", "PATH,RM,TYPE,FSTYPE,LABEL,MOUNTPOINTS"]).await;
+    let (_, out, _) = ui::run(&[
+        "lsblk",
+        "--json",
+        "--output",
+        "PATH,RM,TYPE,FSTYPE,LABEL,MOUNTPOINTS",
+    ])
+    .await;
     let v: Value = serde_json::from_str(&out).map_err(|e| e.to_string())?;
-    let target = find_stick(&v).ok_or_else(|| {
-        tr("Plug in a USB stick (FAT, exFAT or NTFS) and try again.")
-    })?;
+    let target = find_stick(&v)
+        .ok_or_else(|| tr("Plug in a USB stick (FAT, exFAT or NTFS) and try again."))?;
     let dir = format!("{DIR}/usb");
     let _ = std::fs::create_dir_all(&dir);
     let (ok, _, e) = ui::run(&["mount", &target.0, &dir]).await;
@@ -1030,7 +1135,10 @@ pub async fn save_log() -> Result<String, String> {
     let (_, stamp, _) = ui::run(&["date", "+%Y-%m-%d-%H%M"]).await;
     let name = format!("xeeonos-install-{}.log", stamp.trim());
     let log = crate::ui::LOG.with(|l| l.borrow().clone());
-    let result = std::fs::write(format!("{dir}/{name}"), format!("{log}\n\n--- journal ---\n{journal}"));
+    let result = std::fs::write(
+        format!("{dir}/{name}"),
+        format!("{log}\n\n--- journal ---\n{journal}"),
+    );
     let _ = ui::run(&["sync"]).await;
     let _ = ui::run(&["umount", &dir]).await;
     result.map_err(|e| e.to_string())?;
@@ -1053,7 +1161,11 @@ fn find_stick(v: &Value) -> Option<(String, String)> {
             && !mounted
         {
             let path = d["path"].as_str().unwrap_or("").to_string();
-            let name = if label.is_empty() { path.trim_start_matches("/dev/").to_string() } else { label.to_string() };
+            let name = if label.is_empty() {
+                path.trim_start_matches("/dev/").to_string()
+            } else {
+                label.to_string()
+            };
             out.push((path, name));
         }
         for c in d["children"].as_array().into_iter().flatten() {

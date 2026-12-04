@@ -93,11 +93,21 @@ pub fn page(
     body.append(&list);
     let next = ui::next_button(&tr("Next"));
     let subtitle = if required {
-        tr("XeeonOS is downloaded from the Internet (about 2 GB). A cable works by itself; or choose a Wi-Fi network.")
+        tr(
+            "XeeonOS is downloaded from the Internet (about 2 GB). A cable works by itself; or choose a Wi-Fi network.",
+        )
     } else {
         tr("A cable works by itself; or choose a Wi-Fi network. You can also do it later.")
     };
-    let page = ui::page(ctx, tag, step, &tr("Network"), &subtitle, &body, Some(&next));
+    let page = ui::page(
+        ctx,
+        tag,
+        step,
+        &tr("Network"),
+        &subtitle,
+        &body,
+        Some(&next),
+    );
     next.connect_clicked(move |_| on_next());
 
     let refresh: Rc<dyn Fn()> = {
@@ -130,22 +140,44 @@ pub fn page(
     page
 }
 
-async fn fill(ctx: &Rcx, list: &gtk::ListBox, status: &adw::ActionRow, next: &gtk::Button, required: bool) {
+async fn fill(
+    ctx: &Rcx,
+    list: &gtk::ListBox,
+    status: &adw::ActionRow,
+    next: &gtk::Button,
+    required: bool,
+) {
     let connected = online().await;
     status.set_title(&if connected {
         tr("Connected to the Internet")
     } else {
         tr("Not connected")
     });
-    let icon = if connected { "network-transmit-receive-symbolic" } else { "network-offline-symbolic" };
+    let icon = if connected {
+        "network-transmit-receive-symbolic"
+    } else {
+        "network-offline-symbolic"
+    };
     if let Some(image) = status_icon(status) {
         image.set_icon_name(Some(icon));
     }
     next.set_sensitive(connected || !required);
-    next.set_label(&if connected || required { tr("Next") } else { tr("Skip") });
+    next.set_label(&if connected || required {
+        tr("Next")
+    } else {
+        tr("Skip")
+    });
 
     let (_, out, _) = ui::run(&[
-        "nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "auto",
+        "nmcli",
+        "-t",
+        "-f",
+        "IN-USE,SSID,SIGNAL,SECURITY",
+        "device",
+        "wifi",
+        "list",
+        "--rescan",
+        "auto",
     ])
     .await;
     list.remove_all();
@@ -207,7 +239,10 @@ async fn join(ctx: &Rcx, w: &Wifi, status: &adw::ActionRow) {
             .build();
         let group = ui::boxed_list();
         group.append(&entry);
-        let dialog = adw::AlertDialog::new(Some(&w.ssid), Some(&tr("The password of the Wi-Fi network:")));
+        let dialog = adw::AlertDialog::new(
+            Some(&w.ssid),
+            Some(&tr("The password of the Wi-Fi network:")),
+        );
         dialog.set_extra_child(Some(&group));
         dialog.add_response("cancel", &tr("Cancel"));
         dialog.add_response("join", &tr("Connect"));
@@ -239,7 +274,8 @@ mod tests {
 
     #[test]
     fn wifi_list() {
-        let text = "*:Casa:80:WPA2\n :Casa:40:WPA2\n :Bar\\:Free:30:\n :::\n :Ufficio:65:WPA1 WPA2\n";
+        let text =
+            "*:Casa:80:WPA2\n :Casa:40:WPA2\n :Bar\\:Free:30:\n :::\n :Ufficio:65:WPA1 WPA2\n";
         let l = parse_wifi(text);
         assert_eq!(l.len(), 3);
         assert_eq!(l[0].ssid, "Casa");

@@ -37,6 +37,8 @@ extensions tools/ci/extensions.sh extensions/ tools/mkext.sh tools/mkext-install
 extensions xctl/crates/xctl-extensions/src/ext.rs xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-fetch/src/manifest.rs
 extension-relations tools/ci/extension-relations.sh extensions/ci-hello/ extensions/ci-needs/ extensions/ci-clash/ tools/mkext.sh tools/mkext-install.sh
 extension-relations xctl/crates/xctl-extensions/src/ext.rs xctl/crates/xctl-fetch/src/manifest.rs
+assistant tools/ci/assistant.sh tools/ci/check-screen.py apps/assistant/ mkosi.profiles/live/ mkosi.conf.d/xctl/mkosi.extra/usr/lib/xeeonos/assistant tools/mkiso.sh
+assistant xctl/crates/xctl-system/src/install.rs xctl/crates/xctl-system/src/install/ xctl/crates/xctl-system/src/setup.rs xctl/crates/xctl-system/src/recovery.rs xctl/crates/xctl-system/src/encryption.rs
 secureboot tools/ci/secureboot.sh xctl/crates/xctl-system/src/bootmenu.rs tools/secureboot.sh xctl/crates/xctl-core/src/secureboot.rs
 secureboot xctl/crates/xctl-system/src/encryption.rs xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-update/src/delta.rs
 iso-install tools/ci/iso-install.sh xctl/crates/xctl-system/src/bootmenu.rs tools/mkiso.sh mkosi.profiles/live/ xctl/crates/xctl-system/src/install.rs xctl/crates/xctl-system/src/setup.rs xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-fetch/src/oci.rs xctl/crates/xctl-fetch/src/manifest.rs

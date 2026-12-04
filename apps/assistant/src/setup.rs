@@ -54,7 +54,9 @@ pub fn start(ctx: &Rcx) {
     ctx.replace(&ui::busy_page(ctx, "loading", &tr("Starting...")));
     let ctx = ctx.clone();
     glib::spawn_future_local(async move {
-        let info = ui::xctl_json(&["setup", "--info"]).await.unwrap_or(Value::Null);
+        let info = ui::xctl_json(&["setup", "--info"])
+            .await
+            .unwrap_or(Value::Null);
         let mut steps = Vec::new();
         if info["language"].is_null() {
             steps.push(Step::Language);
@@ -71,13 +73,21 @@ pub fn start(ctx: &Rcx) {
         if info["encrypt"].as_bool().unwrap_or(false) {
             steps.push(Step::DiskPassword);
         }
-        let language = info["language"].as_str().unwrap_or("en_US.UTF-8").to_string();
+        let language = info["language"]
+            .as_str()
+            .unwrap_or("en_US.UTF-8")
+            .to_string();
         if !info["language"].is_null() {
             crate::set_language(&language);
         }
         let (keyboard, timezone) = defaults_for(&info, &language);
         let s = Rc::new(Setup {
-            keyboard: RefCell::new(info["keyboard"].as_str().map(String::from).unwrap_or(keyboard)),
+            keyboard: RefCell::new(
+                info["keyboard"]
+                    .as_str()
+                    .map(String::from)
+                    .unwrap_or(keyboard),
+            ),
             timezone: RefCell::new(timezone),
             language: RefCell::new(language),
             ctx: ctx.clone(),
@@ -148,7 +158,11 @@ fn go(s: &RSetup, n: usize) {
 }
 
 /// A list where one row is chosen (a check mark on it).
-fn choice_list(items: &[(String, String, String)], current: &str, on_pick: Rc<dyn Fn(&str)>) -> gtk::ListBox {
+fn choice_list(
+    items: &[(String, String, String)],
+    current: &str,
+    on_pick: Rc<dyn Fn(&str)>,
+) -> gtk::ListBox {
     let list = ui::boxed_list();
     let marks: Rc<RefCell<Vec<(String, gtk::Image)>>> = Rc::new(RefCell::new(Vec::new()));
     for (value, title, subtitle) in items {
@@ -203,7 +217,15 @@ fn language_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) -> ad
         }),
     );
     let button = ui::next_button(&tr("Next"));
-    let page = ui::page(&s.ctx, "language", step, &tr("Welcome to XeeonOS"), &tr("Choose your language"), &list, Some(&button));
+    let page = ui::page(
+        &s.ctx,
+        "language",
+        step,
+        &tr("Welcome to XeeonOS"),
+        &tr("Choose your language"),
+        &list,
+        Some(&button),
+    );
     button.connect_clicked(move |_| next());
     page
 }
@@ -215,7 +237,11 @@ fn keyboard_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) -> ad
         .flatten()
         .map(|k| {
             let name = k["name"].as_str().unwrap_or("").to_string();
-            (name.clone(), k["title"].as_str().unwrap_or("").to_string(), name)
+            (
+                name.clone(),
+                k["title"].as_str().unwrap_or("").to_string(),
+                name,
+            )
         })
         .collect();
     let weak = Rc::downgrade(s);
@@ -229,7 +255,15 @@ fn keyboard_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) -> ad
         }),
     );
     let button = ui::next_button(&tr("Next"));
-    let page = ui::page(&s.ctx, "keyboard", step, &tr("Keyboard"), &tr("Choose the keyboard layout"), &list, Some(&button));
+    let page = ui::page(
+        &s.ctx,
+        "keyboard",
+        step,
+        &tr("Keyboard"),
+        &tr("Choose the keyboard layout"),
+        &list,
+        Some(&button),
+    );
     button.connect_clicked(move |_| next());
     page
 }
@@ -292,7 +326,15 @@ fn timezone_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) -> ad
     fill("");
     search.connect_search_changed(move |e| fill(&e.text()));
     let button = ui::next_button(&tr("Next"));
-    let page = ui::page(&s.ctx, "timezone", step, &tr("Time Zone"), &tr("The clock follows it"), &body, Some(&button));
+    let page = ui::page(
+        &s.ctx,
+        "timezone",
+        step,
+        &tr("Time Zone"),
+        &tr("The clock follows it"),
+        &body,
+        Some(&button),
+    );
     button.connect_clicked(move |_| next());
     page
 }
@@ -301,7 +343,9 @@ fn apps_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) -> adw::N
     let list = ui::boxed_list();
     let row = adw::SwitchRow::builder()
         .title(tr("Install the default applications"))
-        .subtitle(tr("Any of them can be removed later, and others added, with Software."))
+        .subtitle(tr(
+            "Any of them can be removed later, and others added, with Software.",
+        ))
         .active(s.apps.get())
         .build();
     let weak = Rc::downgrade(s);
@@ -319,7 +363,15 @@ fn apps_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) -> adw::N
          the background as soon as there is a network connection.",
     )));
     let button = ui::next_button(&tr("Next"));
-    let page = ui::page(&s.ctx, "apps", step, &tr("Applications"), "", &body, Some(&button));
+    let page = ui::page(
+        &s.ctx,
+        "apps",
+        step,
+        &tr("Applications"),
+        "",
+        &body,
+        Some(&button),
+    );
     button.connect_clicked(move |_| next());
     page
 }
@@ -339,7 +391,9 @@ fn user_from(fullname: &str) -> String {
 fn valid_user(name: &str) -> bool {
     let mut chars = name.chars();
     name.len() <= 32
-        && chars.next().is_some_and(|c| c.is_ascii_lowercase() || c == '_')
+        && chars
+            .next()
+            .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
         && !matches!(name, "root" | "bin" | "daemon" | "nobody")
 }
@@ -353,9 +407,18 @@ fn valid_hostname(name: &str) -> bool {
 
 fn account_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) -> adw::NavigationPage {
     let names = ui::boxed_list();
-    let fullname = adw::EntryRow::builder().title(tr("Full name")).text(&*s.fullname.borrow()).build();
-    let user = adw::EntryRow::builder().title(tr("User name")).text(&*s.user.borrow()).build();
-    let host = adw::EntryRow::builder().title(tr("Computer name")).text(&*s.hostname.borrow()).build();
+    let fullname = adw::EntryRow::builder()
+        .title(tr("Full name"))
+        .text(&*s.fullname.borrow())
+        .build();
+    let user = adw::EntryRow::builder()
+        .title(tr("User name"))
+        .text(&*s.user.borrow())
+        .build();
+    let host = adw::EntryRow::builder()
+        .title(tr("Computer name"))
+        .text(&*s.hostname.borrow())
+        .build();
     names.append(&fullname);
     names.append(&user);
     names.append(&host);
@@ -365,14 +428,20 @@ fn account_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) -> adw
         .css_classes(["heading"])
         .build();
     let pws = ui::boxed_list();
-    let pw1 = adw::PasswordEntryRow::builder().title(tr("Password")).build();
-    let pw2 = adw::PasswordEntryRow::builder().title(tr("Repeat the password")).build();
+    let pw1 = adw::PasswordEntryRow::builder()
+        .title(tr("Password"))
+        .build();
+    let pw2 = adw::PasswordEntryRow::builder()
+        .title(tr("Repeat the password"))
+        .build();
     pws.append(&pw1);
     pws.append(&pw2);
     let admin_list = ui::boxed_list();
     let admin = adw::SwitchRow::builder()
         .title(tr("Administrator"))
-        .subtitle(tr("Can install updates and change the system settings (sudo)."))
+        .subtitle(tr(
+            "Can install updates and change the system settings (sudo).",
+        ))
         .active(s.admin.get())
         .build();
     admin_list.append(&admin);
@@ -399,21 +468,33 @@ fn account_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) -> adw
     // The user name follows the full name until it is typed in.
     let typed = Rc::new(Cell::new(!s.user.borrow().is_empty()));
     let check: Rc<dyn Fn()> = {
-        let (user, host, pw1, pw2, button, problem) =
-            (user.clone(), host.clone(), pw1.clone(), pw2.clone(), button.clone(), problem.clone());
+        let (user, host, pw1, pw2, button, problem) = (
+            user.clone(),
+            host.clone(),
+            pw1.clone(),
+            pw2.clone(),
+            button.clone(),
+            problem.clone(),
+        );
         let fullname = fullname.clone();
         Rc::new(move || {
             let u = user.text().to_string();
             let why = if fullname.text().trim().is_empty() {
                 Some(String::new())
             } else if !valid_user(&u) {
-                Some(tr("A user name starts with a lowercase letter and has lowercase letters, digits, '-' and '_' only."))
+                Some(tr(
+                    "A user name starts with a lowercase letter and has lowercase letters, digits, '-' and '_' only.",
+                ))
             } else if !valid_hostname(&host.text()) {
                 Some(tr("A computer name has letters, digits and '-' only."))
             } else if pw1.text().is_empty() {
                 Some(String::new())
             } else if pw1.text() != pw2.text() {
-                Some(if pw2.text().is_empty() { String::new() } else { tr("The passwords do not match.") })
+                Some(if pw2.text().is_empty() {
+                    String::new()
+                } else {
+                    tr("The passwords do not match.")
+                })
             } else {
                 None
             };
@@ -439,7 +520,11 @@ fn account_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) -> adw
             check();
         });
     }
-    for e in [host.clone().upcast::<gtk::Editable>(), pw1.clone().upcast(), pw2.clone().upcast()] {
+    for e in [
+        host.clone().upcast::<gtk::Editable>(),
+        pw1.clone().upcast(),
+        pw2.clone().upcast(),
+    ] {
         let check = check.clone();
         e.connect_changed(move |_| check());
     }
@@ -461,7 +546,11 @@ fn account_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) -> adw
     page
 }
 
-fn disk_password_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) -> adw::NavigationPage {
+fn disk_password_page(
+    s: &RSetup,
+    step: Option<(u32, u32)>,
+    next: Rc<dyn Fn()>,
+) -> adw::NavigationPage {
     let list = ui::boxed_list();
     let same = gtk::CheckButton::new();
     let other = gtk::CheckButton::new();
@@ -482,15 +571,21 @@ fn disk_password_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) 
     list.append(&same_row);
     list.append(&other_row);
     let pws = ui::boxed_list();
-    let pw1 = adw::PasswordEntryRow::builder().title(tr("Disk password")).build();
-    let pw2 = adw::PasswordEntryRow::builder().title(tr("Repeat the password")).build();
+    let pw1 = adw::PasswordEntryRow::builder()
+        .title(tr("Disk password"))
+        .build();
+    let pw2 = adw::PasswordEntryRow::builder()
+        .title(tr("Repeat the password"))
+        .build();
     pws.append(&pw1);
     pws.append(&pw2);
     pws.set_visible(!s.same_disk_password.get());
     let tpm_list = ui::boxed_list();
     let tpm = adw::SwitchRow::builder()
         .title(tr("Unlock with the security chip (TPM)"))
-        .subtitle(tr("Only with Secure Boot on: the password is needed only if something changes."))
+        .subtitle(tr(
+            "Only with Secure Boot on: the password is needed only if something changes.",
+        ))
         .active(s.tpm.get())
         .build();
     tpm_list.append(&tpm);
@@ -513,10 +608,18 @@ fn disk_password_page(s: &RSetup, step: Option<(u32, u32)>, next: Rc<dyn Fn()>) 
         Some(&button),
     );
     let check: Rc<dyn Fn()> = {
-        let (other, pw1, pw2, button, pws) = (other.clone(), pw1.clone(), pw2.clone(), button.clone(), pws.clone());
+        let (other, pw1, pw2, button, pws) = (
+            other.clone(),
+            pw1.clone(),
+            pw2.clone(),
+            button.clone(),
+            pws.clone(),
+        );
         Rc::new(move || {
             pws.set_visible(other.is_active());
-            button.set_sensitive(!other.is_active() || (!pw1.text().is_empty() && pw1.text() == pw2.text()));
+            button.set_sensitive(
+                !other.is_active() || (!pw1.text().is_empty() && pw1.text() == pw2.text()),
+            );
         })
     };
     for c in [same.clone(), other.clone()] {
@@ -577,7 +680,11 @@ fn write_private(path: &str, text: &str) -> std::io::Result<()> {
 }
 
 fn apply(s: &RSetup) {
-    s.ctx.push(&ui::busy_page(&s.ctx, "applying", &tr("Setting up XeeonOS...")));
+    s.ctx.push(&ui::busy_page(
+        &s.ctx,
+        "applying",
+        &tr("Setting up XeeonOS..."),
+    ));
     let s = s.clone();
     glib::spawn_future_local(async move {
         let _ = std::fs::remove_file(KEY);
@@ -586,11 +693,23 @@ fn apply(s: &RSetup) {
             ui::message(&s.ctx, &tr("The setup did not succeed"), &e.to_string());
             return;
         }
-        let (ok, _, errors) = ui::run(&[XCTL.as_str(), "setup", "--answers", ANSWERS, "--key-file", KEY]).await;
+        let (ok, _, errors) = ui::run(&[
+            XCTL.as_str(),
+            "setup",
+            "--answers",
+            ANSWERS,
+            "--key-file",
+            KEY,
+        ])
+        .await;
         let _ = std::fs::remove_file(ANSWERS);
         if !ok {
             s.ctx.nav.pop();
-            ui::message(&s.ctx, &tr("The setup did not succeed"), &ui::xctl_error(&errors));
+            ui::message(
+                &s.ctx,
+                &tr("The setup did not succeed"),
+                &ui::xctl_error(&errors),
+            );
             return;
         }
         match std::fs::read_to_string(KEY) {
@@ -622,7 +741,9 @@ fn key_page(s: &RSetup, key: &str) -> adw::NavigationPage {
         "recovery-key",
         None,
         &tr("Recovery Key"),
-        &tr("If you forget the disk password, this key is the only way to read your data. Write it down or take a photo, and keep it somewhere safe."),
+        &tr(
+            "If you forget the disk password, this key is the only way to read your data. Write it down or take a photo, and keep it somewhere safe.",
+        ),
         &body,
         Some(&button),
     );
@@ -669,7 +790,10 @@ fn tour(s: &RSetup) {
         steps.push(Box::new(move || s.ctx.push(&page_for(&s, n))));
     }
     let s2 = s.clone();
-    steps.push(Box::new(move || s2.ctx.push(&key_page(&s2, "abcd-efgh-ijkl-mnop-qrst-uvwx-yzab-cdef"))));
+    steps.push(Box::new(move || {
+        s2.ctx
+            .push(&key_page(&s2, "abcd-efgh-ijkl-mnop-qrst-uvwx-yzab-cdef"))
+    }));
     let s3 = s.clone();
     steps.push(Box::new(move || s3.ctx.push(&done_page(&s3))));
     ui::tour(steps);

@@ -1,0 +1,89 @@
+#!/bin/sh
+# Start the graphical XeeonOS Assistant (apps/assistant) for `install`,
+# `setup` or `recovery`, full screen in cage; if there are no graphics, or
+# it does not start, or the person asks for it, the text windows of xctl.
+#
+#   /usr/lib/xeeonos/assistant install|setup|recovery
+#
+# Text only: the kernel parameter xeeonos.text, automated tests
+# (systemd.run=) and an unattended setup (credential xeeonos.setup).
+# xeeonos.assistant-tour: the pages step by themselves, their names on the
+# serial console (CI screenshots); then /run/xeeonos-assistant/tour-done,
+# and the live ISO powers off.
+mode=$1
+
+text() {
+    case $mode in
+        install) exec /usr/bin/xctl install-system ;;
+        setup) exec /usr/bin/xctl setup ;;
+        recovery) exec /usr/bin/xctl recovery ;;
+        *) echo "usage: $0 install|setup|recovery" >&2; exit 2 ;;
+    esac
+}
+
+cmdline=$(cat /proc/cmdline)
+has() { case " $cmdline " in *" $1 "* | *" $1="*) return 0 ;; esac; return 1; }
+
+tour=""
+has xeeonos.assistant-tour && tour=--tour
+[ -n "$tour" ] || ! has systemd.run || text
+has xeeonos.text && text
+if [ "$mode" = setup ] && [ -n "$CREDENTIALS_DIRECTORY" ] &&
+    [ -e "$CREDENTIALS_DIRECTORY/xeeonos.setup" ]; then
+    text
+fi
+for tool in /usr/bin/xeeonos-assistant /usr/bin/cage /usr/bin/seatd-launch; do
+    [ -x "$tool" ] || text
+done
+ls /dev/dri/card* >/dev/null 2>&1 || text
+
+dir=/run/xeeonos-assistant
+mkdir -p "$dir"
+rm -f "$dir/started"
+if [ -z "$XDG_RUNTIME_DIR" ]; then
+    export XDG_RUNTIME_DIR=$dir/xdg
+    mkdir -p -m 0700 "$XDG_RUNTIME_DIR"
+fi
+# No GPU to draw with (a virtual machine): wlroots draws in software.
+ls /dev/dri/renderD* >/dev/null 2>&1 || export WLR_RENDERER=pixman
+export NO_AT_BRIDGE=1 XCURSOR_SIZE=24
+if [ -n "$tour" ] && [ -w /dev/ttyS0 ]; then
+    exec >/dev/ttyS0 2>&1
+fi
+
+# The setup: the keyboard chosen in the installer, for typing the account.
+if [ "$mode" = setup ]; then
+    locale="$(bootctl --print-boot-path 2>/dev/null)/EFI/xeeonos/locale"
+    keymap=$(sed -n 's/^keyboard=//p' "$locale" 2>/dev/null)
+    if [ -n "$keymap" ]; then
+        set -- $(awk -v k="$keymap" '!/^#/ && $1 == k { print $2, $4; exit }' \
+            /usr/share/systemd/kbd-model-map)
+        [ -n "$1" ] && export XKB_DEFAULT_LAYOUT=$1
+        [ -n "$2" ] && [ "$2" != - ] && export XKB_DEFAULT_VARIANT=$2
+    fi
+    language=$(sed -n 's/^language=//p' "$locale" 2>/dev/null)
+    [ -n "$language" ] && export LANG=$language
+fi
+
+# seatd-launch: a seat of its own for cage (no login session needed).
+seatd-launch -- cage -s -- /usr/bin/xeeonos-assistant "--$mode" $tour
+code=$?
+if [ -n "$tour" ]; then
+    touch "$dir/tour-done"
+    [ "$mode" = install ] && systemctl poweroff
+    exit 0
+fi
+case $code in
+    0) exit 0 ;;
+    3) text ;;   # "Use the text version"
+esac
+if [ ! -e "$dir/started" ]; then
+    echo "XeeonOS Assistant: the graphics did not start; text version." >&2
+    text
+fi
+if [ "$mode" = install ]; then
+    # Closed by the person: back to the shell of the live system.
+    echo "To install XeeonOS: /usr/lib/xeeonos/assistant install (or xctl install-system)."
+    exit 0
+fi
+text

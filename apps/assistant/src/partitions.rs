@@ -97,7 +97,10 @@ pub fn page(inst: &RInst, disk: &Value, on_next: Rc<dyn Fn(Value)>) -> adw::Navi
     bar.set_halign(gtk::Align::Center);
     let tools = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     let button = |icon: &str, label: &str| {
-        let content = adw::ButtonContent::builder().icon_name(icon).label(label).build();
+        let content = adw::ButtonContent::builder()
+            .icon_name(icon)
+            .label(label)
+            .build();
         gtk::Button::builder().child(&content).build()
     };
     let new_b = button("list-add-symbolic", &tr("New"));
@@ -137,16 +140,28 @@ pub fn page(inst: &RInst, disk: &Value, on_next: Rc<dyn Fn(Value)>) -> adw::Navi
     let subtitle = format!(
         "{} · {} · {}",
         disk["model"].as_str().unwrap_or(""),
-        disk["path"].as_str().unwrap_or("").trim_start_matches("/dev/"),
+        disk["path"]
+            .as_str()
+            .unwrap_or("")
+            .trim_start_matches("/dev/"),
         ui::human(disk["size"].as_u64().unwrap_or(0))
     );
-    let page = ui::page(&inst.ctx, "partitions", Some((2, 4)), &tr("Partitions"), &subtitle, &body, Some(&next));
+    let page = ui::page(
+        &inst.ctx,
+        "partitions",
+        Some((2, 4)),
+        &tr("Partitions"),
+        &subtitle,
+        &body,
+        Some(&next),
+    );
 
-    let plan = if inst.plan.borrow()["mode"] == "manual" && inst.plan.borrow()["disk"] == disk["path"] {
-        inst.plan.borrow().clone()
-    } else {
-        suggest(disk)
-    };
+    let plan =
+        if inst.plan.borrow()["mode"] == "manual" && inst.plan.borrow()["disk"] == disk["path"] {
+            inst.plan.borrow().clone()
+        } else {
+            suggest(disk)
+        };
     let ed = Rc::new(Editor {
         inst: inst.clone(),
         disk: disk.clone(),
@@ -252,7 +267,10 @@ impl Editor {
             let plan = e.plan.borrow().clone();
             match validate_plan(&plan).await {
                 Ok(v) => *e.layout.borrow_mut() = v,
-                Err(err) => *e.layout.borrow_mut() = json!({"ok": false, "errors": [err], "items": [], "free": []}),
+                Err(err) => {
+                    *e.layout.borrow_mut() =
+                        json!({"ok": false, "errors": [err], "items": [], "free": []})
+                }
             }
             e.draw();
         });
@@ -286,7 +304,13 @@ impl Editor {
                         continue;
                     }
                     xeeonos_at = Some(out.len());
-                    out.push((Sel::Xeeonos, "xeeonos".into(), "XeeonOS".into(), size, it.clone()));
+                    out.push((
+                        Sel::Xeeonos,
+                        "xeeonos".into(),
+                        "XeeonOS".into(),
+                        size,
+                        it.clone(),
+                    ));
                     continue;
                 }
                 "created" => Sel::Created(it["start"].as_u64().unwrap_or(0)),
@@ -298,7 +322,13 @@ impl Editor {
         for f in layout["free"].as_array().into_iter().flatten() {
             let start = f["start"].as_u64().unwrap_or(0);
             let size = f["size"].as_u64().unwrap_or(0);
-            out.push((Sel::Free(start, size), "free".into(), tr("Free space"), size, f.clone()));
+            out.push((
+                Sel::Free(start, size),
+                "free".into(),
+                tr("Free space"),
+                size,
+                f.clone(),
+            ));
         }
         out.sort_by_key(|e| e.4["start"].as_u64().unwrap_or(0));
         out
@@ -337,7 +367,11 @@ impl Editor {
                 .css_classes(["caption-heading"])
                 .build();
             let s = gtk::Label::builder()
-                .label(if role == "deleted" { tr("to delete") } else { ui::human(*size) })
+                .label(if role == "deleted" {
+                    tr("to delete")
+                } else {
+                    ui::human(*size)
+                })
                 .ellipsize(gtk::pango::EllipsizeMode::End)
                 .xalign(0.0)
                 .css_classes(["caption"])
@@ -365,18 +399,26 @@ impl Editor {
 
         // The buttons above the list.
         let sel = self.sel.borrow().clone();
-        self.new_b.set_sensitive(matches!(sel, Sel::Free(_, s) if s >= 16 * MIB));
+        self.new_b
+            .set_sensitive(matches!(sel, Sel::Free(_, s) if s >= 16 * MIB));
         let resizable = match &sel {
             Sel::Part(n) => {
                 let p = self.part(n);
-                p["no_shrink"].is_null() && p["min_size"].as_u64().is_some_and(|m| m < p["size"].as_u64().unwrap_or(0))
-                    && !self.plan.borrow()["delete"].as_array().is_some_and(|d| d.iter().any(|x| x == n.as_str()))
+                p["no_shrink"].is_null()
+                    && p["min_size"]
+                        .as_u64()
+                        .is_some_and(|m| m < p["size"].as_u64().unwrap_or(0))
+                    && !self.plan.borrow()["delete"]
+                        .as_array()
+                        .is_some_and(|d| d.iter().any(|x| x == n.as_str()))
             }
             _ => false,
         };
         self.resize_b.set_sensitive(resizable);
         let deletable = match &sel {
-            Sel::Part(n) => !self.plan.borrow()["delete"].as_array().is_some_and(|d| d.iter().any(|x| x == n.as_str())),
+            Sel::Part(n) => !self.plan.borrow()["delete"]
+                .as_array()
+                .is_some_and(|d| d.iter().any(|x| x == n.as_str())),
             Sel::Created(_) | Sel::Xeeonos => true,
             _ => false,
         };
@@ -415,7 +457,14 @@ impl Editor {
         self.hint.set_markup(&text);
     }
 
-    fn row(self: &Rc<Self>, sel: &Sel, role: &str, title: &str, size: u64, item: &Value) -> adw::ActionRow {
+    fn row(
+        self: &Rc<Self>,
+        sel: &Sel,
+        role: &str,
+        title: &str,
+        size: u64,
+        item: &Value,
+    ) -> adw::ActionRow {
         let node = item["node"].as_str().unwrap_or("");
         let short = node.trim_start_matches("/dev/");
         let fs = item["filesystem"].as_str().unwrap_or("").to_uppercase();
@@ -442,8 +491,16 @@ impl Editor {
                 ui::human(size),
                 tr("system (two copies) + encrypted user data")
             )),
-            "new-esp" => sub.push(format!("{} · {}", ui::human(size), tr("from the space for XeeonOS"))),
-            "boot" => sub.push(format!("{} · {}", ui::human(size), tr("the EFI partition is too small for the kernels"))),
+            "new-esp" => sub.push(format!(
+                "{} · {}",
+                ui::human(size),
+                tr("from the space for XeeonOS")
+            )),
+            "boot" => sub.push(format!(
+                "{} · {}",
+                ui::human(size),
+                tr("the EFI partition is too small for the kernels")
+            )),
             _ => sub.push(ui::human(size)),
         }
         if let Some(u) = self.part(node)["used"].as_u64() {
@@ -470,7 +527,10 @@ impl Editor {
         match role {
             "deleted" => {
                 row.add_suffix(&tag(&tr("To delete"), "error"));
-                let b = gtk::Button::builder().label(tr("Restore")).valign(gtk::Align::Center).build();
+                let b = gtk::Button::builder()
+                    .label(tr("Restore"))
+                    .valign(gtk::Align::Center)
+                    .build();
                 let e = Rc::downgrade(self);
                 let n = node.to_string();
                 b.connect_clicked(move |_| {
@@ -499,7 +559,10 @@ impl Editor {
             "new-esp" | "boot" => row.add_suffix(&tag(&tr("Automatic"), "dim-label")),
             "xeeonos" => {
                 row.add_suffix(&tag(&tr("New"), "accent"));
-                let b = gtk::Button::builder().label(tr("Size…")).valign(gtk::Align::Center).build();
+                let b = gtk::Button::builder()
+                    .label(tr("Size…"))
+                    .valign(gtk::Align::Center)
+                    .build();
                 let e = Rc::downgrade(self);
                 b.connect_clicked(move |_| {
                     if let Some(e) = e.upgrade() {
@@ -510,8 +573,14 @@ impl Editor {
             }
             "free" => {
                 let start = item["start"].as_u64().unwrap_or(0);
-                let give = gtk::Button::builder().label(tr("Use for XeeonOS")).valign(gtk::Align::Center).build();
-                let create = gtk::Button::builder().label(tr("Create…")).valign(gtk::Align::Center).build();
+                let give = gtk::Button::builder()
+                    .label(tr("Use for XeeonOS"))
+                    .valign(gtk::Align::Center)
+                    .build();
+                let create = gtk::Button::builder()
+                    .label(tr("Create…"))
+                    .valign(gtk::Align::Center)
+                    .build();
                 let e = Rc::downgrade(self);
                 give.connect_clicked(move |_| {
                     if let Some(e) = e.upgrade() {
@@ -602,7 +671,9 @@ fn translate_error(e: &str) -> String {
             .replace("{name}", words[0].trim_start_matches("/dev/"));
     }
     if e.contains("has an old MBR partition table") {
-        return tr("The disk has an old MBR partition table: the partition editor works only on GPT disks.");
+        return tr(
+            "The disk has an old MBR partition table: the partition editor works only on GPT disks.",
+        );
     }
     e.to_string()
 }
@@ -616,8 +687,10 @@ fn give_free(p: &mut Value, start: u64, size: u64) {
         return;
     }
     let mut area = (start_a, end - start_a);
-    if let (Some(xs), Some(xz)) = (p["xeeonos"]["start"].as_u64(), p["xeeonos"]["size"].as_u64())
-        && (xs + xz == start_a || end == xs)
+    if let (Some(xs), Some(xz)) = (
+        p["xeeonos"]["start"].as_u64(),
+        p["xeeonos"]["size"].as_u64(),
+    ) && (xs + xz == start_a || end == xs)
     {
         area = (xs.min(start_a), xz + (end - start_a));
     }
@@ -712,7 +785,15 @@ fn resize_dialog(e: &REd, node: &str) {
             .replace("{name}", &title)
             .replace("{size}", &ui::human(size))
             .replace("{min}", &ui::human(min));
-        if !dialog(&e, &tr("Resize"), &body, &[spin_row(&tr("New size"), &s)], &tr("Resize")).await {
+        if !dialog(
+            &e,
+            &tr("Resize"),
+            &body,
+            &[spin_row(&tr("New size"), &s)],
+            &tr("Resize"),
+        )
+        .await
+        {
             return;
         }
         let new = align_up(spin_bytes(&s).max(min));
@@ -735,17 +816,37 @@ fn create_dialog(e: &REd, start: u64, size: u64) {
     }
     let s = spin(16 * MIB, room, room);
     let fs = ["ext4", "ntfs", "exfat", "vfat"];
-    let fs_names = [tr("ext4 (Linux)"), tr("NTFS (Windows)"), tr("exFAT (every system)"), tr("FAT32 (every system)")];
+    let fs_names = [
+        tr("ext4 (Linux)"),
+        tr("NTFS (Windows)"),
+        tr("exFAT (every system)"),
+        tr("FAT32 (every system)"),
+    ];
     let names: Vec<&str> = fs_names.iter().map(String::as_str).collect();
     let fs_row = adw::ComboRow::builder()
         .title(tr("File system"))
         .model(&gtk::StringList::new(&names))
         .build();
-    let label = adw::EntryRow::builder().title(tr("Name")).text("Data").build();
+    let label = adw::EntryRow::builder()
+        .title(tr("Name"))
+        .text("Data")
+        .build();
     let e = e.clone();
     glib::spawn_future_local(async move {
-        let rows = [spin_row(&tr("Size"), &s), fs_row.clone().upcast(), label.clone().upcast()];
-        if !dialog(&e, &tr("New Partition"), &tr("In the free space."), &rows, &tr("Create")).await {
+        let rows = [
+            spin_row(&tr("Size"), &s),
+            fs_row.clone().upcast(),
+            label.clone().upcast(),
+        ];
+        if !dialog(
+            &e,
+            &tr("New Partition"),
+            &tr("In the free space."),
+            &rows,
+            &tr("Create"),
+        )
+        .await
+        {
             return;
         }
         let new = align_down(spin_bytes(&s).min(room)).max(16 * MIB);
@@ -753,7 +854,9 @@ fn create_dialog(e: &REd, start: u64, size: u64) {
         let name = label.text().trim().to_string();
         e.change(|plan| {
             if let Some(c) = plan["create"].as_array_mut() {
-                c.push(json!({"start": start_a, "size": new, "filesystem": filesystem, "label": name}));
+                c.push(
+                    json!({"start": start_a, "size": new, "filesystem": filesystem, "label": name}),
+                );
             }
         });
     });
@@ -761,7 +864,10 @@ fn create_dialog(e: &REd, start: u64, size: u64) {
 
 fn size_dialog(e: &REd) {
     let plan = e.plan.borrow().clone();
-    let (Some(xs), Some(xz)) = (plan["xeeonos"]["start"].as_u64(), plan["xeeonos"]["size"].as_u64()) else {
+    let (Some(xs), Some(xz)) = (
+        plan["xeeonos"]["start"].as_u64(),
+        plan["xeeonos"]["size"].as_u64(),
+    ) else {
         return;
     };
     // The largest: the area and the free space right after it.
@@ -773,13 +879,24 @@ fn size_dialog(e: &REd) {
         .and_then(|f| f["size"].as_u64())
         .unwrap_or(0);
     let max = align_down(xz + after);
-    let min = e.inst.disks.borrow()["min_size"].as_u64().unwrap_or(24 * GIB).min(max);
+    let min = e.inst.disks.borrow()["min_size"]
+        .as_u64()
+        .unwrap_or(24 * GIB)
+        .min(max);
     let s = spin(min, max, xz);
     let e = e.clone();
     glib::spawn_future_local(async move {
         let body = tr("At least {min}. What stays free must then get a partition: XeeonOS takes all the free space at its first start.")
             .replace("{min}", &ui::human(min));
-        if !dialog(&e, "XeeonOS", &body, &[spin_row(&tr("Size"), &s)], &tr("OK")).await {
+        if !dialog(
+            &e,
+            "XeeonOS",
+            &body,
+            &[spin_row(&tr("Size"), &s)],
+            &tr("OK"),
+        )
+        .await
+        {
             return;
         }
         let new = align_down(spin_bytes(&s).clamp(min, max));
@@ -817,7 +934,10 @@ mod tests {
             translate_error("XeeonOS needs at least 24.0 GiB; the space chosen is 10.0 GiB"),
             "XeeonOS needs at least 24.0 GiB; the space chosen is 10.0 GiB."
         );
-        assert!(translate_error("125.0 GiB at 300.1 GiB would stay free: give it").starts_with("125.0 GiB would stay free"));
+        assert!(
+            translate_error("125.0 GiB at 300.1 GiB would stay free: give it")
+                .starts_with("125.0 GiB would stay free")
+        );
         assert_eq!(translate_error("something else"), "something else");
     }
 

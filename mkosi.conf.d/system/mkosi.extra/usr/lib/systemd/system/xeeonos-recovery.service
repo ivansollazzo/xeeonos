@@ -11,7 +11,8 @@ Conflicts=getty@tty1.service
 Type=idle
 # The boot screen covers the console: close it before the dialogs.
 ExecStartPre=-/usr/bin/plymouth quit
-ExecStart=/usr/bin/xctl recovery
+# The graphical Recovery (XeeonOS Assistant), or the text version of xctl.
+ExecStart=/usr/lib/xeeonos/assistant recovery
 Restart=always
 Environment=TERM=linux
 StandardInput=tty

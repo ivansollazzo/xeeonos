@@ -4,8 +4,13 @@
   check-screen.py <file> logo    black background, the logo in the middle
                                  and nothing anywhere else (no text)
   check-screen.py <file> black   nothing but black
+  check-screen.py <file> window  a light window over most of the screen
+                                 (XeeonOS Assistant), not a text console;
+                                 also saved as <file>.png to look at
 """
+import struct
 import sys
+import zlib
 
 
 def read_ppm(path):
@@ -29,9 +34,43 @@ def read_ppm(path):
     return width, height, data[pos + 1 :]
 
 
+def write_png(path, width, height, pixels):
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    rows = b"".join(
+        b"\0" + pixels[y * width * 3 : (y + 1) * width * 3] for y in range(height)
+    )
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n")
+        f.write(chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)))
+        f.write(chunk(b"IDAT", zlib.compress(rows, 9)))
+        f.write(chunk(b"IEND", b""))
+
+
+def window(path, width, height, pixels):
+    write_png(path + ".png", width, height, pixels)
+    light = total = 0
+    for y in range(0, height, 4):
+        row = y * width * 3
+        for x in range(0, width, 4):
+            r, g, b = pixels[row + 3 * x : row + 3 * x + 3]
+            total += 1
+            if r + g + b > 600:
+                light += 1
+    share = light / total
+    print(f"{path}: {width}x{height}, light pixels: {share:.0%}")
+    if share < 0.5:
+        sys.exit("FAIL: no window on the screen (a text console?)")
+    print("PASS")
+
+
 def main():
     path, want = sys.argv[1], sys.argv[2]
     width, height, pixels = read_ppm(path)
+    if want == "window":
+        return window(path, width, height, pixels)
     # Lit pixels (anything clearly brighter than black), and where they are.
     inside = outside = 0
     x0, x1 = width * 0.25, width * 0.75

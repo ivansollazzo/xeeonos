@@ -19,7 +19,9 @@ pub fn start(ctx: &Rcx) {
     ctx.replace(&ui::busy_page(ctx, "loading", &tr("Starting...")));
     let ctx = ctx.clone();
     glib::spawn_future_local(async move {
-        let info = ui::xctl_json(&["recovery", "--info"]).await.unwrap_or(Value::Null);
+        let info = ui::xctl_json(&["recovery", "--info"])
+            .await
+            .unwrap_or(Value::Null);
         ctx.replace(&main_page(&ctx, &info).await);
         if ctx.tour {
             tour(&ctx, &info);
@@ -59,7 +61,11 @@ async fn main_page(ctx: &Rcx, info: &Value) -> adw::NavigationPage {
     let network = ui::nav_row(
         "network-wireless-symbolic",
         &tr("Network"),
-        &if online { tr("Connected") } else { tr("Not connected") },
+        &if online {
+            tr("Connected")
+        } else {
+            tr("Not connected")
+        },
     );
     let password_text = match (enc["password"].as_bool(), enc["tpm"].as_bool()) {
         (Some(true), Some(true)) => tr("On · unlocked by the TPM"),
@@ -67,7 +73,11 @@ async fn main_page(ctx: &Rcx, info: &Value) -> adw::NavigationPage {
         (Some(false), _) => tr("Off"),
         _ => String::new(),
     };
-    let password = ui::nav_row("channel-secure-symbolic", &tr("Disk Password"), &password_text);
+    let password = ui::nav_row(
+        "channel-secure-symbolic",
+        &tr("Disk Password"),
+        &password_text,
+    );
     let terminal = ui::nav_row(
         "utilities-terminal-symbolic",
         &tr("Terminal"),
@@ -107,9 +117,15 @@ async fn main_page(ctx: &Rcx, info: &Value) -> adw::NavigationPage {
     let c = ctx.clone();
     network.connect_activated(move |_| {
         let back = c.clone();
-        c.push(&net::page(&c, "network", None, false, Rc::new(move || {
-            back.nav.pop();
-        })));
+        c.push(&net::page(
+            &c,
+            "network",
+            None,
+            false,
+            Rc::new(move || {
+                back.nav.pop();
+            }),
+        ));
     });
     let c = ctx.clone();
     let e = enc.clone();
@@ -134,14 +150,29 @@ async fn main_page(ctx: &Rcx, info: &Value) -> adw::NavigationPage {
 }
 
 /// A page that follows xctl at work, then says how it went.
-fn work_page(ctx: &Rcx, tag: &str, heading: &str, args: Vec<String>, done_text: String, restart: bool) {
+fn work_page(
+    ctx: &Rcx,
+    tag: &str,
+    heading: &str,
+    args: Vec<String>,
+    done_text: String,
+    restart: bool,
+) {
     let bar = gtk::ProgressBar::builder().show_text(true).build();
     let detail = ui::note("");
     detail.set_xalign(0.5);
     let body = gtk::Box::new(gtk::Orientation::Vertical, 12);
     body.append(&bar);
     body.append(&detail);
-    ctx.replace(&ui::page(ctx, tag, None, heading, &tr("Do not turn off the computer."), &body, None));
+    ctx.replace(&ui::page(
+        ctx,
+        tag,
+        None,
+        heading,
+        &tr("Do not turn off the computer."),
+        &body,
+        None,
+    ));
     let ctx = ctx.clone();
     let heading = heading.to_string();
     let tag = tag.to_string();
@@ -165,9 +196,24 @@ fn work_page(ctx: &Rcx, tag: &str, heading: &str, args: Vec<String>, done_text: 
         .await;
         pulse.remove();
         let status = adw::StatusPage::builder()
-            .icon_name(if ok { "emblem-ok-symbolic" } else { "dialog-error-symbolic" })
-            .title(if ok { tr("Done") } else { tr("It did not work") })
-            .description(glib::markup_escape_text(&if ok { done_text } else { ui::xctl_error(&errors) }).as_str())
+            .icon_name(if ok {
+                "emblem-ok-symbolic"
+            } else {
+                "dialog-error-symbolic"
+            })
+            .title(if ok {
+                tr("Done")
+            } else {
+                tr("It did not work")
+            })
+            .description(
+                glib::markup_escape_text(&if ok {
+                    done_text
+                } else {
+                    ui::xctl_error(&errors)
+                })
+                .as_str(),
+            )
             .build();
         let buttons = gtk::Box::new(gtk::Orientation::Vertical, 12);
         buttons.set_halign(gtk::Align::Center);
@@ -177,7 +223,10 @@ fn work_page(ctx: &Rcx, tag: &str, heading: &str, args: Vec<String>, done_text: 
             r.connect_clicked(|_| ui::power("reboot"));
             buttons.append(&r);
         }
-        let back = gtk::Button::builder().label(tr("Back to Recovery")).css_classes(["pill"]).build();
+        let back = gtk::Button::builder()
+            .label(tr("Back to Recovery"))
+            .css_classes(["pill"])
+            .build();
         let c = ctx.clone();
         back.connect_clicked(move |_| start(&c));
         buttons.append(&back);
@@ -209,7 +258,11 @@ fn reinstall_action(ctx: &Rcx) {
     let ctx = ctx.clone();
     glib::spawn_future_local(async move {
         if !net::online().await {
-            ui::message(&ctx, &tr("No network"), &tr("Reinstalling downloads XeeonOS: connect to the Internet first (Network)."));
+            ui::message(
+                &ctx,
+                &tr("No network"),
+                &tr("Reinstalling downloads XeeonOS: connect to the Internet first (Network)."),
+            );
             return;
         }
         if ui::confirm(
@@ -267,7 +320,10 @@ fn snapshot_text(name: &str) -> (String, String) {
     } else {
         time.to_string()
     };
-    (format!("{date} {time}").trim().to_string(), why.replace('-', " "))
+    (
+        format!("{date} {time}").trim().to_string(),
+        why.replace('-', " "),
+    )
 }
 
 fn restore_page(ctx: &Rcx, snapshots: &Value) -> adw::NavigationPage {
@@ -285,7 +341,10 @@ fn restore_page(ctx: &Rcx, snapshots: &Value) -> adw::NavigationPage {
         .collect();
     for name in &names {
         let (when, why) = snapshot_text(name);
-        let row = adw::ActionRow::builder().title(&when).subtitle(&why).build();
+        let row = adw::ActionRow::builder()
+            .title(&when)
+            .subtitle(&why)
+            .build();
         let check = gtk::CheckButton::new();
         check.set_group(group.as_ref());
         if group.is_none() {
@@ -303,7 +362,11 @@ fn restore_page(ctx: &Rcx, snapshots: &Value) -> adw::NavigationPage {
         list.append(&row);
     }
     if names.is_empty() {
-        list.append(&adw::ActionRow::builder().title(tr("No snapshots yet: one is taken before every update.")).build());
+        list.append(
+            &adw::ActionRow::builder()
+                .title(tr("No snapshots yet: one is taken before every update."))
+                .build(),
+        );
     }
     let body = gtk::Box::new(gtk::Orientation::Vertical, 12);
     body.append(&list);
@@ -315,7 +378,9 @@ fn restore_page(ctx: &Rcx, snapshots: &Value) -> adw::NavigationPage {
         "restore",
         None,
         &tr("Restore Data"),
-        &tr("Choose a snapshot. Settings and files go back to that moment; the system (/usr) does not change."),
+        &tr(
+            "Choose a snapshot. Settings and files go back to that moment; the system (/usr) does not change.",
+        ),
         &body,
         Some(&button),
     );
@@ -338,7 +403,11 @@ fn restore_page(ctx: &Rcx, snapshots: &Value) -> adw::NavigationPage {
 fn find_key(text: &str) -> Option<String> {
     text.lines()
         .map(str::trim)
-        .find(|l| l.len() >= 40 && l.contains('-') && l.chars().all(|c| c.is_ascii_lowercase() || c == '-'))
+        .find(|l| {
+            l.len() >= 40
+                && l.contains('-')
+                && l.chars().all(|c| c.is_ascii_lowercase() || c == '-')
+        })
         .map(String::from)
 }
 
@@ -352,7 +421,9 @@ fn encryption_page(ctx: &Rcx, enc: &Value) -> adw::NavigationPage {
         .build();
     let tpm = adw::SwitchRow::builder()
         .title(tr("Unlock with the security chip (TPM)"))
-        .subtitle(tr("Only with Secure Boot on: the password is needed only if something changes."))
+        .subtitle(tr(
+            "Only with Secure Boot on: the password is needed only if something changes.",
+        ))
         .active(tpm_on)
         .sensitive(on && (tpm_on || enc["tpm_possible"].as_bool().unwrap_or(false)))
         .build();
@@ -414,11 +485,22 @@ fn encryption_page(ctx: &Rcx, enc: &Value) -> adw::NavigationPage {
         let row = row.clone();
         glib::spawn_future_local(async move {
             let (ok, errors) = if want {
-                let Some(pw) = ask_password(&c, &tr("TPM"), &tr("The current disk password (or the recovery key):"), false).await else {
+                let Some(pw) = ask_password(
+                    &c,
+                    &tr("TPM"),
+                    &tr("The current disk password (or the recovery key):"),
+                    false,
+                )
+                .await
+                else {
                     row.set_active(tpm_on);
                     return;
                 };
-                let (ok, _, e) = ui::run_stdin(&[XCTL.as_str(), "encryption", "tpm", "on", "--password-stdin"], &pw).await;
+                let (ok, _, e) = ui::run_stdin(
+                    &[XCTL.as_str(), "encryption", "tpm", "on", "--password-stdin"],
+                    &pw,
+                )
+                .await;
                 (ok, e)
             } else {
                 let (ok, _, e) = ui::run(&[XCTL.as_str(), "encryption", "tpm", "off"]).await;
@@ -438,8 +520,12 @@ fn encryption_page(ctx: &Rcx, enc: &Value) -> adw::NavigationPage {
 /// A password in a dialog (`twice`: typed again, for a new one).
 async fn ask_password(ctx: &Rcx, heading: &str, text: &str, twice: bool) -> Option<String> {
     let list = ui::boxed_list();
-    let pw1 = adw::PasswordEntryRow::builder().title(tr("Password")).build();
-    let pw2 = adw::PasswordEntryRow::builder().title(tr("Repeat the password")).build();
+    let pw1 = adw::PasswordEntryRow::builder()
+        .title(tr("Password"))
+        .build();
+    let pw2 = adw::PasswordEntryRow::builder()
+        .title(tr("Repeat the password"))
+        .build();
     list.append(&pw1);
     if twice {
         list.append(&pw2);
@@ -478,7 +564,11 @@ fn terminal_action(ctx: &Rcx, admins: &Value) {
         .filter_map(|a| a.as_str().map(String::from))
         .collect();
     if names.is_empty() {
-        ui::message(ctx, &tr("Terminal"), &tr("There is no administrator on this computer."));
+        ui::message(
+            ctx,
+            &tr("Terminal"),
+            &tr("There is no administrator on this computer."),
+        );
         return;
     }
     let refs: Vec<&str> = names.iter().map(String::as_str).collect();
@@ -490,7 +580,9 @@ fn terminal_action(ctx: &Rcx, admins: &Value) {
     list.append(&row);
     let d = adw::AlertDialog::new(
         Some(&tr("Terminal")),
-        Some(&tr("The terminal asks for the password of the administrator. In it, sudo -i gives root rights.")),
+        Some(&tr(
+            "The terminal asks for the password of the administrator. In it, sudo -i gives root rights.",
+        )),
     );
     d.set_extra_child(Some(&list));
     d.add_response("cancel", &tr("Cancel"));
@@ -548,7 +640,15 @@ fn erase_page(ctx: &Rcx) -> adw::NavigationPage {
     let b = button.clone();
     let w = word.clone();
     entry.connect_changed(move |e| b.set_sensitive(e.text().trim() == w));
-    let page = ui::page(ctx, "erase", None, &tr("Erase Everything and Start Again"), "", &body, Some(&button));
+    let page = ui::page(
+        ctx,
+        "erase",
+        None,
+        &tr("Erase Everything and Start Again"),
+        "",
+        &body,
+        Some(&button),
+    );
     let c = ctx.clone();
     button.connect_clicked(move |_| {
         if c.tour {

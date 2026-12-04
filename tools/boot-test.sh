@@ -25,6 +25,8 @@
 #   --setup <file>          run the first-boot setup unattended, with the
 #                           answers in <file> (credential xeeonos.setup);
 #                           by default the setup is skipped
+#   --first-boot            do not skip the interactive first-boot setup
+#                           (the graphical setup's pages in CI)
 #   --cmdline <args>        extra kernel command line arguments
 #   --efivars <file>        keep the UEFI variables in <file> (created if
 #                           missing), so that the next test boot sees them
@@ -51,6 +53,7 @@ set -euo pipefail
 run=""
 disk=""
 setup=""
+first_boot=no
 extra_cmdline=""
 expect=()
 credentials=()
@@ -69,6 +72,7 @@ while (( $# )); do
         --http) http_dir=$2; shift 2 ;;
         --disk) disk=$2; shift 2 ;;
         --setup) setup=$2; shift 2 ;;
+        --first-boot) first_boot=yes; shift ;;
         --cmdline) extra_cmdline=$2; shift 2 ;;
         --efivars) efivars=$2; shift 2 ;;
         --allow-reboot) no_reboot=(); shift ;;
@@ -124,7 +128,7 @@ run_media() {
         # (several GB): "no" unless the test answers itself.
         grep -q '^apps=' "$setup" || echo apps=no >> "$setup"
         credentials+=("xeeonos.setup=$setup")
-    else
+    elif [[ $first_boot != yes ]]; then
         cmdline+=" systemd.firstboot=no"
     fi
     [[ -z $extra_cmdline ]] || cmdline+=" $extra_cmdline"
@@ -146,6 +150,8 @@ case $image in
             run_media
         else
             (( ${#expect[@]} )) || expect=("Reached target.*Multi-User System")
+            # A normal boot, with the extra kernel command line only.
+            [[ -z $extra_cmdline ]] || media+=(-smbios "type=11,value=io.systemd.stub.kernel-cmdline-extra=${extra_cmdline//,/,,}")
         fi
         ;;
     *.raw)

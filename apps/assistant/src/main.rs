@@ -75,8 +75,8 @@ fn main() {
         eprintln!("usage: xeeonos-assistant --install|--setup|--recovery [--tour]");
         std::process::exit(2);
     };
-    let tour = args.iter().any(|a| a == "--tour")
-        || std::env::var_os("XEEONOS_ASSISTANT_TOUR").is_some();
+    let tour =
+        args.iter().any(|a| a == "--tour") || std::env::var_os("XEEONOS_ASSISTANT_TOUR").is_some();
 
     let app = adw::Application::builder()
         .application_id(APP_ID)

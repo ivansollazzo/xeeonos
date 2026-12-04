@@ -21,7 +21,8 @@ Type=oneshot
 RemainAfterExit=yes
 # The boot screen covers the console: close it before the dialogs.
 ExecStartPre=-/usr/bin/plymouth quit
-ExecStart=/usr/bin/xctl setup
+# The graphical setup (XeeonOS Assistant), or the text version of xctl.
+ExecStart=/usr/lib/xeeonos/assistant setup
 # The dialog windows (whiptail) need to know the kind of terminal.
 Environment=TERM=linux
 ImportCredential=xeeonos.setup

@@ -114,7 +114,10 @@ impl Ctx {
                     .replace("{n}", &n.to_string())
             })
             .unwrap_or_default();
-        header.set_title_widget(Some(&adw::WindowTitle::new(&title_of(self.mode), &subtitle)));
+        header.set_title_widget(Some(&adw::WindowTitle::new(
+            &title_of(self.mode),
+            &subtitle,
+        )));
         header.pack_end(&self.accessibility_button());
         if self.mode != Mode::Setup {
             header.pack_end(&self.power_button());
@@ -299,7 +302,11 @@ pub fn page(
         view.add_bottom_bar(&bar);
     }
     adw::NavigationPage::builder()
-        .title(if heading.is_empty() { title_of(ctx.mode) } else { heading.to_string() })
+        .title(if heading.is_empty() {
+            title_of(ctx.mode)
+        } else {
+            heading.to_string()
+        })
         .tag(tag)
         .child(&view)
         .build()
@@ -568,14 +575,19 @@ pub fn power(action: &str) {
     );
 }
 
-/// In a tour: run the steps one after the other, a few seconds apart.
+/// In a tour: run the steps one after the other, ten seconds apart (the CI
+/// test looks at the console every five seconds, then takes a screenshot),
+/// then close.
 pub fn tour(steps: Vec<Box<dyn Fn()>>) {
     let steps = Rc::new(steps);
     let i = Rc::new(Cell::new(0usize));
-    glib::timeout_add_local(Duration::from_secs(4), move || {
+    glib::timeout_add_local(Duration::from_secs(10), move || {
         let n = i.get();
         if n >= steps.len() {
             println!("ASSISTANT-TOUR-DONE");
+            if let Some(app) = gio::Application::default() {
+                app.quit();
+            }
             return glib::ControlFlow::Break;
         }
         steps[n]();

@@ -49,18 +49,18 @@ python3 tools/ci/check-screen.py out/screen-boot.ppm logo
 python3 tools/ci/check-screen.py out/screen-bar-full.ppm bar-full
 
 # The language reaches the initrd just before the password is asked
-# ("Boot screen language: it"); then the steps, 5 seconds or more apart.
+# ("Boot screen language: it"); then the steps, one after the other.
 # Opening the disk with a password takes a while in a VM without KVM.
 asked="Boot screen language: it"
 tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
     --cmdline "plymouth.ignore-serial-consoles" \
     --wait "$asked" 20 \
-    --screenshot "$asked" out/screen-password.ppm \
+    --shot "$asked" out/screen-password.ppm \
     --keys "$asked" "w r o n g ret" \
     --wait "$asked" 60 \
-    --screenshot "$asked" out/screen-password-wrong.ppm \
+    --shot "$asked" out/screen-password-wrong.ppm \
     --keys "$asked" "caps_lock" \
-    --screenshot "$asked" out/screen-password-caps.ppm \
+    --shot "$asked" out/screen-password-caps.ppm \
     --keys "$asked" "caps_lock t e s t minus d i s k minus p w ret" \
     --run "/bin/sh -c 'echo UNLOCKED > /dev/ttyS0'" \
     --expect "$asked" \

@@ -43,16 +43,15 @@
 #   --screenshot <regex> <file>
 #                           when <regex> appears on the console, save what the
 #                           screen shows into <file> (PPM), e.g. the boot
-#                           screen
-#   --keys <regex> <keys>   when <regex> appears, press <keys> on the
+#                           screen; may be given several times
+#   --keys <regex> <keys>   a step: when <regex> appears, press <keys> on the
 #                           keyboard: QEMU key names separated by spaces
 #                           ("t e s t ret", "shift-a", "caps_lock")
 #   --wait <regex> <seconds>
-#                           when <regex> appears, wait <seconds>
-#                           (--screenshot, --keys and --wait may be given
-#                           several times: they are steps, done one after the
-#                           other in the order given, at most one every 5
-#                           seconds)
+#                           a step: when <regex> appears, wait <seconds>
+#   --shot <regex> <file>   a step: like --screenshot
+#                           (the steps, each given as many times as needed,
+#                           are done one after the other in the order given)
 # Env: TIMEOUT (seconds, default 300), MEMORY (MiB, default 6144),
 #      DISK_SIZE (default 24G), OVMF_CODE / OVMF_VARS (Ubuntu defaults).
 set -euo pipefail
@@ -68,6 +67,7 @@ efivars=""
 secure_boot=no
 tpm_dir=""
 plymouth=no
+shots=()
 steps=()
 no_reboot=(-no-reboot)
 while (( $# )); do
@@ -84,7 +84,8 @@ while (( $# )); do
         --secure-boot) secure_boot=yes; shift ;;
         --tpm) tpm_dir=$2; shift 2 ;;
         --plymouth) plymouth=yes; shift ;;
-        --screenshot) steps+=(screenshot "$2" "$3"); shift 3 ;;
+        --screenshot) shots+=("$2" "$3"); shift 3 ;;
+        --shot) steps+=(shot "$2" "$3"); shift 3 ;;
         --keys) steps+=(keys "$2" "$3"); shift 3 ;;
         --wait) steps+=(wait "$2" "$3"); shift 3 ;;
         -*) echo "unknown option: $1" >&2; exit 2 ;;
@@ -242,23 +243,32 @@ s.close()
 PY
 }
 
-# The next step (--screenshot, --keys, --wait), once its pattern has appeared.
+# The steps (--shot, --keys, --wait) whose turn it is and whose pattern has
+# appeared, in order.
 step=0
-do_step() {
-    local kind=${steps[step]} pattern=${steps[step+1]} arg=${steps[step+2]} k keys=()
-    grep -qE -- "$pattern" "$log" || return 0
-    case $kind in
-        screenshot) monitor "screendump $arg" && echo "Screenshot saved: $arg" ;;
-        keys)
-            for k in $arg; do keys+=("sendkey $k"); done
-            monitor "${keys[@]}" && echo "Keys pressed: $arg" ;;
-        wait) echo "Waiting ${arg}s"; sleep "$arg" ;;
-    esac
-    step=$((step + 3))
+do_steps() {
+    local kind pattern arg k keys
+    while (( step < ${#steps[@]} )); do
+        kind=${steps[step]} pattern=${steps[step+1]} arg=${steps[step+2]} keys=()
+        grep -qE -- "$pattern" "$log" || return 0
+        case $kind in
+            shot) monitor "screendump $arg" && echo "Screenshot saved: $arg" ;;
+            keys)
+                for k in $arg; do keys+=("sendkey $k"); done
+                monitor "${keys[@]}" && echo "Keys pressed: $arg" ;;
+            wait) echo "Waiting ${arg}s"; sleep "$arg" ;;
+        esac
+        step=$((step + 3))
+    done
 }
 
 for (( waited = 0; waited < timeout; waited += 5 )); do
-    (( step >= ${#steps[@]} )) || do_step
+    for (( i = 0; i < ${#shots[@]}; i += 2 )); do
+        if [[ ! -e ${shots[i+1]} ]] && grep -qE -- "${shots[i]}" "$log"; then
+            monitor "screendump ${shots[i+1]}" && echo "Screenshot saved: ${shots[i+1]}"
+        fi
+    done
+    do_steps
     if all_found; then
         echo "PASS: all expected output seen after ~${waited}s"
         # Let the VM finish powering off (or hibernating), so the disk is

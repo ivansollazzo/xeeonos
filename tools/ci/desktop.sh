@@ -181,7 +181,7 @@ rm -f out/screen-greeter.ppm
 TIMEOUT=900 tools/boot-test.sh \
     --setup out/setup.txt \
     --wait "SHOW-GREETER" 20 \
-    --screenshot "SHOW-GREETER" out/screen-greeter.ppm \
+    --shot "SHOW-GREETER" out/screen-greeter.ppm \
     --credential desktop-test=out/desktop-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \

@@ -88,6 +88,18 @@ impl Artifact {
         result
     }
 
+    /// The size of the file called `name`, if the registry says.
+    pub fn size(&self, name: &str) -> Option<u64> {
+        self.files.get(name).and_then(|(_, size)| *size)
+    }
+
+    /// The address of the file called `name`, and the headers it needs (for
+    /// downloading parts of it: delta updates).
+    pub fn url(&self, name: &str) -> Option<(String, Vec<String>)> {
+        let (digest, _) = self.files.get(name)?;
+        Some((format!("{}/blobs/{digest}", self.base), self.auth.clone()))
+    }
+
     /// Download the file called `name` into `to`.
     pub fn download(&self, name: &str, to: &Path) -> Result<()> {
         let (digest, size) = self

@@ -19,7 +19,10 @@ SigLevel = Required DatabaseOptional
 # The packages' install hooks and scripts expect a whole system around them;
 # what they do is done at boot instead (users, /etc, /var: systemd).
 HookDir = /tmp/nohooks
-ParallelDownloads = 8
+# The Arch Linux Archive stalls when many big files are asked at once:
+# few downloads at a time, and no "too slow" timeout.
+ParallelDownloads = 3
+DisableDownloadTimeout
 DisableSandbox
 
 [core]
@@ -48,7 +51,9 @@ for conf in /src/extensions/*/extension.conf; do
     tar -xf /work/pkgdb.tar -C "$root/var/lib/pacman"
     if [[ -n $Packages ]]; then
         # shellcheck disable=SC2086
-        pacman --config /tmp/pacman.conf --root "$root" --dbpath "$root/var/lib/pacman" \
+        # A download that breaks leaves nothing installed: try again (what
+        # came stays in the cache).
+        /src/tools/retry.sh pacman --config /tmp/pacman.conf --root "$root" --dbpath "$root/var/lib/pacman" \
             --cachedir /work/cache --gpgdir /etc/pacman.d/gnupg \
             --noconfirm --noscriptlet --needed -Sy $Packages
     fi

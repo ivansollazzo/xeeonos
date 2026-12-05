@@ -1,6 +1,8 @@
 # Is there a new XeeonOS version? Downloads only the small signed manifest;
 # installs nothing (`sudo xctl update` does). The answer is shown at login
-# and by `xctl status`.
+# and by `xctl status`. Then: new builds of the system extensions turned on
+# (noted in /var/lib/xeeonos/extensions-update-available). The app XeeonOS
+# Updates notifies both (docs/update-app.md).
 [Unit]
 Description=Check for a new XeeonOS version
 Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/maintenance.md
@@ -9,3 +11,4 @@ After=network.target NetworkManager.service
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/xctl update --check
+ExecStart=-/usr/bin/xctl update --extensions --check

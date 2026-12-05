@@ -416,6 +416,11 @@ pub fn tpm_set(dev: &str) -> Result<bool> {
     Ok(has_token(&json, "systemd-tpm2"))
 }
 
+/// Can the TPM open the disk here: a TPM 2.0 chip, and Secure Boot on?
+pub fn tpm_possible() -> bool {
+    tpm2_present() && crate::secureboot::state() == crate::secureboot::State::On
+}
+
 fn tpm2_present() -> bool {
     std::fs::read_to_string("/sys/class/tpm/tpm0/tpm_version_major").is_ok_and(|v| v.trim() == "2")
 }

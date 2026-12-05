@@ -69,11 +69,17 @@ writes in `/etc` wins.
 
 `xctl update` installs the newest version of the system's channel into the
 free `/usr` slot; it starts at the next restart. Updates are published to
-`ghcr.io/ivansollazzo/xeeonos` and signed. See [docs/updates.md](docs/updates.md).
+`ghcr.io/ivansollazzo/xeeonos` and signed; only the parts of `/usr` that
+changed are downloaded (delta updates). See [docs/updates.md](docs/updates.md).
+On the desktop, the app XeeonOS Updates (`apps/update`, "Aggiornamenti
+XeeonOS" in Italian) notifies a new version, or new builds of the system
+extensions, and installs them with a progress bar
+([docs/update-app.md](docs/update-app.md)).
 
 A new version gets 3 attempts to start; if they all fail, the previous version
 starts again by itself. `xctl rollback` goes back on request. See
-[docs/rollback.md](docs/rollback.md).
+[docs/rollback.md](docs/rollback.md). The boot menu is shown for 2 seconds at
+power on (`xctl boot-menu` changes it, [docs/boot-menu.md](docs/boot-menu.md)).
 
 Every push and pull request runs the same chain of jobs in GitHub Actions,
 each starting only if the previous one passed: `xctl` (format, lint, unit
@@ -91,20 +97,23 @@ workflow run as the `xeeonos-iso` artifact.
   Secure Boot off to try it, or enroll the XeeonOS keys
   ([docs/secure-boot.md](docs/secure-boot.md)).
 
-The live system runs entirely from RAM (allow at least 4 GB) and logs in as
-`root` on the console. It does not touch your disks unless you install:
-`xctl install-system` installs XeeonOS on a whole disk, or next to another
-system in its free space, or manually. See
-[docs/install.md](docs/install.md).
+The live system runs entirely from RAM (allow at least 4 GB) and opens the
+graphical installer by itself (XeeonOS Assistant, `apps/assistant`,
+[docs/assistant.md](docs/assistant.md)); without graphics, the text
+installer `xctl install-system`. It does not touch your disks unless you
+install: on a whole disk, next to another system in its free space, or
+manually with a partition editor. See [docs/install.md](docs/install.md).
 
 ## First boot and Recovery
 
-At the first boot `xctl setup` asks, in black and white dialog windows, for
-the language, keyboard and time zone (applied at once), the network, the
-computer name and the first user ([docs/setup.md](docs/setup.md)). The boot
-menu has a **Recovery** entry (also `sudo xctl recovery`) with a menu to
-reinstall, go back to the previous version, set up the network, open an
-administrator shell or erase everything ([docs/recovery.md](docs/recovery.md)).
+At the first boot the setup (graphical with GNOME, or `xctl setup` in
+dialog windows) asks for the language and keyboard (unless the installer
+did), the time zone, the network, the computer name and the first user
+([docs/setup.md](docs/setup.md)). The boot menu has a **Recovery** entry
+(also `sudo xctl recovery`) with a menu to reinstall, go back to the
+previous version, restore a snapshot, set up the network, open an
+administrator terminal, install on another disk or erase everything
+([docs/recovery.md](docs/recovery.md)).
 The data partition is always encrypted; a disk password can be turned on
 and off at any time ([docs/encryption.md](docs/encryption.md)).
 
@@ -130,7 +139,8 @@ product: please report problems with XeeonOS
 ## Roadmap
 
 0. **Foundations**: mkosi base on Arch, CI, live ISO. *(done)*
-1. *(in progress)* A/B `/usr` partitions with dm-verity, `systemd-sysupdate`, automatic rollback, installer.
-2. GNOME desktop and speed work.
-3. `.xapp` applications in `/Applications`.
-4. Public release 0.1.
+1. **Immutable system**: A/B `/usr` partitions with dm-verity, `systemd-sysupdate`, automatic rollback, installer, Recovery, Secure Boot and TPM. *(done)*
+2. **Desktop**: GNOME, Flatpak, system extensions. *(done)*
+3. **Releases**: `testing` and `stable` channels, versions `YY.MM.S`. *(done: 26.12.1)*
+4. Next: boot menu on real hardware, security checks, branding. *(delta updates: done)*
+5. `.xapp` applications: optional extension on testing, development paused.

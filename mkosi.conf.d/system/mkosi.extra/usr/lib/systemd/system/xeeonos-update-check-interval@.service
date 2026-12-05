@@ -1,0 +1,9 @@
+# Change how often new versions are looked for
+# (`xctl update --set-check-interval <6h|1d|7d|off>`), from the preferences
+# of the app XeeonOS Updates (polkit decides who may).
+[Unit]
+Description=Look for XeeonOS updates every %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/xctl update --set-check-interval %i

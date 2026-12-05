@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=XeeonOS
+Description=XeeonOS: the logo and a progress bar at start, a black screen when it shuts down or restarts.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/xeeonos
+ScriptFile=/usr/share/plymouth/themes/xeeonos/xeeonos.script

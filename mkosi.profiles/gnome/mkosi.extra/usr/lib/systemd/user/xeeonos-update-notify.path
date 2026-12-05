@@ -1,0 +1,10 @@
+# Written by `xctl update --check` (as root) when a new version is out.
+[Unit]
+Description=Watch for a new version of XeeonOS
+
+[Path]
+PathChanged=/var/lib/xeeonos/update-available
+Unit=xeeonos-update-notify.service
+
+[Install]
+WantedBy=graphical-session.target

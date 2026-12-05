@@ -1,0 +1,205 @@
+# Italian translation of XeeonOS Updates.
+msgid ""
+msgstr ""
+"Project-Id-Version: xeeonos-update\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "A newer build is available"
+msgstr "È disponibile una build più recente"
+
+msgid "Not downloaded yet"
+msgstr "Non ancora scaricata"
+
+msgid "{done} MB of {total} MB"
+msgstr "{done} MB di {total} MB"
+
+msgid "{time} left"
+msgstr "ancora {time}"
+
+#. Translators: the decimal separator, "." in English.
+msgid "decimal-separator"
+msgstr ","
+
+msgid "{name} ({i} of {n})"
+msgstr "{name} ({i} di {n})"
+
+msgid "Could not look for updates."
+msgstr "Impossibile cercare aggiornamenti."
+
+msgid "The password of an administrator is needed."
+msgstr "Serve la password di un amministratore."
+
+msgid "It did not work (see journalctl -u {unit})."
+msgstr "Non è riuscito (vedi journalctl -u {unit})."
+
+msgid "What is new in this version"
+msgstr "Novità di questa versione"
+
+msgid "Cancel"
+msgstr "Annulla"
+
+msgid "Preferences"
+msgstr "Preferenze"
+
+msgid "Main Menu"
+msgstr "Menu principale"
+
+msgid "XeeonOS Updates"
+msgstr "Aggiornamenti XeeonOS"
+
+msgid "Version {version}"
+msgstr "Versione {version}"
+
+msgid "Looking for updates…"
+msgstr "Ricerca aggiornamenti…"
+
+msgid "XeeonOS is up to date"
+msgstr "XeeonOS è aggiornato"
+
+msgid "Check Again"
+msgstr "Controlla di nuovo"
+
+msgid "XeeonOS {version} is available"
+msgstr "È disponibile XeeonOS {version}"
+
+msgid "Installed now: {current}. The update installs while you use the computer and starts with the next restart, together with the system extensions turned on."
+msgstr "Versione attuale: {current}. L'aggiornamento si installa mentre usi il computer e diventa attivo al prossimo riavvio, insieme alle estensioni di sistema attive."
+
+msgid "Install"
+msgstr "Installa"
+
+msgid "System extension updates available"
+msgstr "Aggiornamenti delle estensioni di sistema disponibili"
+
+msgid "New builds for XeeonOS {version}: {count}"
+msgstr "Nuove build per XeeonOS {version}: {count}"
+
+msgid "Update System Extensions"
+msgstr "Aggiorna estensioni di sistema"
+
+msgid "Updating XeeonOS…"
+msgstr "Aggiornamento di XeeonOS in corso…"
+
+msgid "You can keep using the computer, and close this window too."
+msgstr "Puoi continuare a usare il computer, anche chiudendo questa finestra."
+
+msgid "Updating system extensions…"
+msgstr "Aggiornamento delle estensioni di sistema in corso…"
+
+msgid "XeeonOS {version} is ready"
+msgstr "XeeonOS {version} è pronto"
+
+msgid "Restart the computer to start using it."
+msgstr "Riavvia il computer per iniziare a usarlo."
+
+msgid "Restart Now"
+msgstr "Riavvia ora"
+
+msgid "System extensions updated"
+msgstr "Estensioni di sistema aggiornate"
+
+msgid "They are already in use."
+msgstr "Sono già in uso."
+
+msgid "Restart the computer to use the new build of: {names}."
+msgstr "Riavvia il computer per usare la nuova build di: {names}."
+
+msgid "XeeonOS {version} cannot be installed yet"
+msgstr "XeeonOS {version} non può ancora essere installato"
+
+msgid "The system extensions turned on ({names}) are not ready for this version yet: they usually follow shortly. Try again later."
+msgstr "Le estensioni di sistema attive ({names}) non sono ancora pronte per questa versione: di solito arrivano poco dopo. Riprova più tardi."
+
+msgid "Try Again"
+msgstr "Riprova"
+
+msgid "The update did not work"
+msgstr "Aggiornamento non riuscito"
+
+msgid "Nothing was changed on the system."
+msgstr "Il sistema non è stato modificato."
+
+msgid "The update stopped (see journalctl -u {unit})."
+msgstr "L'aggiornamento si è interrotto (vedi journalctl -u {unit})."
+
+msgid "Starting…"
+msgstr "Avvio…"
+
+msgid "Updates"
+msgstr "Aggiornamenti"
+
+msgid "Changing these settings asks for the password of an administrator."
+msgstr "Per cambiare queste impostazioni serve la password di un amministratore."
+
+msgid "Stable"
+msgstr "Stabile"
+
+msgid "Testing"
+msgstr "Testing"
+
+msgid "Channel"
+msgstr "Canale"
+
+msgid "Stable: fixed versions. Testing: what comes next."
+msgstr "Stabile: versioni fisse. Testing: le novità in arrivo."
+
+msgid "Every 6 hours"
+msgstr "Ogni 6 ore"
+
+msgid "Every day"
+msgstr "Ogni giorno"
+
+msgid "Every week"
+msgstr "Ogni settimana"
+
+msgid "Never (only by hand)"
+msgstr "Mai (solo a mano)"
+
+msgid "Look for updates"
+msgstr "Cerca aggiornamenti"
+
+msgid "Saved"
+msgstr "Salvato"
+
+msgid "Checking the version…"
+msgstr "Controllo della versione…"
+
+msgid "Comparing with the installed version…"
+msgstr "Confronto con la versione installata…"
+
+msgid "Downloading {item}…"
+msgstr "Download di {item}…"
+
+msgid "Downloading…"
+msgstr "Download…"
+
+msgid "Checking the files…"
+msgstr "Verifica dei file…"
+
+msgid "Installing…"
+msgstr "Installazione…"
+
+msgid "Open XeeonOS Updates to install it."
+msgstr "Apri Aggiornamenti XeeonOS per installarlo."
+
+msgid "New builds of: {names}."
+msgstr "Nuove build di: {names}."
+
+msgid "Open"
+msgstr "Apri"
+
+msgid "Restart into Recovery…"
+msgstr "Riavvia in Recovery…"
+
+msgid "Restart into Recovery?"
+msgstr "Riavviare in Recovery?"
+
+msgid "Recovery can reinstall XeeonOS, go back to the previous version, restore your data from a snapshot or erase everything. The computer restarts now: save your work first."
+msgstr "Recovery può reinstallare XeeonOS, tornare alla versione precedente, ripristinare i tuoi dati da uno snapshot o cancellare tutto. Il computer si riavvia subito: salva prima il tuo lavoro."
+
+msgid "Restart"
+msgstr "Riavvia"

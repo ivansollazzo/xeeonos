@@ -25,6 +25,8 @@
 #   --setup <file>          run the first-boot setup unattended, with the
 #                           answers in <file> (credential xeeonos.setup);
 #                           by default the setup is skipped
+#   --first-boot            do not skip the interactive first-boot setup
+#                           (the graphical setup's pages in CI)
 #   --cmdline <args>        extra kernel command line arguments
 #   --efivars <file>        keep the UEFI variables in <file> (created if
 #                           missing), so that the next test boot sees them
@@ -37,6 +39,21 @@
 #                           (and restarts: use --allow-reboot)
 #   --tpm <dir>             a TPM 2.0 chip (swtpm), whose state is kept in
 #                           <dir> (created if missing) for the next boots
+#   --plymouth              keep the boot screen (Plymouth); by default it is
+#                           off (plymouth.enable=0), because it takes over the
+#                           console that the tests read
+#   --screenshot <regex> <file>
+#                           when <regex> appears on the console, save what the
+#                           screen shows into <file> (PPM), e.g. the boot
+#                           screen; may be given several times
+#   --keys <regex> <keys>   a step: when <regex> appears, press <keys> on the
+#                           keyboard: QEMU key names separated by spaces
+#                           ("t e s t ret", "shift-a", "caps_lock")
+#   --wait <regex> <seconds>
+#                           a step: when <regex> appears, wait <seconds>
+#   --shot <regex> <file>   a step: like --screenshot
+#                           (the steps, each given as many times as needed,
+#                           are done one after the other in the order given)
 # Env: TIMEOUT (seconds, default 300), MEMORY (MiB, default 6144),
 #      DISK_SIZE (default 24G), OVMF_CODE / OVMF_VARS (Ubuntu defaults).
 set -euo pipefail
@@ -44,6 +61,7 @@ set -euo pipefail
 run=""
 disk=""
 setup=""
+first_boot=no
 extra_cmdline=""
 expect=()
 credentials=()
@@ -51,6 +69,9 @@ http_dir=""
 efivars=""
 secure_boot=no
 tpm_dir=""
+plymouth=no
+shots=()
+steps=()
 no_reboot=(-no-reboot)
 while (( $# )); do
     case $1 in
@@ -60,11 +81,17 @@ while (( $# )); do
         --http) http_dir=$2; shift 2 ;;
         --disk) disk=$2; shift 2 ;;
         --setup) setup=$2; shift 2 ;;
+        --first-boot) first_boot=yes; shift ;;
         --cmdline) extra_cmdline=$2; shift 2 ;;
         --efivars) efivars=$2; shift 2 ;;
         --allow-reboot) no_reboot=(); shift ;;
         --secure-boot) secure_boot=yes; shift ;;
         --tpm) tpm_dir=$2; shift 2 ;;
+        --plymouth) plymouth=yes; shift ;;
+        --screenshot) shots+=("$2" "$3"); shift 3 ;;
+        --shot) steps+=(shot "$2" "$3"); shift 3 ;;
+        --keys) steps+=(keys "$2" "$3"); shift 3 ;;
+        --wait) steps+=(wait "$2" "$3"); shift 3 ;;
         -*) echo "unknown option: $1" >&2; exit 2 ;;
         *) break ;;
     esac
@@ -107,12 +134,13 @@ run_media() {
     bless="test -e /sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
     bless+=" || exit 0; systemctl start systemd-bless-boot.service"
     cmdline="console=ttyS0,115200"
+    [[ $plymouth == yes ]] || cmdline+=" plymouth.enable=0"
     if [[ -n $setup ]]; then
         # The CI never downloads the default applications from Flathub
         # (several GB): "no" unless the test answers itself.
         grep -q '^apps=' "$setup" || echo apps=no >> "$setup"
         credentials+=("xeeonos.setup=$setup")
-    else
+    elif [[ $first_boot != yes ]]; then
         cmdline+=" systemd.firstboot=no"
     fi
     [[ -z $extra_cmdline ]] || cmdline+=" $extra_cmdline"
@@ -134,6 +162,8 @@ case $image in
             run_media
         else
             (( ${#expect[@]} )) || expect=("Reached target.*Multi-User System")
+            # A normal boot, with the extra kernel command line only.
+            [[ -z $extra_cmdline ]] || media+=(-smbios "type=11,value=io.systemd.stub.kernel-cmdline-extra=${extra_cmdline//,/,,}")
         fi
         ;;
     *.raw)
@@ -172,7 +202,8 @@ if [[ -n $tpm_dir ]]; then
             -tpmdev emulator,id=tpm0,chardev=chrtpm -device tpm-tis,tpmdev=tpm0)
 fi
 if [[ -n $http_dir ]]; then
-    python3 -m http.server --directory "$http_dir" --bind 127.0.0.1 8080 >"$work/http.log" 2>&1 &
+    # (With parts of files, for delta updates.)
+    python3 "$(dirname "$0")/ci/http-server.py" "$http_dir" 8080 >"$work/http.log" 2>&1 &
     pids+=($!)
 fi
 
@@ -186,7 +217,8 @@ qemu-system-x86_64 \
     -drive if=pflash,format=raw,file="$vars" \
     -nic user,model=virtio-net-pci \
     "${media[@]}" \
-    -display none -serial file:"$log" "${no_reboot[@]}" &
+    -display none -serial file:"$log" "${no_reboot[@]}" \
+    -monitor unix:"$work/monitor.sock",server,nowait &
 qemu=$!
 pids+=("$qemu")
 
@@ -203,7 +235,46 @@ all_found() {
     done
 }
 
+# Commands to QEMU's monitor (one per argument): the screen, the keyboard.
+monitor() {
+    python3 - "$work/monitor.sock" "$@" <<'PY'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX)
+s.connect(sys.argv[1])
+for command in sys.argv[2:]:
+    s.sendall(f"{command}\n".encode())
+    time.sleep(0.2)
+time.sleep(2)
+s.close()
+PY
+}
+
+# The steps (--shot, --keys, --wait) whose turn it is and whose pattern has
+# appeared, in order.
+step=0
+do_steps() {
+    local kind pattern arg k keys
+    while (( step < ${#steps[@]} )); do
+        kind=${steps[step]} pattern=${steps[step+1]} arg=${steps[step+2]} keys=()
+        grep -qE -- "$pattern" "$log" || return 0
+        case $kind in
+            shot) monitor "screendump $arg" && echo "Screenshot saved: $arg" ;;
+            keys)
+                for k in $arg; do keys+=("sendkey $k"); done
+                monitor "${keys[@]}" && echo "Keys pressed: $arg" ;;
+            wait) echo "Waiting ${arg}s"; sleep "$arg" ;;
+        esac
+        step=$((step + 3))
+    done
+}
+
 for (( waited = 0; waited < timeout; waited += 5 )); do
+    for (( i = 0; i < ${#shots[@]}; i += 2 )); do
+        if [[ ! -e ${shots[i+1]} ]] && grep -qE -- "${shots[i]}" "$log"; then
+            monitor "screendump ${shots[i+1]}" && echo "Screenshot saved: ${shots[i+1]}"
+        fi
+    done
+    do_steps
     if all_found; then
         echo "PASS: all expected output seen after ~${waited}s"
         # Let the VM finish powering off (or hibernating), so the disk is

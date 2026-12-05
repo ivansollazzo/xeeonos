@@ -1,0 +1,16 @@
+# The boot screen's texts in the language of the system, before the disk
+# password is asked (initrd only). See /usr/lib/xeeonos/plymouth-language.
+[Unit]
+Description=Boot screen in the language of the system
+DefaultDependencies=no
+ConditionPathExists=/etc/initrd-release
+ConditionPathExists=/run/plymouth/pid
+ConditionPathExists=/sys/firmware/efi/efivars/XeeonOSLanguage-583aeff8-76a3-40b0-9a0f-ec4a26907dfb
+After=plymouth-start.service
+Wants=cryptsetup-pre.target
+Before=cryptsetup-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/xeeonos/plymouth-language
+StandardOutput=journal+console

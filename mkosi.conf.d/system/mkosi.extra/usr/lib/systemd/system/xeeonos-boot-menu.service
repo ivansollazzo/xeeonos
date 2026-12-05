@@ -1,0 +1,18 @@
+# The boot menu (loader.conf on the EFI System Partition) is written by
+# XeeonOS: at every start it is put back as it should be (hidden, or what
+# `xctl boot-menu --set-timeout` chose), and the Secure Boot keys are removed
+# from the boot partition once they are in the firmware. Once the running
+# version has started correctly (systemd-bless-boot), the others leave the
+# menu, kept for rollback. See docs/boot-menu.md.
+[Unit]
+Description=XeeonOS boot menu
+Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/boot-menu.md
+After=local-fs.target systemd-bless-boot.service
+ConditionPathExists=/sys/firmware/efi
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/xctl boot-menu --sync
+
+[Install]
+WantedBy=multi-user.target

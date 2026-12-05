@@ -9,16 +9,26 @@
 //! If the disk password was chosen in the installer, the setup asks for it
 //! at the end (the account password is offered) and shows the recovery key.
 //!
+//! The language and keyboard chosen in the installer (written next to the
+//! kernels, install::LOCALE_FILE) are used without asking; they are asked
+//! only when the installer did not pass them (the disk image, a scripted
+//! installation).
+//!
 //! Unattended setup: the answers can be given as a file of `key=value` lines
 //! (keys: language, keyboard, timezone, hostname, user, fullname, password,
-//! admin, encrypt, disk_password, apps), passed as the system credential
-//! `xeeonos.setup`.
+//! admin, encrypt, disk_password, tpm, apps), passed as the system credential
+//! `xeeonos.setup`, or with `--answers <file>` (the graphical setup, which
+//! asks the questions itself). `--key-file <file>`: the recovery key is
+//! written there instead of shown (the graphical setup shows it).
+//! `--info`: what the setup would ask, as JSON, for the graphical setup.
 
 use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
+
+use serde_json::json;
 
 use crate::ui;
 use crate::util::{Result, err, need_root, run};
@@ -60,13 +70,26 @@ struct Answers {
     admin: bool,
     /// Turn the disk password on, with this password.
     disk_password: Option<String>,
+    /// Let the TPM open the disk too (with Secure Boot on).
+    tpm: bool,
     /// Install the desktop's default applications from Flathub.
     apps: bool,
 }
 
 pub fn run_setup(args: &[String]) -> Result<()> {
-    if let Some(arg) = args.first() {
-        return Err(err(format!("unknown option for setup: {arg}")));
+    let mut answers_file = None;
+    let mut key_file = None;
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--answers" => answers_file = it.next().cloned(),
+            "--key-file" => key_file = it.next().cloned(),
+            "--info" => {
+                println!("{}", info());
+                return Ok(());
+            }
+            other => return Err(err(format!("unknown option for setup: {other}"))),
+        }
     }
     // Only once: at the first boot (and again after a factory reset, which
     // erases /var and with it the marker). Never on a system already set up.
@@ -79,11 +102,11 @@ pub fn run_setup(args: &[String]) -> Result<()> {
     need_root("setup")?;
 
     // systemd puts imported credentials in $CREDENTIALS_DIRECTORY.
-    let answers = match std::env::var("CREDENTIALS_DIRECTORY")
+    let credential = std::env::var("CREDENTIALS_DIRECTORY")
         .ok()
         .map(|dir| Path::new(&dir).join("xeeonos.setup"))
-        .filter(|f| f.exists())
-    {
+        .filter(|f| f.exists());
+    let answers = match answers_file.map(std::path::PathBuf::from).or(credential) {
         Some(file) => {
             println!("XeeonOS setup: using the answers in {}", file.display());
             from_credential(&fs::read_to_string(file)?)?
@@ -93,7 +116,17 @@ pub fn run_setup(args: &[String]) -> Result<()> {
     apply(&answers)?;
     if let Some(pw) = &answers.disk_password {
         let key = crate::encryption::turn_on(pw, false)?;
-        crate::encryption::show_recovery_key(&key)?;
+        match &key_file {
+            Some(f) => write_secret(Path::new(f), &key)?,
+            None => crate::encryption::show_recovery_key(&key)?,
+        }
+        if answers.tpm {
+            // Not a reason to stop: the password works, the TPM can be
+            // turned on later (xctl encryption tpm on).
+            if let Err(e) = crate::encryption::tpm_on(pw) {
+                eprintln!("XeeonOS setup: the TPM was not turned on: {e}");
+            }
+        }
     }
     let _ = fs::remove_file(crate::boot::esp().join(ENCRYPT_FLAG));
 
@@ -115,10 +148,15 @@ fn from_credential(text: &str) -> Result<Answers> {
             .map(|v| v.to_string())
             .ok_or_else(|| err(format!("xeeonos.setup: missing {key}=")))
     };
-    let language = get("language")?;
+    let (from_installer, keyboard_from_installer) = installer_locale();
+    let language = match map.get("language") {
+        Some(l) => l.to_string(),
+        None => from_installer.ok_or_else(|| err("xeeonos.setup: missing language="))?,
+    };
     let defaults = defaults_for(&language);
+    let keyboard = keyboard_from_installer.unwrap_or(defaults.0);
     let answers = Answers {
-        keyboard: map.get("keyboard").map_or(defaults.0, |v| v.to_string()),
+        keyboard: map.get("keyboard").map_or(keyboard, |v| v.to_string()),
         timezone: map.get("timezone").map_or(defaults.1, |v| v.to_string()),
         hostname: map
             .get("hostname")
@@ -134,6 +172,7 @@ fn from_credential(text: &str) -> Result<Answers> {
             ),
             _ => None,
         },
+        tpm: map.get("tpm").is_some_and(|v| *v == "yes"),
         apps: map.get("apps").is_none_or(|v| *v == "yes"),
         language,
     };
@@ -164,6 +203,33 @@ const KEYBOARDS: &[(&str, &str)] = &[
 /// previous step. Language, keyboard and time zone take effect as soon as
 /// they are chosen (the keyboard can be used right away with the new
 /// layout); the account is created only at the end.
+/// The installer's first windows: the language and the keyboard (applied at
+/// once), written for the installed system so that its setup does not ask
+/// them again. `None`: the person went back from the first window.
+pub fn ask_installer_locale() -> Result<Option<(String, String)>> {
+    let mut a = Answers {
+        language: "en_US.UTF-8".into(),
+        keyboard: "us".into(),
+        timezone: "UTC".into(),
+        hostname: String::new(),
+        user: String::new(),
+        fullname: String::new(),
+        password: String::new(),
+        admin: true,
+        disk_password: None,
+        tpm: false,
+        apps: false,
+    };
+    loop {
+        if !ask_language(&mut a)? {
+            return Ok(None);
+        }
+        if ask_keyboard(&mut a)? {
+            return Ok(Some((a.language, a.keyboard)));
+        }
+    }
+}
+
 fn ask_all() -> Result<Answers> {
     let mut a = Answers {
         language: "en_US.UTF-8".into(),
@@ -175,8 +241,26 @@ fn ask_all() -> Result<Answers> {
         password: String::new(),
         admin: true,
         disk_password: None,
+        tpm: false,
         apps: true,
     };
+    // Chosen in the installer: not asked again (they can be changed in the
+    // settings later).
+    let (language, keyboard) = installer_locale();
+    let from_installer = language.is_some();
+    if let Some(l) = language {
+        let (k, z) = defaults_for(&l);
+        a.keyboard = k;
+        a.timezone = z;
+        a.language = l;
+        apply_language(&a.language)?;
+    }
+    if let Some(k) = keyboard {
+        a.keyboard = k;
+    }
+    if from_installer {
+        apply_keyboard(&a.keyboard)?;
+    }
     let encrypt = crate::boot::esp().join(ENCRYPT_FLAG).exists();
     let apps = !crate::apps::defaults().is_empty();
     let mut step: usize = 0;
@@ -184,6 +268,8 @@ fn ask_all() -> Result<Answers> {
     let mut back = false;
     loop {
         let forward = match step {
+            // (Back from the first real step: on to it again.)
+            0 | 1 if from_installer => !back || step == 0,
             0 => ask_language(&mut a)?,
             1 => ask_keyboard(&mut a)?,
             2 => ask_timezone(&mut a)?,
@@ -424,15 +510,75 @@ fn ask_disk_password(a: &mut Answers) -> Result<bool> {
     )?;
     if same {
         a.disk_password = Some(a.password.clone());
-        return Ok(true);
-    }
-    match crate::encryption::ask_new_password("Disk password")? {
-        Some(pw) => {
-            a.disk_password = Some(pw);
-            Ok(true)
+    } else {
+        match crate::encryption::ask_new_password("Disk password")? {
+            Some(pw) => a.disk_password = Some(pw),
+            None => return Ok(false),
         }
-        None => Ok(false),
     }
+    if crate::encryption::tpm_possible() {
+        a.tpm = ui::yes_no(
+            "Disk password",
+            "This computer has a TPM chip and Secure Boot is on: the TPM can open \
+             the disk by itself when this system starts unchanged, so the password \
+             is needed only if something changed (another system, the firmware \
+             settings).\n\nUse the TPM?",
+            false,
+        )?;
+    }
+    Ok(true)
+}
+
+/// The language and keyboard chosen in the installer, if it passed them
+/// (and they are known here).
+fn installer_locale() -> (Option<String>, Option<String>) {
+    let text = fs::read_to_string(crate::boot::esp().join(crate::install::LOCALE_FILE))
+        .unwrap_or_default();
+    parse_locale(&text)
+}
+
+fn parse_locale(text: &str) -> (Option<String>, Option<String>) {
+    let value = |key: &str| {
+        text.lines()
+            .filter_map(|l| l.split_once('='))
+            .find(|(k, _)| k.trim() == key)
+            .map(|(_, v)| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    };
+    let language = value("language").filter(|l| check_language(l).is_ok());
+    let keyboard = value("keyboard").filter(|k| check_keyboard(k).is_ok());
+    (language, keyboard)
+}
+
+/// A secret into a file only root can read.
+fn write_secret(file: &Path, text: &str) -> Result<()> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let mut f = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(file)?;
+    // .mode() only applies to a new file.
+    f.set_permissions(fs::Permissions::from_mode(0o600))?;
+    writeln!(f, "{text}")?;
+    Ok(())
+}
+
+/// What the setup asks, for the graphical setup.
+fn info() -> serde_json::Value {
+    let (language, keyboard) = installer_locale();
+    json!({
+        "done": Path::new(DONE).exists(),
+        "language": language,
+        "keyboard": keyboard,
+        "encrypt": crate::boot::esp().join(ENCRYPT_FLAG).exists(),
+        "tpm": crate::encryption::tpm_possible(),
+        "apps": !crate::apps::defaults().is_empty(),
+        "languages": LANGUAGES.iter().map(|l| json!({"locale": l.0, "name": l.1, "keyboard": l.2, "timezone": l.3})).collect::<Vec<_>>(),
+        "keyboards": KEYBOARDS.iter().map(|k| json!({"name": k.0, "title": k.1})).collect::<Vec<_>>(),
+        "timezones": timezones(),
+    })
 }
 
 /// The time zones of the world, from tzdata's zone1970.tab (one per region
@@ -713,6 +859,12 @@ mod tests {
             Some(("de".into(), "nodeadkeys".into()))
         );
         assert_eq!(x11_layout(table, "xx"), None);
+    }
+
+    #[test]
+    fn locale_file() {
+        assert_eq!(parse_locale(""), (None, None));
+        assert_eq!(parse_locale("language=xx_YY.UTF-8\n"), (None, None));
     }
 
     #[test]

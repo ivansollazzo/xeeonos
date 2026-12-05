@@ -1,7 +1,7 @@
 //! xctl - the XeeonOS system tool.
 //!
 //! Commands: `status`, `update`, `rollback`, `channel`, `packages`, `setup`,
-//! `ext`, `install-system`, `recovery`, `network`, `encryption`, `firewall`, `snapshots`,
+//! `extensions`, `boot-menu`, `power`, `install-system`, `recovery`, `network`, `encryption`, `firewall`, `snapshots`,
 //! `report`. The commands live in the crates of the workspace (crates/):
 //! xctl-core (shared pieces), xctl-fetch (downloads, signed manifests, the
 //! registry), xctl-extensions, xctl-update (updates, channels) and
@@ -10,7 +10,8 @@
 use xctl_core::{boot, snapshots, ui, util};
 use xctl_extensions::ext;
 use xctl_system::{
-    encryption, firewall, health, install, network, packages, recovery, report, setup, ssh, status,
+    bootmenu, encryption, firewall, health, install, network, packages, power, recovery, report,
+    setup, ssh, status,
 };
 use xctl_update::{channel, update};
 
@@ -29,6 +30,10 @@ Commands:
                          a directory (e.g. a USB stick), an http(s) URL of a
                          directory, or oci://<registry>/<name>:<tag>.
       --keyring <file>   Also accept updates signed by the keys in <file>.
+      --set-check-interval 6h|1d|7d|off
+                         How often a new version (and new builds of the
+                         extensions turned on) is looked for in the
+                         background (default 1d; off: only by hand).
       --check            Only say whether a newer version is available
                          (downloads only the small signed manifest; no root).
       --extensions       Only the extensions turned on, for this version:
@@ -81,6 +86,14 @@ Commands:
                          turn off those that need it, after asking).
   ssh-server [on|off]    Show, or turn on or off, the SSH server (and open or
                          close its port, 22/tcp, in the firewall).
+  boot-menu [<seconds>|hidden|default]
+                         Show, or change, how long the boot menu is shown
+                         at power on (default 2 seconds; 1 to 30), or hide
+                         it (a key held at power on shows it).
+  power [--set-hibernate-delay <hours>]
+                         Show, or change, what Suspend does: suspend, then
+                         hibernate after <hours> asleep (default 3; 1 to
+                         48), or only suspend (0).
   packages [<name>]      List the packages of this version (and their
                          versions); with <name>, only those containing it.
   setup                  First-boot setup: language, keyboard, time zone,
@@ -161,6 +174,8 @@ fn main() {
         "network" => network::run_network(rest),
         "firewall" => firewall::run_firewall(rest),
         "ssh-server" => ssh::run_ssh_server(rest),
+        "boot-menu" => bootmenu::run_boot_menu(rest),
+        "power" => power::run_power(rest),
         "snapshots" => snapshots::run_snapshots(rest),
         "health" => health::run_health(rest),
         "report" => report::run_report(rest),

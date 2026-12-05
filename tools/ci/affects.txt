@@ -15,18 +15,20 @@
 * secureboot/ .github/workflows/build.yml tools/boot-test.sh tools/ci/common.sh
 * tools/ci/affects.txt tools/ci/affected.sh tools/image-key.sh tools/version.sh
 * xctl/Cargo.toml xctl/Cargo.lock xctl/crates/xctl-core/Cargo.toml xctl/crates/xctl-core/src/lib.rs xctl/crates/xctl-extensions/Cargo.toml xctl/crates/xctl-extensions/src/lib.rs xctl/crates/xctl-fetch/Cargo.toml xctl/crates/xctl-fetch/src/lib.rs xctl/crates/xctl-system/Cargo.toml xctl/crates/xctl-system/src/lib.rs xctl/crates/xctl-update/Cargo.toml xctl/crates/xctl-update/src/lib.rs xctl/crates/xctl/Cargo.toml xctl/crates/xctl-core/src/config.rs xctl/crates/xctl/src/main.rs xctl/crates/xctl-core/src/util.rs xctl/crates/xctl-core/src/ui.rs
+* branding/plymouth/
 * xctl/crates/xctl-system/src/status.rs xctl/crates/xctl-system/src/health.rs xctl/crates/xctl-core/src/boot.rs
 
-update tools/ci/update.sh tools/mkupdate.sh xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-fetch/src/oci.rs xctl/crates/xctl-fetch/src/manifest.rs
+update tools/ci/update.sh tools/ci/http-server.py tools/boot-test.sh xctl/crates/xctl-update/src/delta.rs xctl/crates/xctl-delta/ tools/mkdelta/ mkosi.conf.d/system/mkosi.extra/usr/lib/sysupdate.d/ xctl/crates/xctl-fetch/src/progress.rs tools/mkupdate.sh xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-fetch/src/oci.rs xctl/crates/xctl-fetch/src/manifest.rs
 update xctl/crates/xctl-core/src/version.rs xctl/crates/xctl-update/src/channel.rs xctl/crates/xctl-core/src/snapshots.rs xctl/crates/xctl-extensions/src/ext.rs
 setup tools/ci/setup.sh xctl/crates/xctl-system/src/setup.rs xctl/crates/xctl-system/src/network.rs
 recovery tools/ci/recovery.sh xctl/crates/xctl-system/src/recovery.rs xctl/crates/xctl-system/src/install.rs xctl/crates/xctl-core/src/snapshots.rs
 network tools/ci/network.sh xctl/crates/xctl-system/src/network.rs xctl/crates/xctl-system/src/firewall.rs
 encryption tools/ci/encryption.sh xctl/crates/xctl-system/src/encryption.rs xctl/crates/xctl-system/src/setup.rs
-base tools/ci/base.sh xctl/crates/xctl-system/src/firewall.rs xctl/crates/xctl-system/src/report.rs xctl/crates/xctl-system/src/packages.rs
+base tools/ci/base.sh xctl/crates/xctl-system/src/bootmenu.rs xctl/crates/xctl-system/src/firewall.rs xctl/crates/xctl-system/src/report.rs xctl/crates/xctl-system/src/packages.rs
 snapshots tools/ci/snapshots.sh xctl/crates/xctl-core/src/snapshots.rs xctl/crates/xctl-update/src/update.rs
-hibernate tools/ci/hibernate.sh
-desktop tools/ci/desktop.sh xctl/crates/xctl-extensions/src/ext.rs extensions/flatpak/ extensions/scanner/
+hibernate tools/ci/hibernate.sh xctl/crates/xctl-system/src/power.rs mkosi.conf.d/system/mkosi.extra/usr/lib/systemd/sleep.conf.d/
+branding tools/ci/branding.sh tools/ci/check-screen.py branding/
+desktop tools/ci/desktop.sh tools/ci/check-screen.py branding/system/ xctl/crates/xctl-update/src/interval.rs xctl/crates/xctl-extensions/src/ext.rs apps/update/ xctl/crates/xctl-fetch/src/progress.rs xctl/crates/xctl-extensions/src/ext.rs extensions/flatpak/ extensions/scanner/
 tools tools/ci/tools.sh mkosi.conf.d/tools/ xctl/crates/xctl-system/src/ssh.rs xctl/crates/xctl-system/src/firewall.rs
 flatpak tools/ci/flatpak.sh extensions/flatpak/ tools/mkext.sh tools/mkext-install.sh xctl/crates/xctl-extensions/src/ext.rs xctl/crates/xctl-core/src/apps.rs
 printing tools/ci/printing.sh extensions/printing/ tools/mkext.sh tools/mkext-install.sh xctl/crates/xctl-extensions/src/ext.rs
@@ -35,7 +37,9 @@ extensions tools/ci/extensions.sh extensions/ tools/mkext.sh tools/mkext-install
 extensions xctl/crates/xctl-extensions/src/ext.rs xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-fetch/src/manifest.rs
 extension-relations tools/ci/extension-relations.sh extensions/ci-hello/ extensions/ci-needs/ extensions/ci-clash/ tools/mkext.sh tools/mkext-install.sh
 extension-relations xctl/crates/xctl-extensions/src/ext.rs xctl/crates/xctl-fetch/src/manifest.rs
-secureboot tools/ci/secureboot.sh tools/secureboot.sh xctl/crates/xctl-core/src/secureboot.rs
-secureboot xctl/crates/xctl-system/src/encryption.rs xctl/crates/xctl-update/src/update.rs
-iso-install tools/ci/iso-install.sh tools/mkiso.sh mkosi.profiles/live/ xctl/crates/xctl-system/src/install.rs xctl/crates/xctl-system/src/setup.rs xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-fetch/src/oci.rs xctl/crates/xctl-fetch/src/manifest.rs
+assistant tools/ci/assistant.sh tools/ci/check-screen.py apps/assistant/ mkosi.profiles/live/ mkosi.conf.d/xctl/mkosi.extra/usr/lib/xeeonos/assistant tools/mkiso.sh
+assistant xctl/crates/xctl-system/src/install.rs xctl/crates/xctl-system/src/install/ xctl/crates/xctl-system/src/setup.rs xctl/crates/xctl-system/src/recovery.rs xctl/crates/xctl-system/src/encryption.rs
+secureboot tools/ci/secureboot.sh xctl/crates/xctl-system/src/bootmenu.rs tools/secureboot.sh xctl/crates/xctl-core/src/secureboot.rs
+secureboot xctl/crates/xctl-system/src/encryption.rs xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-update/src/delta.rs
+iso-install tools/ci/iso-install.sh xctl/crates/xctl-system/src/bootmenu.rs tools/mkiso.sh mkosi.profiles/live/ xctl/crates/xctl-system/src/install.rs xctl/crates/xctl-system/src/setup.rs xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-fetch/src/oci.rs xctl/crates/xctl-fetch/src/manifest.rs
 iso-alongside tools/ci/iso-alongside.sh tools/mkiso.sh mkosi.profiles/live/ xctl/crates/xctl-system/src/install.rs

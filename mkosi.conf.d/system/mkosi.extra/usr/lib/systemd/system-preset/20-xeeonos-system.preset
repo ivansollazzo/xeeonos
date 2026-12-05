@@ -1,5 +1,7 @@
 # Services of the installed system (not of the live ISO), enabled by default.
 enable xeeonos-firewall.service
+# The boot menu: loader.conf as XeeonOS wants it (docs/boot-menu.md).
+enable xeeonos-boot-menu.service
 enable xeeonos-update-check.timer
 enable xeeonos-scrub.timer
 # Disk health (Btrfs errors, SMART), daily.
@@ -13,3 +15,7 @@ enable fwupd-refresh.timer
 # A newer systemd-boot in /usr (signed, see docs/secure-boot.md) is copied to
 # the boot partition at the next start.
 enable systemd-boot-update.service
+# The boot screen: its bar fills up when the start is over, and it knows the
+# language of the system (docs/branding.md).
+enable xeeonos-boot-done.service
+enable xeeonos-boot-language.service

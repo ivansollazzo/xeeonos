@@ -8,6 +8,15 @@
 #   xeeonos_<v>.manifest                         list of packages (if built)
 #   SHA256SUMS, SHA256SUMS.gpg                   manifest + detached signature
 #
+# and, for delta updates (tools/mkdelta, docs/updates.md), the same /usr
+# image cut into chunks, with a signed manifest of its own (builds before
+# delta updates download every file SHA256SUMS lists: they must not see
+# these):
+#
+#   xeeonos_<v>.usr-x86-64.<uuid>.raw.chunks        the chunks, compressed
+#   xeeonos_<v>.usr-x86-64.<uuid>.raw.chunks-index  their list
+#   SHA256SUMS.delta, SHA256SUMS.delta.gpg
+#
 # Usage: tools/mkupdate.sh <mkosi output dir> <version> <update dir>
 # Env:   SIGNING_KEY  GnuPG key (id or fingerprint) used to sign SHA256SUMS,
 #                     from the default GnuPG home (or GNUPGHOME). Without it
@@ -28,11 +37,28 @@ for part in "$src/xeeonos_$version".usr-x86-64.*.raw "$src/xeeonos_$version".usr
     zstd --quiet --force -T0 -19 --long=27 "$part" -o "$out/$(basename "$part").zst"
 done
 
+# The chunks of /usr (not of its verity partition: it is small and changes
+# whole).
+mkdelta=$(dirname "$0")/mkdelta
+cargo build --quiet --release --locked --manifest-path "$mkdelta/Cargo.toml"
+"$mkdelta/target/release/mkdelta" "$(echo "$src/xeeonos_$version".usr-x86-64.*.raw)" "$out"
+(cd "$out" && sha256sum -- xeeonos_*.chunks xeeonos_*.chunks-index > SHA256SUMS.delta)
+
 # (With the optional extensions built for the CI, and their manifests.)
-(cd "$out" && shopt -s nullglob && sha256sum -- xeeonos_* ./*.conf | sed 's, \./, ,' > SHA256SUMS)
+(
+    cd "$out"
+    shopt -s nullglob
+    files=()
+    for f in xeeonos_* ./*.conf; do
+        [[ $f == *.chunks || $f == *.chunks-index ]] || files+=("$f")
+    done
+    sha256sum -- "${files[@]}" | sed 's, \./, ,' > SHA256SUMS
+)
 if [[ -n ${SIGNING_KEY:-} ]]; then
-    gpg --batch --yes --local-user "$SIGNING_KEY" --detach-sign \
-        --output "$out/SHA256SUMS.gpg" "$out/SHA256SUMS"
+    for manifest in SHA256SUMS SHA256SUMS.delta; do
+        gpg --batch --yes --local-user "$SIGNING_KEY" --detach-sign \
+            --output "$out/$manifest.gpg" "$out/$manifest"
+    done
 else
     echo "warning: SIGNING_KEY not set, update left unsigned" >&2
 fi

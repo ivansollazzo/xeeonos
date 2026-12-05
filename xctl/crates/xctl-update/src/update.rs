@@ -5,6 +5,8 @@
 //!   xeeonos_<v>.efi                              kernel (UKI)
 //!   xeeonos_<v>.usr-x86-64.<uuid>.raw.zst         /usr partition
 //!   xeeonos_<v>.usr-x86-64-verity.<uuid>.raw.zst  its dm-verity hash tree
+//!   xeeonos_<v>.usr-x86-64.<uuid>.raw.chunks(-index)  the same /usr in
+//!                                                 chunks, for delta updates
 //!   xeeonos_<v>.<name>.xext                       optional extensions (xctl extensions)
 //!   SHA256SUMS, SHA256SUMS.gpg                    manifest + signature
 //!
@@ -31,8 +33,18 @@ pub use xctl_fetch::manifest::{
     Cleanup, Source, check_hashes, download_with, fetch_files, fetch_manifest, is_plain_file_name,
     manifest_files, newest_version, versions_in,
 };
+use xctl_fetch::progress;
 
 pub fn run(args: &[String]) -> Result<()> {
+    let result = run_update(args);
+    // The app "Aggiornamento XeeonOS" shows the error (xctl-fetch progress).
+    if let Err(e) = &result {
+        progress::status("failed", None, &e.to_string());
+    }
+    result
+}
+
+fn run_update(args: &[String]) -> Result<()> {
     // Parse the options.
     let mut from = None;
     let mut check = false;
@@ -50,6 +62,9 @@ pub fn run(args: &[String]) -> Result<()> {
             }
             "--check" => check = true,
             "--extensions" => extensions = true,
+            "--set-check-interval" => {
+                return crate::interval::set(it.next().map(String::as_str));
+            }
             "--keyring" => keyrings.push(PathBuf::from(
                 it.next().ok_or_else(|| err("--keyring needs a file"))?,
             )),
@@ -106,6 +121,7 @@ pub fn run(args: &[String]) -> Result<()> {
     let _cleanup = Cleanup(cache);
 
     // First only the signed manifest: it says which version the source has.
+    progress::status("check", None, "");
     fetch_manifest(&source, cache, &keyrings)?;
     let names = manifest_files(&fs::read_to_string(cache.join("SHA256SUMS"))?)?;
     let new = versions_in(&names)
@@ -116,10 +132,12 @@ pub fn run(args: &[String]) -> Result<()> {
     set_available(None);
     match compare(&new, &current) {
         Ordering::Equal => {
+            progress::status("up-to-date", Some(&current), "");
             println!("XeeonOS {current} is up to date.");
             return Ok(());
         }
         Ordering::Less => {
+            progress::status("up-to-date", Some(&current), "");
             println!(
                 "The source has XeeonOS {new}, older than the running {current}: nothing to do."
             );
@@ -151,6 +169,7 @@ pub fn run(args: &[String]) -> Result<()> {
     // ext), published by the extensions' repository for every version (or,
     // with --from, in the same source). If one is not published yet, wait:
     // install nothing now, so the system does not lose it.
+    progress::status("download", Some(&new), "");
     let wanted = crate::ext::enabled_optional();
     let ext_dir = cache.join("extensions");
     let mut ext_files = Vec::new();
@@ -172,6 +191,7 @@ pub fn run(args: &[String]) -> Result<()> {
             }
         }
         if !missing.is_empty() {
+            progress::status("waiting", Some(&new), &missing.join(", "));
             println!(
                 "XeeonOS {new} is out, but the extension(s) {} turned on here are not \
                  published for it yet (they are built right after every version): \
@@ -186,16 +206,26 @@ pub fn run(args: &[String]) -> Result<()> {
     }
 
     // Only now the large files of the system (not the extensions published
-    // with it, nor the package list for building them).
-    let names: Vec<String> = names
-        .into_iter()
+    // with it, nor the package list for building them, nor the chunks for
+    // delta updates). The /usr image, if possible, only in the parts this
+    // computer does not have yet (crate::delta); otherwise whole.
+    let mut files: Vec<String> = names
+        .iter()
         .filter(|file| {
             crate::ext::extension_of(file).is_none()
                 && !file.ends_with(".pkgdb.tar.zst")
                 && !file.ends_with(".build.txt")
+                && !file.ends_with(".chunks")
+                && !file.ends_with(".chunks-index")
         })
+        .cloned()
         .collect();
-    fetch_files(&source, cache, &names)?;
+    if let Some(whole) = crate::delta::rebuild(&source, cache, &names, &new, &keyrings) {
+        files.retain(|f| *f != whole);
+    }
+    progress::status("download", Some(&new), "");
+    fetch_files(&source, cache, &files)?;
+    progress::status("verify", Some(&new), "");
     check_hashes(cache)?;
     // The copy of a turned-off version still on the disk may be damaged:
     // it is written again from the verified download, never reused.
@@ -208,6 +238,10 @@ pub fn run(args: &[String]) -> Result<()> {
         Ok(name) => println!("Snapshot of the data: {name}"),
         Err(e) => println!("No snapshot of the data: {e}"),
     }
+    progress::status("install", Some(&new), "");
+    // The version kept for rollback (out of the boot menu) uses the /usr
+    // slot the new one goes into: its kernel goes too.
+    boot::drop_parked(&boot::esp())?;
     println!("Installing XeeonOS {new} (running: {current})...");
     // The files were verified above against the signed manifest.
     run_program(config::SYSUPDATE, &["update", &new])?;
@@ -220,6 +254,9 @@ pub fn run(args: &[String]) -> Result<()> {
         let keep: Vec<String> = entries.into_iter().map(|e| e.version).collect();
         crate::ext::prune(&keep);
     }
+    // The extensions of the new version are installed with it.
+    crate::ext::set_update_note(&[]);
+    progress::status("done", Some(&new), "");
     println!("XeeonOS {new} is installed. Restart to start using it.");
     Ok(())
 }
@@ -259,7 +296,7 @@ fn forget(version: &str) -> Result<()> {
     let esp = boot::esp();
     for entry in boot::entries(&esp)? {
         if entry.version == version {
-            fs::remove_file(esp.join("EFI/Linux").join(&entry.file))?;
+            fs::remove_file(entry.path(&esp))?;
         }
     }
     let label = format!("xeeonos_{version}");
@@ -316,7 +353,7 @@ fn check_boot_space(dir: &Path, new: &str, current: &str) -> Result<()> {
         .ok_or_else(|| err(format!("cannot read the free space of {}", esp.display())))?;
     for entry in boot::entries(&esp)? {
         if entry.version != current
-            && let Ok(meta) = fs::metadata(esp.join("EFI/Linux").join(&entry.file))
+            && let Ok(meta) = fs::metadata(entry.path(&esp))
         {
             free += meta.len();
         }

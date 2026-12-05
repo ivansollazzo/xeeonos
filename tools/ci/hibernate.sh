@@ -10,6 +10,20 @@ source "$(dirname "$0")/common.sh"
 fresh_disk
 vars=(--efivars out/vars.fd)
 
+# Suspend, then hibernate (xctl power, docs/power.md): "Suspend" goes through
+# xctl, which picks suspend-then-hibernate after 3 hours by default, and
+# only suspend when the delay is 0. (QEMU cannot suspend: the choice is
+# checked, the hibernation itself below.)
+tools/boot-test.sh "${vars[@]}" \
+    --run "/bin/sh -c 'xctl power | sed s,^,POWER-,; systemctl cat systemd-suspend.service | grep -q xctl.power && echo SUSPEND-VIA-XCTL; xctl power --suspend --dry-run | sed s,^,DEFAULT-,; xctl power --set-hibernate-delay 5; systemd-analyze cat-config systemd/sleep.conf | grep HibernateDelaySec | tail -n1 | sed s,^,DELAY-,; xctl power --set-hibernate-delay 0; xctl power --suspend --dry-run | sed s,^,OFF-,; xctl power --set-hibernate-delay 3; xctl power | sed s,^,BACK-,'" \
+    --expect "POWER-Suspend: suspend, then hibernate after 3 hours" \
+    --expect "SUSPEND-VIA-XCTL" \
+    --expect "DEFAULT-suspend-then-hibernate" \
+    --expect "DELAY-HibernateDelaySec=5h" \
+    --expect "OFF-suspend" \
+    --expect "BACK-Suspend: suspend, then hibernate after 3 hours" \
+    out/disk.raw out/serial-hibernate-0-power.log
+
 tools/boot-test.sh "${vars[@]}" \
     --run "/bin/sh -c 'echo alive > /dev/shm/session; echo HIBERNATING; systemctl hibernate; sleep 5; cat /dev/shm/session | sed s,^,RESUMED-,; xctl status --check'" \
     --expect "HIBERNATING" \

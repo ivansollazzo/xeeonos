@@ -1,0 +1,9 @@
+# Restart into Recovery once (`xctl recovery --yes`), from the menu of the
+# app XeeonOS Updates (polkit decides who may). See docs/recovery.md.
+[Unit]
+Description=Restart into XeeonOS Recovery
+Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/recovery.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/xctl recovery --yes

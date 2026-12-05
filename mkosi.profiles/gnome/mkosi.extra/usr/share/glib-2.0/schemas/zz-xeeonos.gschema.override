@@ -2,10 +2,10 @@
 # Overrides are read in name order: "zz-" comes after the packages' own, so
 # these win.
 
-# No Arch Linux logo on the login screen (the gdm package sets one). The
-# XeeonOS logo goes here once there is one.
+# The XeeonOS logo at the bottom of the login screen (in place of the Arch
+# Linux one that the gdm package sets).
 [org.gnome.login-screen]
-logo=''
+logo='/usr/share/pixmaps/xeeonos-logo-light.svg'
 
 # "Log Out" in the system menu also with a single user (GNOME hides it then).
 [org.gnome.shell]

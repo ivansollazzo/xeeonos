@@ -119,7 +119,10 @@ the extensions are laid over `/usr` (`xctl extensions activate`, and when one
 is turned on or off): users (`systemd-sysusers`), device rules, units, and
 the settings of their applications (GSettings schemas, compiled with the
 system's into `/run/xeeonos/gsettings`, where `GSETTINGS_SCHEMA_DIR` points:
-without them GNOME Software or Document Scanner would not start).
+without them GNOME Software or Document Scanner would not start). Their icons
+are found because the system has no index of the hicolor icon theme
+(`icon-theme.cache`): GTK and GNOME Shell read its folders, where the
+extensions' icons are, instead of an index made without them.
 
 An extension from outside: any `systemd-sysext` image whose
 `usr/lib/extension-release.d/extension-release.<name>` says `ID=xeeonos` and

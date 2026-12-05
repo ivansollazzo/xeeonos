@@ -15,6 +15,12 @@ su - test -c 'flatpak remotes --columns=name,options' | sed s,^,USER-,
 su - test -c 'echo $XDG_DATA_DIRS' | sed s,^,DATADIRS-,
 test -x /usr/bin/gnome-software && echo SOFTWARE-present
 find /usr/lib/gnome-software -name '*flatpak*' | sed s,^,BACKEND-,
+# Its icon in the menus and the dock: GTK and GNOME Shell look in the
+# folders of the hicolor theme (no index there: it would leave out the
+# extensions' icons, docs/extensions.md).
+test -e /usr/share/icons/hicolor/icon-theme.cache || echo NO-ICON-INDEX
+icon=$(sed -n 's/^Icon=//p' /usr/share/applications/org.gnome.Software.desktop | head -n1)
+find /usr/share/icons/hicolor -name "$icon.*" | head -n1 | sed s,^,ICON-software-,
 # The default applications (desktop list, extension service): the CI
 # answers "no" at setup (tools/boot-test.sh), so nothing is downloaded.
 grep -c '^\[Flatpak Preinstall ' /usr/share/flatpak/preinstall.d/gnome.preinstall | sed s,^,LIST-,
@@ -35,6 +41,8 @@ tools/boot-test.sh \
     --expect "DATADIRS-.*/var/lib/flatpak/exports/share" \
     --expect "SOFTWARE-present" \
     --expect "BACKEND-.*flatpak" \
+    --expect "NO-ICON-INDEX" \
+    --expect "ICON-software-/usr/share/icons/hicolor/" \
     --expect "LIST-15" \
     --expect "TIMER-link" \
     --expect "PREINSTALL-supported" \

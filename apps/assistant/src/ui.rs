@@ -603,15 +603,16 @@ fn drive(ctx: &Ctx, page: &adw::NavigationPage, tag: &str) {
     let install = ctx.mode == Mode::Install;
     let page = page.downgrade();
     let tag = tag.to_string();
-    glib::timeout_add_local_once(Duration::from_secs(4), move || {
+    // The last page stays a while on the screen first: the test takes its
+    // picture (it looks every 5 seconds).
+    let wait = if tag == "done" { 12 } else { 4 };
+    glib::timeout_add_local_once(Duration::from_secs(wait), move || {
         let Some(page) = page.upgrade() else { return };
         match tag.as_str() {
             // Installed: not "Restart" (the test starts the disk itself).
             "done" if install => {
                 say("ASSISTANT-DRIVE-DONE");
-                // A while on the screen first: the test takes its picture
-                // (it looks every 5 seconds).
-                glib::timeout_add_local_once(Duration::from_secs(10), move || app.quit());
+                app.quit();
                 return;
             }
             "done" => say("ASSISTANT-DRIVE-DONE"),

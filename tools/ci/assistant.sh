@@ -8,9 +8,12 @@
 #   1. the live ISO starts the graphical installer by itself (tty1)
 #   2. the installed system's first boot starts the graphical setup; then it
 #      restarts into Recovery
-#   3. Recovery starts the graphical Recovery (its rows pressed)
+#   3. Recovery starts the graphical Recovery (its rows pressed), without
+#      the first-boot setup and without a password (nobody to ask yet)
 #   4. a whole installation and first-boot setup through the windows
 #      (xeeonos.assistant-drive: the buttons are pressed by themselves)
+#   5. a compositor that never shows the window (xeeonos.assistant-test-hang):
+#      it is stopped and the text version takes over
 source "$(dirname "$0")/common.sh"
 pack_iso
 fresh_disk
@@ -65,8 +68,9 @@ echo "::endgroup::"
 echo "::group::3. The graphical Recovery"
 mapfile -d '' opts < <(shots recovery recovery restore erase encryption)
 tools/boot-test.sh "${vars[@]}" "${tour[@]}" "${opts[@]}" \
-    --run "/bin/sh -c 'grep -qw xeeonos[.]recovery /proc/cmdline && echo IN-RECOVERY; while [ ! -e /run/xeeonos-assistant/tour-done ]; do sleep 2; done; echo RECOVERY-TOUR-FINISHED'" \
+    --run "/bin/sh -c 'grep -qw xeeonos[.]recovery /proc/cmdline && echo IN-RECOVERY; systemctl show -P ConditionResult xeeonos-setup.service | sed s,^,SETUP-RAN-,; while [ ! -e /run/xeeonos-assistant/tour-done ]; do sleep 2; done; echo RECOVERY-TOUR-FINISHED'" \
     --expect "IN-RECOVERY" \
+    --expect "SETUP-RAN-no" \
     --expect "ASSISTANT-STARTED" \
     --expect "ASSISTANT-PAGE restore" \
     --expect "ASSISTANT-PAGE erase" \
@@ -113,4 +117,11 @@ if grep -Eq "ASSISTANT-PAGE (language|keyboard)\b" out/serial-assistant-drive-se
 fi
 check_shots drive
 rm out/target.raw
+echo "::endgroup::"
+
+echo "::group::5. The text version when the graphics do not work"
+tools/boot-test.sh --cmdline "xeeonos.assistant-tour xeeonos.assistant-test-hang" \
+    --expect "no window after 45 s; stopping the graphics" \
+    --expect "ASSISTANT-TEXT-FALLBACK" \
+    "out/xeeonos-$VERSION.iso" out/serial-assistant-fallback.log
 echo "::endgroup::"

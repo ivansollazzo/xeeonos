@@ -22,9 +22,13 @@ login screen:
   under it;
 - **disk password** (encryption on): a lock and a field under the logo, a
   dot for every character typed; under the field, only when needed, "Wrong
-  password. Try again." (red, after a wrong password) or "Caps Lock is on"
+  password. Try again." (red, after a wrong password; the password is asked
+  until it is right) or "Caps Lock is on"
   (grey), in the language of the system;
-- **when the computer shuts down or restarts**: black, nothing else.
+- **when the computer shuts down or restarts**: black, nothing else. A
+  black picture covers the whole screen: Plymouth repaints only what its
+  pictures cover, and without one the screen kept what was there before
+  (the logo of the start, or the login screen).
 
 The theme is a Plymouth "script" (`xeeonos.script`); sizes follow the
 height of the screen. In the initrd it draws on the firmware's framebuffer
@@ -75,10 +79,9 @@ The first checks the command line, that Plymouth runs with the XeeonOS
 theme and that only the logo and the bar are lit (a screenshot:
 tools/ci/check-screen.py); it sets the language to Italian, turns the disk
 password on and checks that the bar is full after
-`xeeonos-boot-done.service`. The second types on the boot screen (QEMU's
+`xeeonos-boot-done.service`; then it starts Plymouth again in shutdown
+mode with the logo still on the screen, and the screen must turn black. The second types on the boot screen (QEMU's
 keyboard): the field with no text under it, a wrong password (red text),
 Caps Lock (grey text), then the right password, and the system starts. The
 test `desktop` checks the logo on the login screen (20-44 pixels high).
-The black screen at shutdown is checked on a real computer: in QEMU the
-screen keeps its last picture when Plymouth takes it over again. The
-screenshots are uploaded with the boot logs (PNG).
+The screenshots are uploaded with the boot logs (PNG).

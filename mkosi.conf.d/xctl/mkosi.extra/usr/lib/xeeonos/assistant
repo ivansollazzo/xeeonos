@@ -98,20 +98,56 @@ fi
 # bus of its own (dbus-run-session): nothing else of the user is needed.
 # The app writes its exit code in $dir/exit (mutter does not pass it on).
 run() {
+    # CI: a compositor that never shows the window (see below).
+    if has xeeonos.assistant-test-hang; then
+        sleep 600
+        return 1
+    fi
     dbus-run-session -- mutter --wayland --display-server -- \
         /usr/bin/xeeonos-assistant "--$mode" $tour
 }
+# When the graphics cannot work, the text version takes over:
+# - mutter or the app cannot start (no usable screen, no login session, a
+#   missing library): they end at once, without the window ($dir/started,
+#   written by the app when its window is on the screen);
+# - they start but no window comes (a driver that hangs): after $wait_s
+#   seconds they are stopped;
+# - the app ends with an error after starting (below).
+# logind gives the console back to text (keyboard, screen) when mutter ends,
+# even if it crashed.
+wait_s=45
+run_watched() {
+    run &
+    pid=$!
+    i=0
+    while kill -0 "$pid" 2>/dev/null; do
+        if [ ! -e "$dir/started" ] && [ "$i" -ge "$wait_s" ]; then
+            echo "XeeonOS Assistant: no window after $wait_s s; stopping the graphics." >&2
+            pkill -TERM -P "$pid"
+            kill "$pid" 2>/dev/null
+            sleep 2
+            pkill -KILL -P "$pid"
+            kill -KILL "$pid" 2>/dev/null
+            break
+        fi
+        sleep 1
+        i=$((i + 1))
+    done
+    wait "$pid"
+}
 if [ -n "$tour" ]; then
     {
-        run
+        run_watched
         echo "XeeonOS Assistant ($mode): ended with code $(cat "$dir/exit" 2>/dev/null)"
+        # Nobody to answer the text version in a test: only say it.
+        [ -e "$dir/started" ] || echo "ASSISTANT-TEXT-FALLBACK"
     } 2>&1 | serial
     touch "$dir/tour-done"
     [ "$mode" = install ] && systemctl poweroff
     exit 0
 fi
 # Its messages in a log, to read from a shell if something goes wrong.
-run >"$dir/log" 2>&1
+run_watched >"$dir/log" 2>&1
 code=$(cat "$dir/exit" 2>/dev/null || echo 1)
 echo "XeeonOS Assistant ($mode): ended with code $code" >&2
 case $code in

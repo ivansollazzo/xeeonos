@@ -9,10 +9,22 @@ use gtk::glib;
 
 use crate::ui::{self, Rcx};
 
-/// Is there a connection to the Internet?
+/// Is there a connection to the Internet? NetworkManager's own check says
+/// so ("full"; "limited" behind a captive portal); when it cannot tell
+/// ("unknown": no check configured, or not run yet), a connected state with
+/// a route out ("connected", "connected (site only)") counts.
 pub async fn online() -> bool {
-    let (_, out, _) = ui::run(&["nmcli", "-t", "-f", "CONNECTIVITY", "general"]).await;
-    matches!(out.trim(), "full" | "limited")
+    let (_, out, _) = ui::run(&["nmcli", "-t", "-f", "STATE,CONNECTIVITY", "general"]).await;
+    is_online(out.trim())
+}
+
+fn is_online(line: &str) -> bool {
+    let (state, connectivity) = line.rsplit_once(':').unwrap_or((line, ""));
+    match connectivity {
+        "full" | "limited" => true,
+        "none" | "portal" => false,
+        _ => matches!(state, "connected" | "connected (site only)"),
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -271,6 +283,17 @@ async fn join(ctx: &Rcx, w: &Wifi, status: &adw::ActionRow) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn online_states() {
+        assert!(is_online("connected:full"));
+        assert!(is_online("connected:unknown"));
+        assert!(is_online("connected (site only):unknown"));
+        assert!(!is_online("connected (local only):unknown"));
+        assert!(!is_online("connected:none"));
+        assert!(!is_online("disconnected:unknown"));
+        assert!(!is_online("connecting:unknown"));
+    }
 
     #[test]
     fn wifi_list() {

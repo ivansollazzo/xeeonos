@@ -22,14 +22,103 @@ pub fn start(ctx: &Rcx) {
         let info = ui::xctl_json(&["recovery", "--info"])
             .await
             .unwrap_or(Value::Null);
-        ctx.replace(&main_page(&ctx, &info).await);
-        if ctx.tour {
-            tour(&ctx, &info);
+        let accounts: Vec<String> = info["unlock"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|a| a.as_str().map(String::from))
+            .collect();
+        // Like on a Mac: an administrator's password first. Nobody to ask
+        // (before the first-boot setup): Recovery is open.
+        if accounts.is_empty() {
+            ctx.replace(&main_page(&ctx, &info, None).await);
+            if ctx.tour {
+                tour(&ctx, &info);
+            }
+        } else {
+            ctx.replace(&unlock_page(&ctx, info, accounts));
         }
     });
 }
 
-async fn main_page(ctx: &Rcx, info: &Value) -> adw::NavigationPage {
+/// The password of an administrator (or of root, when it has one), checked
+/// by `xctl recovery --unlock`; then the actions.
+fn unlock_page(ctx: &Rcx, info: Value, accounts: Vec<String>) -> adw::NavigationPage {
+    let refs: Vec<&str> = accounts.iter().map(String::as_str).collect();
+    let who = adw::ComboRow::builder()
+        .title(tr("Administrator"))
+        .model(&gtk::StringList::new(&refs))
+        .build();
+    let password = adw::PasswordEntryRow::builder()
+        .title(tr("Password"))
+        .build();
+    let list = ui::boxed_list();
+    if accounts.len() > 1 {
+        list.append(&who);
+    }
+    list.append(&password);
+    let wrong = ui::note(&tr("Wrong password. Try again."));
+    wrong.add_css_class("error");
+    wrong.set_visible(false);
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    body.append(&list);
+    body.append(&wrong);
+    let button = ui::next_button(&tr("Unlock"));
+    button.set_sensitive(false);
+    let b = button.clone();
+    password.connect_changed(move |e| b.set_sensitive(!e.text().is_empty()));
+    let subtitle = if accounts.len() > 1 {
+        tr("Recovery needs the password of an administrator of this computer.")
+    } else {
+        tr("Recovery needs the password of {user}, an administrator of this computer.")
+            .replace("{user}", &accounts[0])
+    };
+    let page = ui::page(
+        ctx,
+        "unlock",
+        None,
+        "Recovery",
+        &subtitle,
+        &body,
+        Some(&button),
+    );
+    let go = {
+        let (ctx, button, password, wrong) =
+            (ctx.clone(), button.clone(), password.clone(), wrong.clone());
+        Rc::new(move || {
+            if !button.is_sensitive() {
+                return;
+            }
+            let user = accounts[who.selected() as usize % accounts.len()].clone();
+            let typed = format!("{}\n", password.text());
+            let (ctx, button, password, wrong, info) = (
+                ctx.clone(),
+                button.clone(),
+                password.clone(),
+                wrong.clone(),
+                info.clone(),
+            );
+            button.set_sensitive(false);
+            glib::spawn_future_local(async move {
+                let (ok, _, _) =
+                    ui::run_stdin(&[XCTL.as_str(), "recovery", "--unlock", &user], &typed).await;
+                if ok {
+                    ctx.replace(&main_page(&ctx, &info, Some(user)).await);
+                } else {
+                    wrong.set_visible(true);
+                    password.set_text("");
+                    password.grab_focus();
+                }
+            });
+        })
+    };
+    let g = go.clone();
+    button.connect_clicked(move |_| g());
+    password.connect_entry_activated(move |_| go());
+    page
+}
+
+async fn main_page(ctx: &Rcx, info: &Value, unlocked: Option<String>) -> adw::NavigationPage {
     let version = info["version"].as_str().unwrap_or("").to_string();
     let previous = info["previous"].as_str().map(String::from);
     let online = net::online().await;
@@ -132,7 +221,23 @@ async fn main_page(ctx: &Rcx, info: &Value) -> adw::NavigationPage {
     password.connect_activated(move |_| c.push(&encryption_page(&c, &e)));
     let c = ctx.clone();
     let admins = info["administrators"].clone();
-    terminal.connect_activated(move |_| terminal_action(&c, &admins));
+    terminal.connect_activated(move |_| terminal_action(&c, &admins, unlocked.as_deref()));
+    // The network can connect after the page appears (Wi-Fi takes a few
+    // seconds), or be changed: its state is read again every 3 seconds.
+    let weak = network.downgrade();
+    glib::timeout_add_seconds_local(3, move || {
+        let Some(row) = weak.upgrade() else {
+            return glib::ControlFlow::Break;
+        };
+        glib::spawn_future_local(async move {
+            row.set_subtitle(&if net::online().await {
+                tr("Connected")
+            } else {
+                tr("Not connected")
+            });
+        });
+        glib::ControlFlow::Continue
+    });
     let c = ctx.clone();
     install.connect_activated(move |_| crate::install::start(&c));
     let c = ctx.clone();
@@ -556,7 +661,20 @@ async fn ask_password(ctx: &Rcx, heading: &str, text: &str, twice: bool) -> Opti
 
 /// A terminal (GNOME Console) with `su` for an administrator: su itself
 /// asks for the password, without root rights, so it cannot be skipped.
-fn terminal_action(ctx: &Rcx, admins: &Value) {
+fn terminal_action(ctx: &Rcx, admins: &Value, unlocked: Option<&str>) {
+    // Recovery was unlocked by an administrator: their terminal, with no
+    // password again.
+    if let Some(user) = unlocked {
+        let ctx = ctx.clone();
+        let user = user.to_string();
+        glib::spawn_future_local(async move {
+            let (ok, _, errors) = ui::run(&["kgx", "--", "su", "--login", &user]).await;
+            if !ok && !errors.trim().is_empty() {
+                ui::message(&ctx, &tr("Terminal"), errors.trim());
+            }
+        });
+        return;
+    }
     let names: Vec<String> = admins
         .as_array()
         .into_iter()

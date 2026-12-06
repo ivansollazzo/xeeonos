@@ -26,6 +26,15 @@ fun scaled(name, height) {
     return image.Scale(Math.Int(image.GetWidth() * height / image.GetHeight()), Math.Int(height));
 }
 
+# Shutting down or restarting: a black picture over the whole screen.
+# Plymouth repaints only what its sprites cover; with no sprite at all the
+# screen kept its last picture (the logo of the start, or the login
+# screen), sometimes for the whole shutdown.
+if (quiet_mode) {
+    blank = Sprite(Image("black.png").Scale(screen_w, screen_h));
+    blank.SetPosition(0, 0, 100);
+}
+
 if (!quiet_mode) {
     logo_image = scaled("logo.png", 48 * u);
     logo = Sprite(logo_image);

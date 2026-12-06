@@ -189,6 +189,8 @@ if [[ -n $disk ]]; then
 fi
 
 pids=()
+# Whatever stops the test, the helpers stop and the work folder goes.
+trap 'kill "${pids[@]}" 2>/dev/null || true; rm -rf "$work"' EXIT
 if [[ -n $tpm_dir ]]; then
     mkdir -p "$tpm_dir"
     swtpm socket --tpm2 --tpmstate dir="$tpm_dir" \
@@ -203,8 +205,26 @@ if [[ -n $tpm_dir ]]; then
 fi
 if [[ -n $http_dir ]]; then
     # (With parts of files, for delta updates.)
-    python3 "$(dirname "$0")/ci/http-server.py" "$http_dir" 8080 >"$work/http.log" 2>&1 &
+    # The server comes with this script (tools/ci/http-server.py): a copy of
+    # boot-test.sh alone (as xeeonos-extensions makes) must bring it too.
+    server="$(dirname "$0")/ci/http-server.py"
+    if [[ ! -f $server ]]; then
+        echo "FAIL: --http needs $server next to boot-test.sh" >&2
+        exit 1
+    fi
+    python3 "$server" "$http_dir" 8080 >"$work/http.log" 2>&1 &
     pids+=($!)
+    # It answers before the machine starts, or the test stops here with its
+    # own error instead of a "could not connect" inside the machine.
+    for (( i = 0; i < 50; i++ )); do
+        curl -s -o /dev/null http://127.0.0.1:8080/ && break
+        sleep 0.1
+    done
+    if ! curl -s -o /dev/null http://127.0.0.1:8080/; then
+        echo "FAIL: the web server for --http did not start:" >&2
+        cat "$work/http.log" >&2
+        exit 1
+    fi
 fi
 
 echo "Booting $image (accel=$accel, ${memory} MiB, timeout ${timeout}s)"
@@ -226,7 +246,6 @@ pids+=("$qemu")
 # stuck boot can be diagnosed from the CI log alone.
 tail -n +1 -f "$log" &
 pids+=($!)
-trap 'kill "${pids[@]}" 2>/dev/null || true; rm -rf "$work"' EXIT
 
 all_found() {
     local p

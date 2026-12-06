@@ -10,8 +10,8 @@
 use xctl_core::{boot, snapshots, ui, util};
 use xctl_extensions::ext;
 use xctl_system::{
-    bootmenu, encryption, firewall, health, install, network, packages, power, recovery, report,
-    setup, ssh, status,
+    bootmenu, encryption, firewall, graphics, health, install, network, packages, power, recovery,
+    report, setup, ssh, status,
 };
 use xctl_update::{channel, update};
 
@@ -151,6 +151,10 @@ Commands:
                          checked daily.)
   report                 Write a report for a bug (versions, disks, logs)
                          to /var/tmp, to attach to it.
+  graphics-wait [--timeout <seconds>]
+                         Wait until the graphics cards have their drivers
+                         (at start, before anything graphical; default 30
+                         seconds at most).
   help                   Show this help.";
 
 fn main() {
@@ -179,6 +183,7 @@ fn main() {
         "snapshots" => snapshots::run_snapshots(rest),
         "health" => health::run_health(rest),
         "report" => report::run_report(rest),
+        "graphics-wait" => graphics::run_graphics_wait(rest),
         "encryption" => match rest.is_empty() {
             true if ui::interactive() => {
                 util::need_root("encryption").and_then(|_| encryption::screen())

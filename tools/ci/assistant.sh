@@ -14,6 +14,9 @@
 #      (xeeonos.assistant-drive: the buttons are pressed by themselves)
 #   5. a compositor that never shows the window (xeeonos.assistant-test-hang):
 #      it is stopped and the text version takes over
+#   6. the live ISO starts quietly, with the boot screen (logo and bar), and
+#      the installer on tty1 waits for the graphics driver (bochs, the VM's
+#      card), which takes the screen over from the firmware's (simpledrm)
 source "$(dirname "$0")/common.sh"
 pack_iso
 fresh_disk
@@ -124,4 +127,26 @@ tools/boot-test.sh --cmdline "xeeonos.assistant-tour xeeonos.assistant-test-hang
     --expect "no window after 45 s; stopping the graphics" \
     --expect "ASSISTANT-TEXT-FALLBACK" \
     "out/xeeonos-$VERSION.iso" out/serial-assistant-fallback.log
+echo "::endgroup::"
+
+echo "::group::6. The boot screen of the live ISO; the installer waits for the graphics driver"
+# (Plymouth owns the console: the answers go straight to the serial port.)
+tools/boot-test.sh --plymouth \
+    --screenshot "LIVE-SHOW-BOOT-SCREEN" out/screen-live-boot.ppm \
+    --run "/bin/sh -c 'exec > /dev/ttyS0 2>&1; \
+grep -q quiet.splash /proc/cmdline && echo LIVE-CMDLINE-SILENT; \
+plymouth --ping && echo LIVE-PLYMOUTH-RUNNING; \
+plymouth-set-default-theme | sed s,^,LIVE-THEME-,; \
+echo LIVE-SHOW-BOOT-SCREEN; sleep 15; \
+systemctl start xeeonos-graphics.service; \
+journalctl -b --no-pager -o cat -u xeeonos-graphics.service | grep ^Graphics: | sed s,^,LIVE-GFX-,; \
+systemctl list-dependencies --after --plain --no-pager getty@tty1.service | grep -q xeeonos-graphics.service && echo LIVE-INSTALLER-AFTER-GRAPHICS; \
+plymouth quit'" \
+    --expect "LIVE-CMDLINE-SILENT" \
+    --expect "LIVE-PLYMOUTH-RUNNING" \
+    --expect "LIVE-THEME-xeeonos" \
+    --expect "LIVE-GFX-Graphics: [0-9a-f:.]+ bochs[-_]drm \\(card[0-9]+\\), ready" \
+    --expect "LIVE-INSTALLER-AFTER-GRAPHICS" \
+    "out/xeeonos-$VERSION.iso" out/serial-assistant-live-boot.log
+python3 tools/ci/check-screen.py out/screen-live-boot.ppm logo
 echo "::endgroup::"

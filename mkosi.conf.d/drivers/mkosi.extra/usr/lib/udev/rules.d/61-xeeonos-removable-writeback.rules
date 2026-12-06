@@ -1,0 +1,25 @@
+# Disks that are unplugged (USB sticks and disks, SD cards, other removable
+# media): at most 64 MiB of data waits in memory to be written to them.
+#
+# Linux keeps what programs write in memory and writes it to the disk
+# later, up to a share of the memory (10-20%: several GB on a computer with
+# a lot of it). On a slow USB stick a copy then "ends" at once, and the real
+# writing happens when the stick is ejected: "Writing data, do not unplug"
+# for minutes. With a small limit for these disks (strict_limit: even when
+# the rest of the system writes little), the copy shows how fast the disk
+# really is, and ejecting is immediate. Internal disks are not limited.
+# See docs/drivers.md.
+ACTION!="add|change", GOTO="xeeonos_writeback_end"
+SUBSYSTEM!="block", GOTO="xeeonos_writeback_end"
+ENV{DEVTYPE}!="disk", GOTO="xeeonos_writeback_end"
+
+ENV{ID_BUS}=="usb", GOTO="xeeonos_writeback_limit"
+ATTR{removable}=="1", GOTO="xeeonos_writeback_limit"
+# SD cards (not the eMMC soldered in some laptops, type "MMC").
+SUBSYSTEMS=="mmc", ATTRS{type}=="SD", GOTO="xeeonos_writeback_limit"
+GOTO="xeeonos_writeback_end"
+
+LABEL="xeeonos_writeback_limit"
+ATTR{bdi/max_bytes}="67108864", ATTR{bdi/strict_limit}="1"
+
+LABEL="xeeonos_writeback_end"

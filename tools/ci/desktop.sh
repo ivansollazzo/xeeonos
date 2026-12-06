@@ -51,6 +51,10 @@ else
     diag gdm-greeter
 fi
 systemctl is-active display-manager.service | sed s,^,GDM-,
+# The login screen waited for the graphics driver (bochs, the VM's card):
+# started on the firmware's screen, it would lose it to the driver.
+journalctl -b --no-pager -o cat -u xeeonos-graphics.service | grep ^Graphics: | sed s,^,GFX-,
+systemctl list-dependencies --after --plain --no-pager gdm.service | grep -q xeeonos-graphics.service && echo GDM-AFTER-GRAPHICS
 localectl status | grep 'X11 Layout' | sed s,^,KB-,
 # Automatic login (a copy of the default file instead of the link).
 rm /etc/gdm
@@ -186,6 +190,8 @@ TIMEOUT=900 tools/boot-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \
     --expect "GDM-active" \
+    --expect "GFX-Graphics: [0-9a-f:.]+ bochs[-_]drm \(card[0-9]+\), ready" \
+    --expect "GDM-AFTER-GRAPHICS" \
     --expect "KB-.*X11 Layout: it" \
     --expect "DESKTOP-[0-9]+ gnome-shell" \
     --expect "SOURCES-.*'xkb', 'it'" \

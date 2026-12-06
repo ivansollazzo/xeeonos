@@ -4,7 +4,17 @@ Every version in the boot menu has a second entry, **Recovery**. It starts
 the same version, but instead of the normal system it shows the Recovery
 menu on the screen: the graphical **XeeonOS Assistant**
 ([assistant.md](assistant.md)) with a desktop module (GNOME), otherwise, or
-without graphics, black and white dialog windows. Both offer the same:
+without graphics, black and white dialog windows.
+
+Like on a Mac, Recovery first asks for the **password of an administrator**
+(a user of the `wheel` group, or root when it has a password): without it,
+anyone at the keyboard could erase everything. When there is none, for
+example right after installing and before the first-boot setup, Recovery is
+open. The first-boot setup never starts in Recovery. A wrong password takes
+two seconds before the next try. (`xctl recovery --unlock <user>` checks a
+password given on standard input, for the graphical Recovery.)
+
+Both offer the same:
 
 1. **Reinstall XeeonOS**: downloads the newest version of your channel and
    installs it next to the running one. Users, files and settings stay.
@@ -15,16 +25,15 @@ without graphics, black and white dialog windows. Both offer the same:
 3. **Network settings**: the same window as in the first-boot setup
    (`xctl network`): choose a Wi-Fi network, or set a wired or Wi-Fi
    connection to automatic (DHCP) or to a manual address; "Advanced" opens
-   `nmtui`. Saved networks already work in Recovery.
+   `nmtui`. Saved networks already work in Recovery; the graphical one shows
+   whether it is connected, read again every 3 seconds.
 4. **Disk password**: turn the disk password on or off
    ([encryption.md](encryption.md)).
    With a TPM and Secure Boot on, also whether the security chip unlocks
    the disk by itself.
-5. **Shell** (graphical: **Terminal**): asks for the name and password of an
-   administrator (a user of the `wheel` group), then opens a shell as that
-   user; `sudo -i` gives root rights. The graphical one opens Console
-   with `su` for the administrator chosen; without an administrator it is
-   not offered.
+5. **Shell** (graphical: **Terminal**): a shell as the administrator who
+   unlocked Recovery, with no password again; `sudo -i` gives root rights.
+   Without an administrator there is no shell.
 6. **Erase everything**: type `ERASE` to confirm. At the restart the data
    partition (users, settings, files: `/etc`, `/var`, `/home`) is erased and
    created again, empty and encrypted without a password; the computer starts as just after installation, with

@@ -32,7 +32,8 @@ starts instead when:
 - the kernel command line has `xeeonos.text`;
 - there is no graphics device (`/dev/dri/card*`), or the app, mutter or
   dbus-run-session are missing (an image without the gnome module);
-- the app does not start, or ends with an error;
+- the app does not start, or ends with an error; or no window appears
+  within 45 seconds (a graphics driver that hangs: mutter is stopped);
 - the person chooses "Use the Text Version" in its power menu (exit code 3);
 - automated tests run a command (`systemd.run=`), or the setup is
   unattended (credential `xeeonos.setup`).

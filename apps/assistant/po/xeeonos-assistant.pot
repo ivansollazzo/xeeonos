@@ -506,6 +506,21 @@ msgstr ""
 msgid "Starting..."
 msgstr ""
 
+msgid "Administrator"
+msgstr ""
+
+msgid "Wrong password. Try again."
+msgstr ""
+
+msgid "Unlock"
+msgstr ""
+
+msgid "Recovery needs the password of an administrator of this computer."
+msgstr ""
+
+msgid "Recovery needs the password of {user}, an administrator of this computer."
+msgstr ""
+
 msgid "Reinstall XeeonOS"
 msgstr ""
 
@@ -651,9 +666,6 @@ msgid "Repeat the password"
 msgstr ""
 
 msgid "There is no administrator on this computer."
-msgstr ""
-
-msgid "Administrator"
 msgstr ""
 
 msgid "The terminal asks for the password of the administrator. In it, sudo -i gives root rights."

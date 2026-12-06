@@ -3,7 +3,8 @@
 #
 # Four boots sharing the UEFI variables: the setup creates a user; the running
 # system asks for Recovery at the next boot only (one-shot boot menu choice);
-# in Recovery, "erase" asks for a factory reset; at the boot after that the
+# in Recovery, only the administrator's password unlocks it (root is locked),
+# and "erase" asks for a factory reset; at the boot after that the
 # data partition is new: the user is gone.
 # (While the test command runs, xeeonos-recovery.target is still being
 # started: it waits for the units it pulls in, the command included. So the
@@ -24,10 +25,19 @@ tools/boot-test.sh "${vars[@]}" \
     --expect "Restarting into Recovery \(xeeonos_${VERSION}\.efi@recovery\)" \
     out/disk.raw out/serial-recovery-1-restart.log
 tools/boot-test.sh "${vars[@]}" \
-    --run "/bin/sh -c 'grep -qw xeeonos[.]recovery /proc/cmdline && echo IN-RECOVERY; systemctl list-jobs --no-legend | grep xeeonos-recovery.target | sed s,^,TARGET-JOB-,; command -v nmtui && echo HAS-NMTUI; xctl recovery erase --yes'" \
+    --run "/bin/sh -c 'grep -qw xeeonos[.]recovery /proc/cmdline && echo IN-RECOVERY; systemctl list-jobs --no-legend | grep xeeonos-recovery.target | sed s,^,TARGET-JOB-,; command -v nmtui && echo HAS-NMTUI; \
+xctl recovery --info | grep -o unlock.:..[a-z]*.. | sed s,^,INFO-,; \
+echo test-password | xctl recovery --unlock test && echo UNLOCK-OK; \
+echo wrong-password | xctl recovery --unlock test || echo UNLOCK-REFUSED; \
+echo test-password | xctl recovery --unlock root || echo ROOT-REFUSED; \
+xctl recovery erase --yes'" \
     --expect "IN-RECOVERY" \
     --expect "TARGET-JOB-.*xeeonos-recovery.target +start" \
     --expect "HAS-NMTUI" \
+    --expect 'INFO-unlock.:..test.]' \
+    --expect "UNLOCK-OK" \
+    --expect "UNLOCK-REFUSED" \
+    --expect "ROOT-REFUSED" \
     --expect "All data will be erased at the restart" \
     out/disk.raw out/serial-recovery-2-erase.log
 tools/boot-test.sh "${vars[@]}" \

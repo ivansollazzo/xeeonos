@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The live ISO boots, installs XeeonOS on a blank disk, and the installed
 # system boots; the network ISO (live only) downloads the system, installs
-# it, and that boots too.
+# it, and that boots too. Last, the ISO kept as a file on a USB stick (as
+# Ventoy does): the installer finds it and installs from it, offline.
 source "$(dirname "$0")/common.sh"
 pack_iso
 
@@ -55,4 +56,31 @@ tools/boot-test.sh \
     --expect "check: sealed system OK" \
     out/target.raw out/serial-installed-net.log
 rm out/target.raw
+echo "::endgroup::"
+
+echo "::group::5. The ISO as a file on a USB stick (Ventoy): found and installed from"
+# Ventoy starts an ISO kept as a file on its stick: no device carries the
+# label XEEONOS. Here the live system starts from a network ISO with another
+# label (so nothing is found by label, and there is no network to download
+# from) and a USB stick (FAT32, as mtools can write it without root) holds
+# the full ISO in a folder: the installer opens it and installs offline.
+ISO_LABEL=XEEONOS_OTHER tools/mkiso.sh "build/live/xeeonos_$VERSION.efi" out/other-label.iso
+iso_kib=$(( ($(stat -c %s "out/xeeonos-$VERSION.iso") + 1023) / 1024 ))
+if (( iso_kib >= 4 * 1024 * 1024 )); then
+    echo "the ISO is 4 GiB or more: it does not fit in a FAT32 file; use exFAT here" >&2
+    exit 1
+fi
+rm -f out/ventoy.raw
+mkfs.fat -C -F 32 -n VENTOY out/ventoy.raw $(( iso_kib + 65536 )) >/dev/null
+mmd -i out/ventoy.raw ::/ISO
+mcopy -i out/ventoy.raw "out/xeeonos-$VERSION.iso" "::/ISO/xeeonos-$VERSION.iso"
+tools/boot-test.sh \
+    --disk out/target.raw \
+    --usb-disk out/ventoy.raw \
+    --run "/bin/sh -c 'test -e /dev/disk/by-label/XEEONOS || echo NO-LABEL; /usr/bin/xctl install-system --disk /dev/vda --yes; sed s,^,MEDIUM-, /run/xeeonos-medium; tail -n 3 /run/xeeonos-install.log | sed s,^,LOG-,'" \
+    --expect "NO-LABEL" \
+    --expect "XeeonOS $VERSION is installed on /dev/vda" \
+    --expect "MEDIUM-iso /dev/sd[a-z]+ /dev/sd[a-z]+ ISO/xeeonos-$VERSION.iso" \
+    out/other-label.iso out/serial-install-ventoy.log
+rm out/target.raw out/ventoy.raw out/other-label.iso
 echo "::endgroup::"

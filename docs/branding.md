@@ -37,6 +37,10 @@ initrd; `UseSimpledrm=1` in `plymouthd.defaults` makes Plymouth use it at
 once instead of waiting for a graphics driver (also at shutdown, which is
 quick).
 
+The live ISO shows the same boot screen (it starts with `quiet splash` and
+`plymouth.ignore-serial-consoles`, since its last console is the serial
+port), until the installer opens.
+
 ### The progress bar
 
 Plymouth cannot know how long a start takes: it guesses from the times of

@@ -40,6 +40,7 @@ mod apply;
 pub mod checks;
 pub mod disks;
 mod editor;
+pub mod medium;
 pub mod plan;
 mod progress;
 
@@ -48,7 +49,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use disks::{Disk, ESP_TYPE, MEDIUM_LABEL, XBOOTLDR_TYPE, human};
+use disks::{Disk, ESP_TYPE, XBOOTLDR_TYPE, human};
 use plan::{ESP_NEEDS_BYTES, MIN_BYTES, Mode, NewBoot, Plan};
 use progress::Progress;
 
@@ -284,6 +285,15 @@ pub fn run_install(args: &[String]) -> Result<()> {
         }
         Err(e) => {
             progress.finish(Some(&e.to_string()));
+            // The log ends with what went wrong (the windows close; this
+            // stays to read, also when no program had written anything).
+            if let Ok(mut log) = fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(INSTALL_LOG)
+            {
+                let _ = writeln!(log, "xctl: the installation stopped: {e}");
+            }
             if std::env::var_os(util::COMMAND_LOG).is_some() {
                 eprintln!("The messages of the installation: {INSTALL_LOG}");
             }
@@ -379,21 +389,19 @@ fn needs_download(a: &Args) -> bool {
 
 /// The version on the installation medium, if it carries one.
 fn medium_version() -> Option<String> {
-    if !medium_has_system() {
-        return None;
-    }
-    let mount = Mount::medium().ok()?;
-    newest_version(&mount.0.join(MEDIUM_DIR)).ok().flatten()
+    let mount = medium::Mount::open().ok()??;
+    newest_version(&mount.path().join(MEDIUM_DIR))
+        .ok()
+        .flatten()
 }
 
+/// The installation medium carries the system (the full ISO), so nothing
+/// needs to be downloaded.
 fn medium_has_system() -> bool {
-    // In Recovery there is usually no installation medium: do not wait for one.
-    if boot::in_recovery() && !Path::new("/dev/disk/by-label").join(MEDIUM_LABEL).exists() {
-        return false;
-    }
-    Mount::medium()
-        .map(|m| m.0.join(MEDIUM_DIR).join("SHA256SUMS").exists())
-        .unwrap_or(false)
+    medium::Mount::open()
+        .ok()
+        .flatten()
+        .is_some_and(|m| m.path().join(MEDIUM_DIR).join("SHA256SUMS").exists())
 }
 
 /// Install, following the plan. Returns the message for the end.
@@ -416,21 +424,20 @@ fn install(
             fetch_system(&source, &download, &a.keyrings, progress)?;
             (download.clone(), None)
         }
-        None if !medium_has_system() && boot::in_recovery() => {
-            // In Recovery: the newest version of the channel this system follows.
-            progress.step("download", "Downloading XeeonOS (about 2 GB)...");
-            fetch_system(&channel_source()?, &download, &a.keyrings, progress)?;
-            (download.clone(), None)
-        }
         None => {
-            let mount = Mount::medium()?;
-            let on_medium = mount.0.join(MEDIUM_DIR);
-            if on_medium.join("SHA256SUMS").exists() {
-                (on_medium, Some(mount))
-            } else {
-                progress.step("download", "Downloading XeeonOS (about 2 GB)...");
-                fetch_system(&channel_source()?, &download, &a.keyrings, progress)?;
-                (download.clone(), Some(mount))
+            // The full ISO's files; without them (the network ISO, Recovery,
+            // or no medium found at all), the newest version of the channel.
+            let mount = medium::Mount::open()?;
+            match mount {
+                Some(m) if m.path().join(MEDIUM_DIR).join("SHA256SUMS").exists() => {
+                    (m.path().join(MEDIUM_DIR), Some(m))
+                }
+                _ => {
+                    drop(mount);
+                    progress.step("download", "Downloading XeeonOS (about 2 GB)...");
+                    fetch_system(&channel_source()?, &download, &a.keyrings, progress)?;
+                    (download.clone(), None)
+                }
             }
         }
     };
@@ -985,42 +992,6 @@ impl Drop for Mounted {
 /// running installed system (it would erase the disk it is running from).
 fn installer_allowed() -> bool {
     Path::new(config::LIVE_MARKER).exists() || boot::in_recovery()
-}
-
-/// The live medium, mounted read-only for as long as this value lives.
-struct Mount(PathBuf);
-
-impl Mount {
-    fn medium() -> Result<Mount> {
-        let dev = Path::new("/dev/disk/by-label").join(MEDIUM_LABEL);
-        // Early in the boot, udev may not have named the disks yet: wait
-        // for it, and give a slow drive (USB, DVD) up to 30 seconds.
-        let _ = run("udevadm", &["settle", "--timeout=30"]);
-        for _ in 0..30 {
-            if dev.exists() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_secs(1));
-        }
-        if !dev.exists() {
-            return Err(err(
-                "the XeeonOS installation medium was not found; use --from <directory>",
-            ));
-        }
-        let dir = PathBuf::from("/run/xctl-medium");
-        fs::create_dir_all(&dir)?;
-        run(
-            "mount",
-            &["-o", "ro", &dev.to_string_lossy(), &dir.to_string_lossy()],
-        )?;
-        Ok(Mount(dir))
-    }
-}
-
-impl Drop for Mount {
-    fn drop(&mut self) {
-        let _ = run("umount", &[&self.0.to_string_lossy()]);
-    }
 }
 
 #[cfg(test)]

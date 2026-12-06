@@ -11,6 +11,16 @@ There are two ISOs (see [updates.md](updates.md)):
   settings (Wi-Fi). The download (about 2 GB) is kept in memory until the
   installation is done.
 
+The ISO can be written onto a USB stick as it is (dd, Etcher, GNOME Disks:
+its file system is labeled `XEEONOS`), burnt to a DVD, or kept as a file
+on a stick that starts many ISOs (Ventoy): then no device carries the
+label, and the installer looks for the ISO file (any name ending in `.iso`,
+up to three folders deep) on the USB and removable disks and opens the one
+whose volume is labeled `XEEONOS`. The medium is looked for once (the
+answer is kept in `/run/xeeonos-medium`); without one, the system is
+downloaded from the channel, as with the network ISO. The stick holding the
+medium is never offered as a disk to install on.
+
 ## The graphical installer
 
 Started from the ISO, the computer opens the **XeeonOS Assistant**
@@ -37,6 +47,11 @@ typed. Its pages:
    meanwhile.
 10. **Done**: restart. If it fails: try again, show the details, or save the
     log to a USB stick (any FAT, exFAT or NTFS stick other than the ISO).
+
+The installer starts once the graphics card has its driver
+(`xeeonos-graphics.service`, see [drivers.md](drivers.md#graphics-at-start)):
+started on the firmware's screen, it would lose it when the driver takes
+over, and the text version would start instead.
 
 If there is no graphics (no GPU, or the assistant does not start), or
 "Use the Text Version" is chosen in its power menu, the text installer

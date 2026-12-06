@@ -22,6 +22,9 @@
 #   --disk <file>           attach <file> as an extra, blank virtio disk
 #                           (/dev/vda in the live system), created with
 #                           DISK_SIZE if missing: the target of an install
+#   --usb-disk <file>       attach <file> as a USB stick (removable mass
+#                           storage on an xHCI controller), created with
+#                           1 GiB if missing
 #   --setup <file>          run the first-boot setup unattended, with the
 #                           answers in <file> (credential xeeonos.setup);
 #                           by default the setup is skipped
@@ -60,6 +63,7 @@ set -euo pipefail
 
 run=""
 disk=""
+usb_disk=""
 setup=""
 first_boot=no
 extra_cmdline=""
@@ -80,6 +84,7 @@ while (( $# )); do
         --credential) credentials+=("$2"); shift 2 ;;
         --http) http_dir=$2; shift 2 ;;
         --disk) disk=$2; shift 2 ;;
+        --usb-disk) usb_disk=$2; shift 2 ;;
         --setup) setup=$2; shift 2 ;;
         --first-boot) first_boot=yes; shift ;;
         --cmdline) extra_cmdline=$2; shift 2 ;;
@@ -162,8 +167,13 @@ case $image in
             run_media
         else
             (( ${#expect[@]} )) || expect=("Reached target.*Multi-User System")
-            # A normal boot, with the extra kernel command line only.
-            [[ -z $extra_cmdline ]] || media+=(-smbios "type=11,value=io.systemd.stub.kernel-cmdline-extra=${extra_cmdline//,/,,}")
+            # A normal boot, with the extra kernel command line only; without
+            # the boot screen (unless --plymouth), and with systemd's messages
+            # on the serial console (the ISO starts quietly).
+            live_cmdline="systemd.show_status=yes"
+            [[ $plymouth == yes ]] || live_cmdline+=" plymouth.enable=0"
+            [[ -z $extra_cmdline ]] || live_cmdline+=" $extra_cmdline"
+            media+=(-smbios "type=11,value=io.systemd.stub.kernel-cmdline-extra=${live_cmdline//,/,,}")
         fi
         ;;
     *.raw)
@@ -186,6 +196,13 @@ if [[ -n $disk ]]; then
     [[ -e $disk ]] || truncate --size="${DISK_SIZE:-24G}" "$disk"
     # detect-zeroes: blocks of zeros written by the installer stay sparse.
     media+=(-drive "if=virtio,format=raw,discard=unmap,detect-zeroes=unmap,file=$disk")
+fi
+
+if [[ -n $usb_disk ]]; then
+    [[ -e $usb_disk ]] || truncate --size=1G "$usb_disk"
+    media+=(-device qemu-xhci,id=xhci
+            -drive "if=none,id=usbstick,format=raw,file=$usb_disk"
+            -device usb-storage,bus=xhci.0,drive=usbstick,removable=on)
 fi
 
 pids=()

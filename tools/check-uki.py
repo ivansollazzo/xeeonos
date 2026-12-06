@@ -10,7 +10,9 @@ one) to fit in the free space the installer asks of an existing EFI System
 Partition (ESP_NEEDS_BYTES in xctl/crates/xctl-system/src/install/plan.rs).
 
 The modules and their firmware are in an uncompressed cpio archive that
-mkosi appends to the initrd, so their paths can be read as they are.
+mkosi appends to the initrd, so their entries (newc headers, then the path)
+can be read as they are. Only those entry names count: the text of
+modules.order and other lists names every module of the kernel.
 Only for the installed system's UKI: the live ISO's UKI carries the whole
 live system as its initrd (compressed), every driver and firmware included,
 with no switch to a /usr later.
@@ -52,19 +54,26 @@ def main() -> None:
     initrd = section(data, ".initrd")
     print(f"UKI-SIZE {len(data) / MIB:.1f} MiB (initrd {len(initrd) / MIB:.1f} MiB)")
 
+    names = {
+        m.group(1).decode()
+        for m in re.finditer(rb"07070[12][0-9A-Fa-f]{104}(usr/lib/(?:modules|firmware)/[^\0]+)\0", initrd)
+    }
+    modules = {re.sub(r"\.ko(\.(zst|xz|gz))?$", "", n.rsplit("/", 1)[-1]) for n in names if "/kernel/" in n and ".ko" in n}
+    print(f"INITRD-ENTRIES {len(names)} (modules {len(modules)})")
+
     failed = False
     for name in DRIVERS:
-        found = re.search(rb"kernel/drivers/gpu/drm/[^\0]*/" + re.escape(name.encode()) + rb"\.ko", initrd)
+        found = name in modules
         print(f"INITRD-DRIVER-{name} {'yes' if found else 'MISSING'}")
         failed |= not found
     for name in FIRMWARE:
-        count = len(set(re.findall(rb"usr/lib/firmware/" + name.encode() + rb"/[^\0]+", initrd)))
+        count = sum(1 for n in names if n.startswith(f"usr/lib/firmware/{name}/"))
         print(f"INITRD-FIRMWARE-{name} {count} files")
         failed |= count == 0
     for name in ABSENT:
-        found = re.search(rb"/" + name.encode() + rb"\.ko", initrd)
+        found = name in modules
         print(f"INITRD-ABSENT-{name} {'NO, it is there' if found else 'yes'}")
-        failed |= bool(found)
+        failed |= found
     if len(data) > MAX_UKI:
         print(f"UKI-TOO-BIG: over {MAX_UKI // MIB} MiB (see ESP_NEEDS_BYTES)")
         failed = True

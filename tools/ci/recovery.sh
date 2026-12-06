@@ -26,7 +26,7 @@ tools/boot-test.sh "${vars[@]}" \
     out/disk.raw out/serial-recovery-1-restart.log
 tools/boot-test.sh "${vars[@]}" \
     --run "/bin/sh -c 'grep -qw xeeonos[.]recovery /proc/cmdline && echo IN-RECOVERY; systemctl list-jobs --no-legend | grep xeeonos-recovery.target | sed s,^,TARGET-JOB-,; command -v nmtui && echo HAS-NMTUI; \
-xctl recovery --info | tr -d \\\\042 | grep -o unlock:.[a-z,]*. | sed s,^,INFO-,; \
+xctl recovery --info | grep -o unlock.:..[a-z]*.. | sed s,^,INFO-,; \
 echo test-password | xctl recovery --unlock test && echo UNLOCK-OK; \
 echo wrong-password | xctl recovery --unlock test || echo UNLOCK-REFUSED; \
 echo test-password | xctl recovery --unlock root || echo ROOT-REFUSED; \
@@ -34,7 +34,7 @@ xctl recovery erase --yes'" \
     --expect "IN-RECOVERY" \
     --expect "TARGET-JOB-.*xeeonos-recovery.target +start" \
     --expect "HAS-NMTUI" \
-    --expect 'INFO-unlock:\[test\]' \
+    --expect 'INFO-unlock.:..test.]' \
     --expect "UNLOCK-OK" \
     --expect "UNLOCK-REFUSED" \
     --expect "ROOT-REFUSED" \

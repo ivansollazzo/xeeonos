@@ -609,7 +609,9 @@ fn drive(ctx: &Ctx, page: &adw::NavigationPage, tag: &str) {
             // Installed: not "Restart" (the test starts the disk itself).
             "done" if install => {
                 say("ASSISTANT-DRIVE-DONE");
-                app.quit();
+                // A while on the screen first: the test takes its picture
+                // (it looks every 5 seconds).
+                glib::timeout_add_local_once(Duration::from_secs(10), move || app.quit());
                 return;
             }
             "done" => say("ASSISTANT-DRIVE-DONE"),

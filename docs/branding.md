@@ -31,11 +31,14 @@ login screen:
   (the logo of the start, or the login screen).
 
 The theme is a Plymouth "script" (`xeeonos.script`); sizes follow the
-height of the screen. In the initrd it draws on the firmware's framebuffer
-(simpledrm, built into the kernel), so no graphics driver has to be in the
-initrd; `UseSimpledrm=1` in `plymouthd.defaults` makes Plymouth use it at
-once instead of waiting for a graphics driver (also at shutdown, which is
-quick).
+height of the screen. Plymouth waits for the real graphics driver
+(`UseSimpledrm=0`, `DeviceTimeout=5` in `plymouthd.defaults`): the drivers
+of AMD, Intel and virtual machines are in the initrd and are ready in about
+a second. On other cards (NVIDIA) it draws on the firmware's framebuffer
+(simpledrm) after 5 seconds, until the driver loads from `/usr`
+([drivers.md](drivers.md)). It never starts on simpledrm when the real
+driver is coming: moving from one to the other while drawing froze some
+computers.
 
 The live ISO shows the same boot screen (it starts with `quiet splash` and
 `plymouth.ignore-serial-consoles`, since its last console is the serial

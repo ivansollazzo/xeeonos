@@ -25,12 +25,25 @@ for single models such as `thinkpad-t14-amd-touchpad`.
 
 ## Graphics at start
 
-The kernel starts on the screen the firmware set up (simpledrm); the driver
-of the graphics card (amdgpu, i915, xe, nouveau...) loads a few seconds
-later and takes the screen over. Anything graphical started before that
+The drivers of AMD (amdgpu, radeon), Intel (i915, xe) and virtual machines
+(bochs, virtio-gpu, qxl, vmwgfx) are in the initrd, with their firmware:
+the card gets its real driver within the first seconds, before the boot
+screen appears, which then draws with it from the start. Before, the boot
+screen started on the screen the firmware set up (simpledrm) and had to
+move to the real driver while drawing: on some cards (an AMD RX 6800) that
+froze the computer, with a grey screen and three small squares. This makes
+the UKI larger (`tools/ci/base.sh` prints its size and checks the drivers
+and their firmware are in it).
+
+The other cards (NVIDIA: nouveau, or the `nvidia` extension) keep their
+driver in `/usr`: nouveau's firmware is over 100 MB, and the extension
+must be able to keep nouveau from loading, which it could not do inside
+the signed UKI. There the boot screen waits up to 5 seconds for a driver,
+then draws on simpledrm, and the driver takes the screen over a few seconds
+later. Anything graphical started before that
 (the login screen, the first-boot setup, Recovery, the installer of the live
-ISO) loses its screen: a frozen picture, or the text installer instead of
-the graphical one. So `xeeonos-graphics.service` (`xctl graphics-wait`, in
+ISO) would lose its screen: a frozen picture, or the text installer instead
+of the graphical one. So `xeeonos-graphics.service` (`xctl graphics-wait`, in
 every system and in the live ISO) runs first and ends when every graphics
 card has its driver and its screen, or will get none: no driver matches it,
 or the matching one is loaded and did not take it (a card too new for it).

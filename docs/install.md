@@ -79,7 +79,7 @@ installation shows a progress bar. The ways to install:
    a disk that already has another system (Windows, another Linux). The
    other partitions are not changed. It needs at least 24 GiB of free space
    in one piece, and a GPT disk.
-   - If the disk has an EFI System Partition with at least 300 MiB free, the
+   - If the disk has an EFI System Partition with at least 500 MiB free, the
      boot loader and the kernels go there.
    - If it is smaller (Windows makes one of 100 MiB), XeeonOS creates its own
      boot partition (XBOOTLDR, 1 GiB) for the kernels; the EFI System
@@ -107,7 +107,7 @@ the text one (a menu). Nothing is written before the summary.
   its partitions there (`/usr` slot A now, slot B and the encrypted data at
   the first start, which takes all of it).
 - **EFI**: an existing EFI System Partition, or a new one (1 GiB, taken from
-  the space for XeeonOS). If the chosen one has less than 300 MiB free, a
+  the space for XeeonOS). If the chosen one has less than 500 MiB free, a
   boot partition (XBOOTLDR, 1 GiB) is added by itself, also from the space
   for XeeonOS.
 - Free space left over must be under 1 GiB: XeeonOS takes all free space at

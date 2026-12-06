@@ -27,19 +27,20 @@ for single models such as `thinkpad-t14-amd-touchpad`.
 
 The drivers of AMD (amdgpu, radeon), Intel (i915, xe) and virtual machines
 (bochs, virtio-gpu, qxl, vmwgfx) are in the initrd, with their firmware:
-the card gets its real driver within the first seconds, before the boot
-screen appears, which then draws with it from the start. Before, the boot
+the card gets its real driver within the first seconds (amdgpu on an RX
+6800: about 6, a very large module), and the boot screen waits for it
+(black meanwhile) and then draws with it from the start. Before, the boot
 screen started on the screen the firmware set up (simpledrm) and had to
 move to the real driver while drawing: on some cards (an AMD RX 6800) that
 froze the computer, with a grey screen and three small squares. This makes
-the UKI larger (`tools/ci/base.sh` prints its size and checks the drivers
-and their firmware are in it). The live ISO needs none of this: its whole
+the UKI larger (`tools/check-uki.py`, in the build, prints its size and
+checks the drivers and their firmware are in it). The live ISO needs none of this: its whole
 system is its initrd, with every driver and firmware from the start.
 
 The other cards (NVIDIA: nouveau, or the `nvidia` extension) keep their
 driver in `/usr`: nouveau's firmware is over 100 MB, and the extension
 must be able to keep nouveau from loading, which it could not do inside
-the signed UKI. There the boot screen waits up to 5 seconds for a driver,
+the signed UKI. There the boot screen waits up to 10 seconds for a driver,
 then draws on simpledrm, and the driver takes the screen over a few seconds
 later. Anything graphical started before that
 (the login screen, the first-boot setup, Recovery, the installer of the live

@@ -247,7 +247,6 @@ jobs:
         run: |
           tools/retry.sh mkosi $SECUREBOOT --force --profile=live --image-version="$VERSION" build
           mkdir -p out/live
-          python3 tools/check-uki.py --live "mkosi.output/xeeonos_$VERSION.efi"
           mv "mkosi.output/xeeonos_$VERSION.efi" out/live/
           rm -rf mkosi.output
           ls -lhR out/

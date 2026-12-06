@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check what the initrd of a UKI carries for the screen, and its size.
 
-    tools/check-uki.py [--live] <xeeonos_<v>.efi>
+    tools/check-uki.py <xeeonos_<v>.efi>
 
 The graphics drivers of AMD, Intel and virtual machines must be in the
 initrd with their firmware, nouveau must not (docs/drivers.md), and the UKI
@@ -11,8 +11,9 @@ Partition (ESP_NEEDS_BYTES in xctl/crates/xctl-system/src/install/plan.rs).
 
 The modules and their firmware are in an uncompressed cpio archive that
 mkosi appends to the initrd, so their paths can be read as they are.
---live: the UKI of the live ISO, which carries the whole live system and is
-never on an ESP of the installed system: no size limit.
+Only for the installed system's UKI: the live ISO's UKI carries the whole
+live system as its initrd (compressed), every driver and firmware included,
+with no switch to a /usr later.
 """
 
 import re
@@ -46,8 +47,7 @@ def section(data: bytes, wanted: str) -> bytes:
 
 
 def main() -> None:
-    live = "--live" in sys.argv[1:]
-    path = [a for a in sys.argv[1:] if a != "--live"][0]
+    path = sys.argv[1]
     data = open(path, "rb").read()
     initrd = section(data, ".initrd")
     print(f"UKI-SIZE {len(data) / MIB:.1f} MiB (initrd {len(initrd) / MIB:.1f} MiB)")
@@ -65,7 +65,7 @@ def main() -> None:
         found = re.search(rb"/" + name.encode() + rb"\.ko", initrd)
         print(f"INITRD-ABSENT-{name} {'NO, it is there' if found else 'yes'}")
         failed |= bool(found)
-    if not live and len(data) > MAX_UKI:
+    if len(data) > MAX_UKI:
         print(f"UKI-TOO-BIG: over {MAX_UKI // MIB} MiB (see ESP_NEEDS_BYTES)")
         failed = True
     sys.exit(1 if failed else 0)

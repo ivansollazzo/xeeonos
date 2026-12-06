@@ -33,7 +33,8 @@ screen started on the screen the firmware set up (simpledrm) and had to
 move to the real driver while drawing: on some cards (an AMD RX 6800) that
 froze the computer, with a grey screen and three small squares. This makes
 the UKI larger (`tools/ci/base.sh` prints its size and checks the drivers
-and their firmware are in it).
+and their firmware are in it). The live ISO needs none of this: its whole
+system is its initrd, with every driver and firmware from the start.
 
 The other cards (NVIDIA: nouveau, or the `nvidia` extension) keep their
 driver in `/usr`: nouveau's firmware is over 100 MB, and the extension

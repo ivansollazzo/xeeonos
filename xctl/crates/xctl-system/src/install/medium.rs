@@ -132,7 +132,15 @@ fn look(wait: bool) -> Option<Medium> {
 fn look_for_iso_file() -> Option<Medium> {
     let json = output(
         "lsblk",
-        &["--json", "--paths", "--output", "PATH,TYPE,FSTYPE,TRAN,RM"],
+        // --tree: the partitions inside their disk ("children"), which
+        // lsblk only nests with NAME or --tree.
+        &[
+            "--json",
+            "--tree",
+            "--paths",
+            "--output",
+            "PATH,TYPE,FSTYPE,TRAN,RM",
+        ],
     )
     .ok()?;
     let list: Value = serde_json::from_str(&json).ok()?;

@@ -13,6 +13,13 @@
 //! Recovery, which asks its questions itself). `xctl recovery --info`: what
 //! the graphical Recovery shows, as JSON (versions, snapshots, encryption,
 //! administrators).
+//!
+//! Like on a Mac, Recovery first asks for the password of an administrator
+//! (a member of `wheel`, or root when it has a password): otherwise anyone
+//! at the keyboard could erase everything. When there is none (right after
+//! installing, before the first-boot setup), Recovery is open.
+//! `xctl recovery --unlock <user>` checks a password given on standard
+//! input (the graphical Recovery asks it itself).
 
 use std::process::Command;
 
@@ -51,12 +58,28 @@ const ERASE_WORD: &str = "ERASE";
 pub fn run_recovery(args: &[String]) -> Result<()> {
     let mut action = None;
     let mut yes = false;
-    for arg in args {
+    let mut args_iter = args.iter();
+    while let Some(arg) = args_iter.next() {
         match arg.as_str() {
             "--yes" => yes = true,
             "--info" => {
                 println!("{}", info());
                 return Ok(());
+            }
+            "--unlock" => {
+                need_root("recovery --unlock")?;
+                let user = args_iter
+                    .next()
+                    .ok_or_else(|| err("--unlock needs the name of an administrator"))?;
+                let mut password = String::new();
+                std::io::stdin().read_line(&mut password)?;
+                let password = password.trim_end_matches(['\n', '\r']);
+                return if check_password(user, password) {
+                    println!("Unlocked by {user}.");
+                    Ok(())
+                } else {
+                    Err(err("wrong password, or not an administrator"))
+                };
             }
             a if action.is_none() && ACTIONS.iter().any(|(name, _)| *name == a) => {
                 action = Some(a.to_string())
@@ -76,7 +99,7 @@ pub fn run_recovery(args: &[String]) -> Result<()> {
     }
 
     match action {
-        Some(a) => perform(&a, yes),
+        Some(a) => perform(&a, yes, None),
         None => menu(),
     }
 }
@@ -174,6 +197,7 @@ fn parse_loader_entries(data: &[u8]) -> Vec<String> {
 
 /// The interactive menu, shown on the console in Recovery.
 fn menu() -> Result<()> {
+    let unlocked = unlock()?;
     let items: Vec<(String, String)> = ACTIONS
         .iter()
         .map(|(name, text)| (name.to_string(), text.to_string()))
@@ -188,14 +212,59 @@ fn menu() -> Result<()> {
         )?;
         // "Back" has nowhere to go: the menu is the whole of Recovery.
         let Some(name) = chosen else { continue };
-        if let Err(e) = perform(&name, false) {
+        if let Err(e) = perform(&name, false, unlocked.as_deref()) {
             ui::message("Recovery", &format!("It did not work:\n\n{e}"))?;
         }
         last = Some(name);
     }
 }
 
-fn perform(action: &str, yes: bool) -> Result<()> {
+/// Before the menu: the password of an administrator, asked until it is
+/// right (or the computer restarts). Who unlocked it, or None when there is
+/// no administrator (Recovery is open).
+fn unlock() -> Result<Option<String>> {
+    let accounts = unlock_accounts();
+    if accounts.is_empty() {
+        return Ok(None);
+    }
+    let mut items: Vec<(String, String)> =
+        accounts.iter().map(|a| (a.clone(), a.clone())).collect();
+    items.push(("-restart".into(), "Restart the computer".into()));
+    let mut last: Option<String> = None;
+    loop {
+        let text = "Recovery needs the password of an administrator of this computer. \
+                    Who are you?";
+        let user = if accounts.len() == 1 {
+            accounts[0].clone()
+        } else {
+            match ui::menu("Recovery", text, &items, last.as_deref())? {
+                Some(u) if u == "-restart" => {
+                    reboot()?;
+                    continue;
+                }
+                Some(u) => u,
+                None => continue,
+            }
+        };
+        last = Some(user.clone());
+        let Some(password) = ui::password(
+            "Recovery",
+            &format!("The password of {user}, an administrator of this computer:"),
+        )?
+        else {
+            if accounts.len() == 1 && ui::yes_no("Recovery", "Restart the computer?", true)? {
+                reboot()?;
+            }
+            continue;
+        };
+        if check_password(&user, &password) {
+            return Ok(Some(user));
+        }
+        ui::message("Recovery", "Wrong password. Try again.")?;
+    }
+}
+
+fn perform(action: &str, yes: bool, unlocked: Option<&str>) -> Result<()> {
     match action {
         "reinstall" => reinstall(yes),
         "rollback" => {
@@ -210,7 +279,7 @@ fn perform(action: &str, yes: bool) -> Result<()> {
         }
         "restore" => crate::snapshots::screen(),
         "network" => crate::network::screen().map(|_| ()),
-        "shell" => shell(),
+        "shell" => shell(unlocked),
         "encryption" => crate::encryption::screen(),
         "erase" => erase(yes),
         "install" => crate::install::run_install(&[]),
@@ -238,10 +307,15 @@ fn reinstall(yes: bool) -> Result<()> {
     offer_reboot(yes)
 }
 
-/// A root shell, for an administrator: the password of a user in the
-/// `wheel` group is asked by `su` itself, run without root rights so that it
-/// cannot skip the password.
-fn shell() -> Result<()> {
+/// A shell, for an administrator: the one who unlocked Recovery (no
+/// password again), or else the password of a user in the `wheel` group is
+/// asked by `su` itself, run without root rights so that it cannot skip it.
+fn shell(unlocked: Option<&str>) -> Result<()> {
+    if let Some(user) = unlocked {
+        let _ = Command::new("clear").status();
+        println!("Type `sudo -i` for root rights, `exit` to go back to the menu.");
+        return run("su", &["--login", user]);
+    }
     let Some(user) = ui::input(
         "Shell",
         "The name of an administrator (you will be asked for the password):",
@@ -317,6 +391,8 @@ fn info() -> Value {
         "snapshots": crate::snapshots::list().unwrap_or_default(),
         "encryption": {"password": password, "tpm": tpm, "tpm_possible": crate::encryption::tpm_possible()},
         "administrators": administrators(),
+        // Who can unlock Recovery: when nobody, it is open.
+        "unlock": unlock_accounts(),
         "actions": ACTIONS.iter().map(|(name, text)| json!({"name": name, "text": text})).collect::<Vec<_>>(),
     })
 }
@@ -334,6 +410,76 @@ fn administrators() -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// Who can unlock Recovery: the administrators (members of `wheel`) and
+/// root, when they have a password that can be typed (not locked, not
+/// empty).
+fn unlock_accounts() -> Vec<String> {
+    let shadow = std::fs::read_to_string("/etc/shadow").unwrap_or_default();
+    let mut list: Vec<String> = administrators()
+        .into_iter()
+        .filter(|u| password_hash(&shadow, u).is_some())
+        .collect();
+    if password_hash(&shadow, "root").is_some() {
+        list.push("root".into());
+    }
+    list
+}
+
+/// The password hash of `user` in /etc/shadow, if it has a usable one
+/// ("!", "*" and empty mean locked or none).
+fn password_hash(shadow: &str, user: &str) -> Option<String> {
+    shadow
+        .lines()
+        .filter_map(|l| l.split_once(':'))
+        .find(|(name, _)| *name == user)
+        .and_then(|(_, rest)| rest.split(':').next())
+        .filter(|h| h.starts_with('$'))
+        .map(String::from)
+}
+
+#[link(name = "crypt")]
+unsafe extern "C" {
+    /// libxcrypt (part of the system, used by passwd and PAM): the hash of
+    /// `phrase` with the method and salt of `setting`.
+    fn crypt(
+        phrase: *const std::ffi::c_char,
+        setting: *const std::ffi::c_char,
+    ) -> *mut std::ffi::c_char;
+}
+
+/// Is `password` the password of `user`, who may unlock Recovery? A wrong
+/// one takes two seconds, so that guessing is slow.
+fn check_password(user: &str, password: &str) -> bool {
+    let ok = unlock_accounts().iter().any(|a| a == user)
+        && std::fs::read_to_string("/etc/shadow")
+            .ok()
+            .and_then(|shadow| password_hash(&shadow, user))
+            .is_some_and(|hash| hash_matches(password, &hash));
+    if !ok {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+    }
+    ok
+}
+
+fn hash_matches(password: &str, hash: &str) -> bool {
+    let (Ok(phrase), Ok(setting)) = (
+        std::ffi::CString::new(password),
+        std::ffi::CString::new(hash),
+    ) else {
+        return false;
+    };
+    // SAFETY: both are NUL-terminated strings that live across the call;
+    // crypt returns NULL or a NUL-terminated string in its own static
+    // buffer, read before any other call (xctl runs it from one thread).
+    let out = unsafe { crypt(phrase.as_ptr(), setting.as_ptr()) };
+    if out.is_null() {
+        return false;
+    }
+    // SAFETY: see above.
+    let out = unsafe { std::ffi::CStr::from_ptr(out) };
+    out.to_bytes() == hash.as_bytes()
 }
 
 fn offer_reboot(yes: bool) -> Result<()> {
@@ -384,6 +530,28 @@ mod tests {
             recovery_entry(json, &loader).unwrap(),
             "xeeonos_1.0.2.efi@recovery"
         );
+    }
+
+    #[test]
+    fn shadow_hashes() {
+        let shadow =
+            "root:!*:20000::::::\nada:$y$j9T$abc$def:20000:0:99999:7:::\nbob::20000::::::\n";
+        assert_eq!(password_hash(shadow, "root"), None);
+        assert_eq!(
+            password_hash(shadow, "ada").as_deref(),
+            Some("$y$j9T$abc$def")
+        );
+        assert_eq!(password_hash(shadow, "bob"), None);
+        assert_eq!(password_hash(shadow, "carl"), None);
+    }
+
+    #[test]
+    fn crypt_checks() {
+        // SHA-512 crypt of "secret" with salt "saltsalt".
+        let hash = "$6$saltsalt$TVLlQcbpFVof5W3Yz4DTP6gRstiNuHwwTt6GLc1E5n0U0aDehy0S5knV8wiOQSpT0Y77vwPZN.Pq.H91p5hVO1";
+        assert!(hash_matches("secret", hash));
+        assert!(!hash_matches("Secret", hash));
+        assert!(!hash_matches("secret", "!"));
     }
 
     #[test]

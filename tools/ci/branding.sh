@@ -6,13 +6,13 @@
 #    XeeonOS theme and the screen shows the logo and the bar, nothing else.
 #    The system's language becomes Italian (copied to the UEFI variable that
 #    the initrd reads) and the disk password is turned on. When the start is
-#    over (xeeonos-boot-done.service) the progress bar is full.
+#    over (xeeonos-boot-done.service) the progress bar is full. Then the
+#    screen of a shutdown (Plymouth started again in shutdown mode, as
+#    systemd does): all black, though the logo was on the screen before.
 # 2. The initrd asks the disk password on the boot screen: the field with no
 #    text under it; after a wrong password a red text (in Italian); with Caps
 #    Lock on a grey one; with the right password the system starts.
 #
-# The black screen at shutdown is checked on real hardware: in QEMU the
-# screen keeps its last picture when Plymouth takes it over again.
 # While Plymouth runs it owns the console, so the answers go straight to the
 # serial port. plymouth.ignore-serial-consoles: draw on the screen although
 # the console is the serial port (as on a real computer).
@@ -24,6 +24,7 @@ tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
     --cmdline "plymouth.ignore-serial-consoles" \
     --screenshot "SHOW-BOOT-SCREEN" out/screen-boot.ppm \
     --screenshot "SHOW-BAR-FULL" out/screen-bar-full.ppm \
+    --screenshot "SHOW-SHUTDOWN-SCREEN" out/screen-shutdown.ppm \
     --run "/bin/sh -c 'exec > /dev/ttyS0 2>&1; \
 grep -q quiet.splash.loglevel=3 /proc/cmdline && echo CMDLINE-SILENT; \
 sed s,^,PRINTK-, /proc/sys/kernel/printk; \
@@ -34,19 +35,25 @@ localectl set-locale LANG=it_IT.UTF-8; \
 /usr/lib/xeeonos/boot-language | sed s,^,LANG-,; \
 printf test-disk-pw | xctl encryption on --password-stdin > /dev/null && echo PASSWORD-ON; \
 systemctl start xeeonos-boot-done.service; sleep 2; \
-echo SHOW-BAR-FULL; sleep 15; echo SCREENS-DONE'" \
+echo SHOW-BAR-FULL; sleep 15; \
+plymouth quit --retain-splash; while plymouth --ping; do sleep 0.2; done; \
+plymouthd --mode=shutdown --attach-to-session; until plymouth --ping; do sleep 0.2; done; \
+plymouth show-splash && echo SHUTDOWN-SPLASH-SHOWN; sleep 5; \
+echo SHOW-SHUTDOWN-SCREEN; sleep 10; plymouth quit; echo SCREENS-DONE'" \
     --expect "CMDLINE-SILENT" \
     --expect "PRINTK-3\\s" \
     --expect "PLYMOUTH-RUNNING" \
     --expect "THEME-xeeonos" \
     --expect "LANG-Boot screen language: it" \
     --expect "PASSWORD-ON" \
+    --expect "SHUTDOWN-SPLASH-SHOWN" \
     --expect "SCREENS-DONE" \
     --expect "reboot: Power down" \
     out/disk.raw out/serial-branding-1.log
 
 python3 tools/ci/check-screen.py out/screen-boot.ppm logo
 python3 tools/ci/check-screen.py out/screen-bar-full.ppm bar-full
+python3 tools/ci/check-screen.py out/screen-shutdown.ppm black
 
 # Plymouth takes over the console, so nothing of the initrd reaches the
 # serial port while it runs: the steps are timed from the start of the

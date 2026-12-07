@@ -11,7 +11,7 @@ name: Update Arch snapshot
 # there is news or a new major version of an important package, the pull
 # request is a draft: read the news first. Arch supports only whole
 # upgrades: if a snapshot looks risky, do not merge; running this again moves
-# the same pull request (branch arch-snapshot-<branch>) to another date.
+# the same pull request (branch arch-snapshot-testing) to another date.
 #
 # The snapshot is chosen by hand: a date (YYYY/MM/DD), or empty for the
 # newest complete one. Nothing moves the snapshot by itself.
@@ -23,11 +23,6 @@ name: Update Arch snapshot
 on:
   workflow_dispatch:
     inputs:
-      branch:
-        description: Branch to move (new snapshots go to testing)
-        type: choice
-        options: [testing]
-        default: testing
       date:
         description: Snapshot date YYYY/MM/DD (empty = the newest complete one)
         type: string
@@ -42,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.branch }}
+          ref: testing
           persist-credentials: false
 
       - name: Pick the snapshot
@@ -90,7 +85,7 @@ jobs:
         if: env.NEW != env.CURRENT
         env:
           GH_TOKEN: ${{ secrets.XEEONOS_BOT_TOKEN }}
-          BASE: ${{ inputs.branch }}
+          BASE: testing
         run: |
           if [[ -z $GH_TOKEN ]]; then
             echo "::warning::XEEONOS_BOT_TOKEN is not set: no pull request (would move $CURRENT -> $NEW)"

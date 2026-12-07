@@ -61,7 +61,7 @@ version installs nothing. `--check` stops after the version check.
 Most of `/usr` does not change from one version to the next, so `xctl
 update` downloads only what is new (`xctl/crates/xctl-update/src/delta.rs`):
 
-1. The build (`tools/mkupdate.sh` → `tools/mkdelta`) cuts the `/usr` image
+1. The build (`tools/mkupdate.sh` → `mkdelta`, `xctl/crates/mkdelta`) cuts the `/usr` image
    into content-defined chunks (FastCDC, 16 to 256 KiB, 64 KiB on average,
    `xctl/crates/xctl-delta`): the same files give the same chunks even when
    everything around them moved. It publishes every different chunk once,

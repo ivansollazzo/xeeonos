@@ -11,10 +11,8 @@
 #      version, from the same source
 #   3. this build starts from the other slot, the data are there, the
 #      extension works, the seal is intact
-# Needs tools/mkdisk.sh of the repository xeeonos-extensions, in
-# $EXTENSIONS_TOOLS (its stable branch, checked out by the CI).
+# The disk is made by tools/ext/mkdisk.sh.
 source "$(dirname "$0")/common.sh"
-tools=${EXTENSIONS_TOOLS:?EXTENSIONS_TOOLS: the tools/ directory of xeeonos-extensions}
 repo=${XEEONOS_REPOSITORY:-ivansollazzo/xeeonos}
 new=$(dirname "$(find build -name SHA256SUMS -path '*update-system*' -print -quit)")
 [[ -e $new/xeeonos_$VERSION.efi ]] || { echo "no update files of $VERSION in build/" >&2; exit 1; }
@@ -36,7 +34,7 @@ jq -r '.layers[] | "\(.digest) \(.annotations["org.opencontainers.image.title"])
 old=$(find "$old_dir" -name 'xeeonos_*.efi' -printf '%f\n' | sed 's/^xeeonos_//; s/\.efi$//')
 echo "Stable today: XeeonOS $old; this build: XeeonOS $VERSION"
 [[ -e $old_dir/xeeonos_$old.ci-hello.xext ]] || { echo "no ci-hello in $old" >&2; exit 1; }
-WORK=$RUNNER_TEMP "$tools/mkdisk.sh" "$old_dir" "$old" out/disk.raw
+WORK=$RUNNER_TEMP tools/ext/mkdisk.sh "$old_dir" "$old" out/disk.raw
 echo "::endgroup::"
 
 # The new version's files, signed with a throwaway key for step 2.

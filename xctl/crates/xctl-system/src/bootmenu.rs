@@ -191,9 +191,8 @@ fn sync() -> Result<bool> {
         changed = true;
     }
     // Only the running version in the menu (once it started correctly).
-    let os = version::read_os_release(config::OS_RELEASE)?;
-    if let Some(running) = os.get("IMAGE_VERSION") {
-        for v in boot::park(&boot::esp(), running)? {
+    if let Some(running) = version::running() {
+        for v in boot::park(&boot::esp(), &running)? {
             println!("Boot menu: XeeonOS {v} kept for rollback, out of the menu");
             changed = true;
         }

@@ -31,6 +31,14 @@ pub fn parse_os_release(text: &str) -> HashMap<String, String> {
         .collect()
 }
 
+/// The version of the running system (IMAGE_VERSION in os-release), if it
+/// has one.
+pub fn running() -> Option<String> {
+    read_os_release(crate::config::OS_RELEASE)
+        .ok()?
+        .remove("IMAGE_VERSION")
+}
+
 /// The channels, which are also the branches and the tags on the registry:
 /// `testing` (what comes next: new features, new Arch snapshots) and
 /// `stable` (fixed versions, published by hand).
@@ -43,7 +51,6 @@ pub const CHANNELS: [&str; 2] = ["stable", "testing"];
 /// | `26.12-testing.7`        | `testing`      |
 /// | `26.12.2`                | `stable`       |
 /// | `26.11-dev.8`, `-rc.3`   | none           |
-/// | `26.11-experimental.42`  | none (retired) |
 ///
 /// `Option<String>` is Rust's way of saying "maybe a value": `Some(..)` or
 /// `None`. Builds that are not published have no channel.
@@ -74,10 +81,10 @@ fn is_number(s: &str) -> bool {
 }
 
 /// Compare two versions the way people expect: numbers by value, so that
-/// `0.1.0-experimental.12` is newer than `0.1.0-experimental.9`.
+/// `26.12-testing.12` is newer than `26.12-testing.9`.
 ///
-/// First the release (`1.2.0`), then the part after `-`: a release is
-/// newer than its own pre-releases (`1.2.0` > `1.2.0-beta.5`).
+/// First the number (`26.12.3`), then the part after `-`: a stable version
+/// is newer than the builds made for it (`26.12.3` > `26.12.3-rc.5`).
 ///
 /// Each part is cut into runs of digits and runs of other characters; runs
 /// of digits compare as numbers, the rest as text. A part that is a prefix
@@ -93,7 +100,7 @@ pub fn compare(a: &str, b: &str) -> Ordering {
     })
 }
 
-/// `1.2.0-beta.5` -> (`1.2.0`, Some(`beta.5`)).
+/// `26.12.3-rc.5` -> (`26.12.3`, Some(`rc.5`)).
 fn split_pre(v: &str) -> (&str, Option<&str>) {
     match v.split_once('-') {
         Some((release, pre)) => (release, Some(pre)),
@@ -144,7 +151,6 @@ mod tests {
 
     #[test]
     fn channels() {
-        assert_eq!(channel_of("26.11-experimental.42"), None);
         assert_eq!(channel_of("26.12-testing.7").as_deref(), Some("testing"));
         assert_eq!(channel_of("26.12.2").as_deref(), Some("stable"));
         assert_eq!(channel_of("27.1.1").as_deref(), Some("stable"));
@@ -176,38 +182,32 @@ mod tests {
     #[test]
     fn version_order() {
         use Ordering::*;
-        assert_eq!(
-            compare("0.1.0-experimental.12", "0.1.0-experimental.9"),
-            Greater
-        );
-        assert_eq!(
-            compare("0.1.0-experimental.12", "0.1.0-experimental.12"),
-            Equal
-        );
-        assert_eq!(compare("0.1.0-dev.8", "0.1.0-dev.8.1"), Less);
+        assert_eq!(compare("26.12-testing.12", "26.12-testing.9"), Greater);
+        assert_eq!(compare("26.12-testing.12", "26.12-testing.12"), Equal);
+        assert_eq!(compare("26.12-dev.8", "26.12-dev.8.1"), Less);
         assert_eq!(compare("1.10.0", "1.9.9"), Greater);
         assert_eq!(compare("2.0.0", "10.0.0"), Less);
         assert_eq!(compare("26.12.10", "26.12.9"), Greater);
         assert_eq!(compare("27.1.1", "26.12.3"), Greater);
         assert_eq!(compare("26.12-testing.3", "26.11-testing.40"), Greater);
-        // A release is newer than its pre-releases, older than the next ones.
-        assert_eq!(compare("1.1.0", "1.1.0-beta.5"), Greater);
-        assert_eq!(compare("1.1.0-alpha.9", "1.1.0-beta.1"), Less);
-        assert_eq!(compare("1.1.0", "1.1.1-beta.1"), Less);
+        // A stable version is newer than the builds made for it, older than
+        // those made for the next one.
+        assert_eq!(compare("26.12.3", "26.12.3-rc.5"), Greater);
+        assert_eq!(compare("26.12.3", "26.12.4-rc.1"), Less);
         // A pull request to stable builds the next number as -rc.<run>.
         assert_eq!(compare("26.11.2", "26.11.3-rc.5"), Less);
         assert_eq!(compare("26.11.3-rc.5", "26.11.3-rc.5.1"), Less);
         assert_eq!(compare("26.11.3-rc.5", "26.11.3"), Less);
-        assert_eq!(compare("2.0.0-beta.3", "1.1.1-beta.1"), Greater);
+        assert_eq!(compare("27.1.1-rc.3", "26.12.4-rc.9"), Greater);
     }
 
     #[test]
     fn os_release() {
         let m = parse_os_release(
-            "NAME=\"XeeonOS\"\n# comment\nIMAGE_VERSION='0.1.0-dev.1'\nID=xeeonos\n",
+            "NAME=\"XeeonOS\"\n# comment\nIMAGE_VERSION='26.12-dev.1'\nID=xeeonos\n",
         );
         assert_eq!(m["NAME"], "XeeonOS");
-        assert_eq!(m["IMAGE_VERSION"], "0.1.0-dev.1");
+        assert_eq!(m["IMAGE_VERSION"], "26.12-dev.1");
         assert_eq!(m["ID"], "xeeonos");
     }
 }

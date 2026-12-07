@@ -1,9 +1,15 @@
 # Shared by the CI test scripts (sourced).
 set -euo pipefail
 mkdir -p out
-# How long one boot may take. Without KVM on the runner, installing an update
-# of the desktop image (about 2 GB) takes close to five minutes by itself.
-export TIMEOUT=${TIMEOUT:-900}
+# How long one boot may take before the test fails. The CI opens KVM to the
+# runner (.github/actions/vm-tools); without it QEMU emulates the processor
+# and installing an update of the desktop image (about 2 GB) takes close to
+# five minutes by itself.
+if [[ -w /dev/kvm ]]; then
+    export TIMEOUT=${TIMEOUT:-600}
+else
+    export TIMEOUT=${TIMEOUT:-900}
+fi
 
 # A fresh copy of the installed-system disk image in out/disk.raw.
 # (Found wherever it is under build/: newer versions of download-artifact put

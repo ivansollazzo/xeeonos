@@ -85,9 +85,9 @@ msgmerge --update it.po xeeonos-assistant.pot
 ```
 
 (`extract.py` reads Rust strings as Rust does; xgettext would keep the
-spaces after a `\` at the end of a line.) `apps/assistant/build.sh` compiles
+spaces after a `\` at the end of a line.) `apps/build.sh assistant` compiles
 the app and the translations into the image (called by the build scripts of
-the live and gnome modules).
+the live and gnome modules). Both apps are one Cargo workspace (`apps/`).
 
 ## Development
 

@@ -4,10 +4,11 @@ mkosi.cache/
 mkosi.pkgcache/
 mkosi.tools/
 mkosi.workspace/
+mkosi.builddir/
 # build artifacts
 out/
 *.iso
 xctl/target/
+apps/target/
 apps/*/target/
 __pycache__/
-tools/mkdelta/target/

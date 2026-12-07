@@ -21,7 +21,7 @@ use serde_json::Value;
 use crate::manifest::{download_large, download_with, is_plain_file_name};
 use xctl_core::util::{Result, err};
 
-/// A reference like `ghcr.io/ivansollazzo/xeeonos:experimental`, split up.
+/// A reference like `ghcr.io/ivansollazzo/xeeonos:testing`, split up.
 #[derive(Debug, PartialEq)]
 struct Reference {
     registry: String,
@@ -233,10 +233,10 @@ mod tests {
 
     #[test]
     fn tag_pages() {
-        let page = r#"{"name":"a/b","tags":["experimental","0.1.0-experimental.58"]}"#;
+        let page = r#"{"name":"a/b","tags":["testing","26.12-testing.58"]}"#;
         assert_eq!(
             tags_in_page(page).unwrap(),
-            vec!["experimental", "0.1.0-experimental.58"]
+            vec!["testing", "26.12-testing.58"]
         );
         assert!(
             tags_in_page(r#"{"name":"a/b","tags":null}"#)

@@ -1,0 +1,8 @@
+[package]
+name = "xeeonos-apps-common"
+description = "Pieces shared by the XeeonOS apps"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]

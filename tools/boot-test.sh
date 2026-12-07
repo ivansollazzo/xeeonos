@@ -237,8 +237,7 @@ if [[ -n $tpm_dir ]]; then
 fi
 if [[ -n $http_dir ]]; then
     # (With parts of files, for delta updates.)
-    # The server comes with this script (tools/ci/http-server.py): a copy of
-    # boot-test.sh alone (as xeeonos-extensions makes) must bring it too.
+    # The server comes with this script (tools/ci/http-server.py).
     server="$(dirname "$0")/ci/http-server.py"
     if [[ ! -f $server ]]; then
         echo "FAIL: --http needs $server next to boot-test.sh" >&2

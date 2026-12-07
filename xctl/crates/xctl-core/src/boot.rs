@@ -5,7 +5,7 @@
 //! A freshly installed version gets a counter in its name:
 //!
 //! ```text
-//! xeeonos_0.1.0-experimental.43+3-0.efi    3 attempts left, 0 done
+//! xeeonos_26.12-testing.43+3-0.efi       3 attempts left, 0 done
 //! ```
 //!
 //! At every boot of that version, systemd-boot moves one attempt from "left"
@@ -33,7 +33,7 @@ use std::path::{Path, PathBuf};
 
 use crate::config;
 use crate::util::{Result, err, need_root, output_opt};
-use crate::version::{compare, read_os_release};
+use crate::version::compare;
 
 /// One version in the boot menu.
 ///
@@ -249,8 +249,7 @@ pub fn rollback(args: &[String]) -> Result<()> {
     }
     need_root("rollback")?;
 
-    let os = read_os_release(config::OS_RELEASE)?;
-    let current = os.get("IMAGE_VERSION").cloned().unwrap_or_default();
+    let current = crate::version::running().unwrap_or_default();
     let esp = esp();
     let list = entries(&esp)?;
 
@@ -308,13 +307,13 @@ mod tests {
 
     #[test]
     fn parse() {
-        let e = parse_entry("xeeonos_0.1.0-experimental.42.efi").unwrap();
-        assert_eq!(e.version, "0.1.0-experimental.42");
+        let e = parse_entry("xeeonos_26.12-testing.42.efi").unwrap();
+        assert_eq!(e.version, "26.12-testing.42");
         assert_eq!(e.tries_left, None);
         assert!(!e.is_bad());
 
-        let e = parse_entry("xeeonos_0.1.0-experimental.43+2-1.efi").unwrap();
-        assert_eq!(e.version, "0.1.0-experimental.43");
+        let e = parse_entry("xeeonos_26.12-testing.43+2-1.efi").unwrap();
+        assert_eq!(e.version, "26.12-testing.43");
         assert_eq!((e.tries_left, e.tries_done), (Some(2), 1));
 
         let e = parse_entry("xeeonos_1.0.0+0.efi").unwrap();

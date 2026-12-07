@@ -371,8 +371,7 @@ fn erase(yes: bool) -> Result<()> {
 
 /// What the graphical Recovery shows.
 fn info() -> Value {
-    let os = crate::version::read_os_release(crate::config::OS_RELEASE).unwrap_or_default();
-    let current = os.get("IMAGE_VERSION").cloned().unwrap_or_default();
+    let current = crate::version::running().unwrap_or_default();
     let entries = boot::entries(&boot::esp()).unwrap_or_default();
     let previous = boot::previous(&entries, &current)
         .filter(|e| boot::has_usr(&e.version))

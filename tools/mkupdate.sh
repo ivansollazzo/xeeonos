@@ -8,7 +8,7 @@
 #   xeeonos_<v>.manifest                         list of packages (if built)
 #   SHA256SUMS, SHA256SUMS.gpg                   manifest + detached signature
 #
-# and, for delta updates (tools/mkdelta, docs/updates.md), the same /usr
+# and, for delta updates (mkdelta, docs/updates.md), the same /usr
 # image cut into chunks, with a signed manifest of its own (builds before
 # delta updates download every file SHA256SUMS lists: they must not see
 # these):
@@ -39,9 +39,10 @@ done
 
 # The chunks of /usr (not of its verity partition: it is small and changes
 # whole).
-mkdelta=$(dirname "$0")/mkdelta
-cargo build --quiet --release --locked --manifest-path "$mkdelta/Cargo.toml"
-"$mkdelta/target/release/mkdelta" "$(echo "$src/xeeonos_$version".usr-x86-64.*.raw)" "$out"
+# (mkdelta: a crate of the xctl workspace, xctl/crates/mkdelta.)
+xctl=$(dirname "$0")/../xctl
+cargo build --quiet --release --locked -p mkdelta --manifest-path "$xctl/Cargo.toml"
+"$xctl/target/release/mkdelta" "$(echo "$src/xeeonos_$version".usr-x86-64.*.raw)" "$out"
 (cd "$out" && sha256sum -- xeeonos_*.chunks xeeonos_*.chunks-index > SHA256SUMS.delta)
 
 # (With the optional extensions built for the CI, and their manifests.)

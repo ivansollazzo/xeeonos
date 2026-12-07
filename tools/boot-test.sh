@@ -214,7 +214,10 @@ fi
 i8042=""
 if [[ $usb_keyboard == yes ]]; then
     i8042=",i8042=off"
-    media+=(-device qemu-xhci,id=kbdxhci -device usb-kbd,bus=kbdxhci.0)
+    # A fixed PCI slot: in the next free one, it would move the disk
+    # (if=virtio drives are placed after the -device ones), and the boot
+    # entries saved in the UEFI variables would not find it any more.
+    media+=(-device qemu-xhci,id=kbdxhci,addr=0x10 -device usb-kbd,bus=kbdxhci.0)
 fi
 
 pids=()

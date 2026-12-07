@@ -7,8 +7,10 @@
 #    The system's language and keyboard become Italian (copied to the UEFI
 #    variables that the initrd reads) and the disk password is turned on. When the start is
 #    over (xeeonos-boot-done.service) the progress bar is full. Then the
-#    screen of a shutdown (Plymouth started again in shutdown mode, as
-#    systemd does): all black, though the logo was on the screen before.
+#    screen of a restart, with the boot screen's Plymouth still running (as
+#    when GDM misses it): plymouth-reboot.service closes it and a new
+#    Plymouth in reboot mode paints the screen all black, though the logo
+#    was on the screen before.
 # 2. The initrd asks the disk password on the boot screen: the field with no
 #    text under it; after a wrong password a red text (in Italian); with Caps
 #    Lock on a grey one; with the right password the system starts. The
@@ -40,9 +42,11 @@ localectl set-locale LANG=it_IT.UTF-8; localectl set-keymap it; \
 printf test-disk-pw | xctl encryption on --password-stdin > /dev/null && echo PASSWORD-ON; \
 systemctl start xeeonos-boot-done.service; sleep 2; \
 echo SHOW-BAR-FULL; sleep 15; \
-plymouth quit --retain-splash; while plymouth --ping; do sleep 0.2; done; \
-plymouthd --mode=shutdown --attach-to-session; until plymouth --ping; do sleep 0.2; done; \
-plymouth show-splash && echo SHUTDOWN-SPLASH-SHOWN; sleep 5; \
+bootpid=\$(cat /run/plymouth/pid); \
+systemctl start plymouth-reboot.service && echo REBOOT-SPLASH-STARTED; \
+newpid=\$(pidof plymouthd); \
+[ -n \$newpid ] && [ \$newpid != \$bootpid ] && grep -a -q mode=reboot /proc/\$newpid/cmdline && echo REBOOT-MODE-PLYMOUTH; \
+journalctl -b --no-pager -o cat -u plymouth-reboot.service | sed s,^,REBOOT-UNIT-,; sleep 5; \
 echo SHOW-SHUTDOWN-SCREEN; sleep 10; plymouth quit; echo SCREENS-DONE'" \
     --expect "CMDLINE-SILENT" \
     --expect "PRINTK-3\\s" \
@@ -51,7 +55,9 @@ echo SHOW-SHUTDOWN-SCREEN; sleep 10; plymouth quit; echo SCREENS-DONE'" \
     --expect "LANG-Boot screen language: it" \
     --expect "LANG-Boot keyboard: it \(it\)" \
     --expect "PASSWORD-ON" \
-    --expect "SHUTDOWN-SPLASH-SHOWN" \
+    --expect "REBOOT-SPLASH-STARTED" \
+    --expect "REBOOT-MODE-PLYMOUTH" \
+    --expect "REBOOT-UNIT-The boot screen was still running" \
     --expect "SCREENS-DONE" \
     --expect "reboot: Power down" \
     out/disk.raw out/serial-branding-1.log

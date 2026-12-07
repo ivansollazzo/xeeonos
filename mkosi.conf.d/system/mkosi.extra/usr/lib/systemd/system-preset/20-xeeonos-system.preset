@@ -16,6 +16,6 @@ enable fwupd-refresh.timer
 # the boot partition at the next start.
 enable systemd-boot-update.service
 # The boot screen: its bar fills up when the start is over, and it knows the
-# language of the system (docs/branding.md).
+# language and keyboard layout of the system (docs/branding.md).
 enable xeeonos-boot-done.service
 enable xeeonos-boot-language.service

@@ -22,6 +22,10 @@
 #   --disk <file>           attach <file> as an extra, blank virtio disk
 #                           (/dev/vda in the live system), created with
 #                           DISK_SIZE if missing: the target of an install
+#   --usb-keyboard          the keyboard is a USB one (on its own xHCI
+#                           controller) and there is no PS/2 keyboard
+#                           (i8042=off): keys typed with --keys must go
+#                           through the USB drivers, as on most computers
 #   --usb-disk <file>       attach <file> as a USB stick (removable mass
 #                           storage on an xHCI controller), created with
 #                           1 GiB if missing
@@ -64,6 +68,7 @@ set -euo pipefail
 run=""
 disk=""
 usb_disk=""
+usb_keyboard=no
 setup=""
 first_boot=no
 extra_cmdline=""
@@ -85,6 +90,7 @@ while (( $# )); do
         --http) http_dir=$2; shift 2 ;;
         --disk) disk=$2; shift 2 ;;
         --usb-disk) usb_disk=$2; shift 2 ;;
+        --usb-keyboard) usb_keyboard=yes; shift ;;
         --setup) setup=$2; shift 2 ;;
         --first-boot) first_boot=yes; shift ;;
         --cmdline) extra_cmdline=$2; shift 2 ;;
@@ -205,6 +211,12 @@ if [[ -n $usb_disk ]]; then
             -device usb-storage,bus=xhci.0,drive=usbstick,removable=on)
 fi
 
+i8042=""
+if [[ $usb_keyboard == yes ]]; then
+    i8042=",i8042=off"
+    media+=(-device qemu-xhci,id=kbdxhci -device usb-kbd,bus=kbdxhci.0)
+fi
+
 pids=()
 # Whatever stops the test, the helpers stop and the work folder goes.
 trap 'kill "${pids[@]}" 2>/dev/null || true; rm -rf "$work"' EXIT
@@ -249,7 +261,7 @@ echo "Booting $image (accel=$accel, ${memory} MiB, timeout ${timeout}s)"
 smm=""
 [[ $secure_boot == no ]] || smm=",smm=on"
 qemu-system-x86_64 \
-    -machine q35,accel="$accel$smm" "${machine[@]}" -cpu max -smp 2 -m "$memory" \
+    -machine q35,accel="$accel$smm$i8042" "${machine[@]}" -cpu max -smp 2 -m "$memory" \
     -drive if=pflash,format=raw,readonly=on,file="$ovmf_code" \
     -drive if=pflash,format=raw,file="$vars" \
     -nic user,model=virtio-net-pci \

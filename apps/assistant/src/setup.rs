@@ -597,7 +597,7 @@ fn disk_password_page(
     body.append(&pws);
     body.append(&tpm_list);
     body.append(&ui::note(&tr(
-        "It is typed with the US keyboard layout at the start: letters and digits are in the same place as on most keyboards.",
+        "At the start it is typed with the keyboard layout of the system.",
     )));
     let button = ui::next_button(&tr("Next"));
     let page = ui::page(

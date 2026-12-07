@@ -23,6 +23,18 @@ Optional, for some computers (extensions, see
 `thermald` (Intel processors), `tlp` (hand-tuned power saving), and drivers
 for single models such as `thinkpad-t14-amd-touchpad`.
 
+## Keyboards at start
+
+The disk password is typed in the initrd, before `/usr` is open, so the
+drivers of every keyboard are there: the USB controllers (xHCI, EHCI, OHCI,
+UHCI), all HID drivers (USB keyboards, Logitech receivers, Apple keyboards,
+laptops' I2C keyboards), PS/2 and Thunderbolt (keyboards on a dock), as
+Arch's own initramfs does. mkosi's default set has only the USB keyboard
+driver, without the controller it hangs from: on a real computer no USB
+keyboard worked at the password (in the virtual machines of the tests the
+keyboard was PS/2). `tools/check-uki.py`, in the build, checks them, and the
+test `branding` types the password on a USB keyboard alone.
+
 ## Graphics at start
 
 The drivers of AMD (amdgpu, radeon), Intel (i915, xe) and virtual machines

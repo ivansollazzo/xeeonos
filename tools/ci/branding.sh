@@ -4,14 +4,18 @@
 #
 # 1. The kernel command line asks for a silent start, Plymouth runs with the
 #    XeeonOS theme and the screen shows the logo and the bar, nothing else.
-#    The system's language becomes Italian (copied to the UEFI variable that
-#    the initrd reads) and the disk password is turned on. When the start is
+#    The system's language and keyboard become Italian (copied to the UEFI
+#    variables that the initrd reads) and the disk password is turned on. When the start is
 #    over (xeeonos-boot-done.service) the progress bar is full. Then the
 #    screen of a shutdown (Plymouth started again in shutdown mode, as
 #    systemd does): all black, though the logo was on the screen before.
 # 2. The initrd asks the disk password on the boot screen: the field with no
 #    text under it; after a wrong password a red text (in Italian); with Caps
-#    Lock on a grey one; with the right password the system starts.
+#    Lock on a grey one; with the right password the system starts. The
+#    keyboard is a USB one, with no PS/2 keyboard (as on most computers): its
+#    drivers must be in the initrd. The password has a "-", typed with the
+#    Italian layout (the key that is "/" on a US keyboard): the initrd uses
+#    the system's layout.
 #
 # While Plymouth runs it owns the console, so the answers go straight to the
 # serial port. plymouth.ignore-serial-consoles: draw on the screen although
@@ -31,7 +35,7 @@ sed s,^,PRINTK-, /proc/sys/kernel/printk; \
 plymouth --ping && echo PLYMOUTH-RUNNING; \
 plymouth-set-default-theme | sed s,^,THEME-,; \
 echo SHOW-BOOT-SCREEN; sleep 15; \
-localectl set-locale LANG=it_IT.UTF-8; \
+localectl set-locale LANG=it_IT.UTF-8; localectl set-keymap it; \
 /usr/lib/xeeonos/boot-language | sed s,^,LANG-,; \
 printf test-disk-pw | xctl encryption on --password-stdin > /dev/null && echo PASSWORD-ON; \
 systemctl start xeeonos-boot-done.service; sleep 2; \
@@ -45,6 +49,7 @@ echo SHOW-SHUTDOWN-SCREEN; sleep 10; plymouth quit; echo SCREENS-DONE'" \
     --expect "PLYMOUTH-RUNNING" \
     --expect "THEME-xeeonos" \
     --expect "LANG-Boot screen language: it" \
+    --expect "LANG-Boot keyboard: it \(it\)" \
     --expect "PASSWORD-ON" \
     --expect "SHUTDOWN-SPLASH-SHOWN" \
     --expect "SCREENS-DONE" \
@@ -62,7 +67,7 @@ python3 tools/ci/check-screen.py out/screen-shutdown.ppm black
 # disk). The started system then shows what the initrd's
 # xeeonos-plymouth-language.service did.
 asked="BdsDxe: starting Boot"
-tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
+tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd --usb-keyboard \
     --cmdline "plymouth.ignore-serial-consoles systemd.default_device_timeout_sec=300" \
     --wait "$asked" 40 \
     --shot "$asked" out/screen-password.ppm \
@@ -71,13 +76,19 @@ tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
     --shot "$asked" out/screen-password-wrong.ppm \
     --keys "$asked" "caps_lock" \
     --shot "$asked" out/screen-password-caps.ppm \
-    --keys "$asked" "caps_lock t e s t minus d i s k minus p w ret" \
+    --keys "$asked" "caps_lock t e s t slash d i s k slash p w ret" \
     --run "/bin/sh -c 'exec > /dev/ttyS0 2>&1; echo UNLOCKED; \
 ls /sys/firmware/efi/efivars | grep XeeonOS | sed s,^,EFIVAR-,; \
-journalctl -b --no-pager -o cat -u xeeonos-plymouth-language.service | sed s,^,INITRD-,'" \
+grep -q USB.Keyboard /proc/bus/input/devices && echo USB-KEYBOARD; \
+grep -q AT.Translated /proc/bus/input/devices || echo NO-PS2-KEYBOARD; \
+journalctl -b --no-pager -o cat -u xeeonos-plymouth-language.service -u xeeonos-initrd-keymap.service | sed s,^,INITRD-,'" \
     --expect "$asked" \
     --expect "EFIVAR-XeeonOSLanguage-" \
+    --expect "EFIVAR-XeeonOSKeymap-" \
+    --expect "USB-KEYBOARD" \
+    --expect "NO-PS2-KEYBOARD" \
     --expect "INITRD-Boot screen language: it" \
+    --expect "INITRD-Boot keyboard: KEYMAP=it XKBLAYOUT=it" \
     --expect "UNLOCKED" \
     --expect "reboot: Power down" \
     out/disk.raw out/serial-branding-2.log

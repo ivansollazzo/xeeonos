@@ -504,8 +504,7 @@ fn ask_disk_password(a: &mut Answers) -> Result<bool> {
         "Disk password",
         "You chose to protect this disk with a password, asked at every start \
          before anything else.\n\nUse your account password for the disk too?\n\n\
-         (It is typed with the US keyboard layout at the start: letters and \
-         digits are in the same place as on most keyboards.)",
+         (It is typed with the keyboard layout of the system.)",
         false,
     )?;
     if same {

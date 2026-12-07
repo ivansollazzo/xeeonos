@@ -89,8 +89,9 @@ theme and that only the logo and the bar are lit (a screenshot:
 tools/ci/check-screen.py); it sets the language to Italian, turns the disk
 password on and checks that the bar is full after
 `xeeonos-boot-done.service`; then it starts Plymouth again in shutdown
-mode with the logo still on the screen, and the screen must turn black. The second types on the boot screen (QEMU's
-keyboard): the field with no text under it, a wrong password (red text),
+mode with the logo still on the screen, and the screen must turn black. The second types on the boot screen, with a USB keyboard and no PS/2 one,
+and with the Italian layout set in the first start (the password's "-" is
+the key of "/" on a US keyboard): the field with no text under it, a wrong password (red text),
 Caps Lock (grey text), then the right password, and the system starts. The
 test `desktop` checks the logo on the login screen (20-44 pixels high).
 The screenshots are uploaded with the boot logs (PNG).

@@ -22,6 +22,13 @@
 #   --disk <file>           attach <file> as an extra, blank virtio disk
 #                           (/dev/vda in the live system), created with
 #                           DISK_SIZE if missing: the target of an install
+#   --usb-keyboard          the keyboard is a USB one (on its own xHCI
+#                           controller) and there is no PS/2 keyboard
+#                           (i8042=off): keys typed with --keys must go
+#                           through the USB drivers, as on most computers
+#   --usb-disk <file>       attach <file> as a USB stick (removable mass
+#                           storage on an xHCI controller), created with
+#                           1 GiB if missing
 #   --setup <file>          run the first-boot setup unattended, with the
 #                           answers in <file> (credential xeeonos.setup);
 #                           by default the setup is skipped
@@ -60,6 +67,8 @@ set -euo pipefail
 
 run=""
 disk=""
+usb_disk=""
+usb_keyboard=no
 setup=""
 first_boot=no
 extra_cmdline=""
@@ -80,6 +89,8 @@ while (( $# )); do
         --credential) credentials+=("$2"); shift 2 ;;
         --http) http_dir=$2; shift 2 ;;
         --disk) disk=$2; shift 2 ;;
+        --usb-disk) usb_disk=$2; shift 2 ;;
+        --usb-keyboard) usb_keyboard=yes; shift ;;
         --setup) setup=$2; shift 2 ;;
         --first-boot) first_boot=yes; shift ;;
         --cmdline) extra_cmdline=$2; shift 2 ;;
@@ -162,8 +173,13 @@ case $image in
             run_media
         else
             (( ${#expect[@]} )) || expect=("Reached target.*Multi-User System")
-            # A normal boot, with the extra kernel command line only.
-            [[ -z $extra_cmdline ]] || media+=(-smbios "type=11,value=io.systemd.stub.kernel-cmdline-extra=${extra_cmdline//,/,,}")
+            # A normal boot, with the extra kernel command line only; without
+            # the boot screen (unless --plymouth), and with systemd's messages
+            # on the serial console (the ISO starts quietly).
+            live_cmdline="systemd.show_status=yes"
+            [[ $plymouth == yes ]] || live_cmdline+=" plymouth.enable=0"
+            [[ -z $extra_cmdline ]] || live_cmdline+=" $extra_cmdline"
+            media+=(-smbios "type=11,value=io.systemd.stub.kernel-cmdline-extra=${live_cmdline//,/,,}")
         fi
         ;;
     *.raw)
@@ -186,6 +202,22 @@ if [[ -n $disk ]]; then
     [[ -e $disk ]] || truncate --size="${DISK_SIZE:-24G}" "$disk"
     # detect-zeroes: blocks of zeros written by the installer stay sparse.
     media+=(-drive "if=virtio,format=raw,discard=unmap,detect-zeroes=unmap,file=$disk")
+fi
+
+if [[ -n $usb_disk ]]; then
+    [[ -e $usb_disk ]] || truncate --size=1G "$usb_disk"
+    media+=(-device qemu-xhci,id=xhci
+            -drive "if=none,id=usbstick,format=raw,file=$usb_disk"
+            -device usb-storage,bus=xhci.0,drive=usbstick,removable=on)
+fi
+
+i8042=""
+if [[ $usb_keyboard == yes ]]; then
+    i8042=",i8042=off"
+    # A fixed PCI slot: in the next free one, it would move the disk
+    # (if=virtio drives are placed after the -device ones), and the boot
+    # entries saved in the UEFI variables would not find it any more.
+    media+=(-device qemu-xhci,id=kbdxhci,addr=0x10 -device usb-kbd,bus=kbdxhci.0)
 fi
 
 pids=()
@@ -232,7 +264,7 @@ echo "Booting $image (accel=$accel, ${memory} MiB, timeout ${timeout}s)"
 smm=""
 [[ $secure_boot == no ]] || smm=",smm=on"
 qemu-system-x86_64 \
-    -machine q35,accel="$accel$smm" "${machine[@]}" -cpu max -smp 2 -m "$memory" \
+    -machine q35,accel="$accel$smm$i8042" "${machine[@]}" -cpu max -smp 2 -m "$memory" \
     -drive if=pflash,format=raw,readonly=on,file="$ovmf_code" \
     -drive if=pflash,format=raw,file="$vars" \
     -nic user,model=virtio-net-pci \

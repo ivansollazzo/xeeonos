@@ -1,0 +1,21 @@
+#!/bin/bash
+# The keyboard layout of the system, in the initrd (docs/encryption.md): the
+# UEFI variable XeeonOSKeymap holds the lines of the system's
+# /etc/vconsole.conf (KEYMAP=it, XKBLAYOUT=it, ...); they become the
+# initrd's /etc/vconsole.conf before the console (systemd-vconsole-setup)
+# and the boot screen (Plymouth) start. Only those keys, with plain values:
+# anything else in the variable is ignored. Without it: the US layout.
+var=/sys/firmware/efi/efivars/XeeonOSKeymap-583aeff8-76a3-40b0-9a0f-ec4a26907dfb
+# The variable is 4 bytes of attributes, then the text; bash drops the zero
+# bytes, so the first character left is the attribute byte.
+{ data=$(< "$var"); } 2>/dev/null || exit 0
+data=${data:1}
+conf=""
+while IFS= read -r line; do
+    [[ $line =~ ^(KEYMAP|XKBLAYOUT|XKBMODEL|XKBVARIANT|XKBOPTIONS)=[A-Za-z0-9_,:.+-]*$ ]] || continue
+    conf+="$line"$'\n'
+done <<< "$data"
+[[ -n $conf ]] || exit 0
+rm -f /etc/vconsole.conf
+printf '%s' "$conf" > /etc/vconsole.conf
+echo "Boot keyboard: ${conf//$'\n'/ }"

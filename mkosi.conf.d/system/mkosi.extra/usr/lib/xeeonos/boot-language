@@ -1,23 +1,61 @@
 #!/bin/bash
-# Copy the language of the system (/etc/locale.conf) into a UEFI variable,
-# where the boot screen finds it before the disk is open
-# (xeeonos-plymouth-language.service in the initrd). Only the language code
-# ("it" from it_IT.UTF-8); written only when it changes.
+# Copy the language and the keyboard layout of the system into UEFI
+# variables, where the initrd finds them before the disk is open:
+# - XeeonOSLanguage: the language code ("it" from it_IT.UTF-8), for the texts
+#   of the boot screen (xeeonos-plymouth-language.service in the initrd);
+# - XeeonOSKeymap: the keyboard layout, the lines of /etc/vconsole.conf
+#   (KEYMAP=it, XKBLAYOUT=it, ...), so that the disk password is typed with
+#   it (xeeonos-initrd-keymap.service in the initrd).
+# Each is written only when it changes.
 set -eu
-var=/sys/firmware/efi/efivars/XeeonOSLanguage-583aeff8-76a3-40b0-9a0f-ec4a26907dfb
+guid=583aeff8-76a3-40b0-9a0f-ec4a26907dfb
+
+# Write <value> into the UEFI variable <name>, if it is different.
+write_var() {
+    local var=/sys/firmware/efi/efivars/$1-$guid value=$2 current tmp
+    current=$(tail -c +5 "$var" 2>/dev/null || true)
+    [[ $current != "$value" ]] || return 0
+    # Existing variables are immutable files; the new value must be written
+    # in one go: attributes (non-volatile, boot service, runtime access) +
+    # value.
+    chattr -i "$var" 2>/dev/null || true
+    tmp=$(mktemp)
+    printf '\007\000\000\000%s' "$value" > "$tmp"
+    dd if="$tmp" of="$var" bs=4096 status=none
+    rm -f "$tmp"
+}
+
 lang=$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tr -d '"' | tail -n 1)
 lang=${lang%%[_.@]*}
 case $lang in
     [a-z][a-z] | [a-z][a-z][a-z]) ;;
     *) lang=en ;;
 esac
-current=$(tail -c +5 "$var" 2>/dev/null || true)
-[[ $current != "$lang" ]] || exit 0
-# Existing variables are immutable files; the new value must be written in
-# one go: attributes (non-volatile, boot service, runtime access) + value.
-chattr -i "$var" 2>/dev/null || true
-tmp=$(mktemp)
-trap 'rm -f "$tmp"' EXIT
-printf '\007\000\000\000%s' "$lang" > "$tmp"
-dd if="$tmp" of="$var" bs=64 status=none
+write_var XeeonOSLanguage "$lang"
 echo "Boot screen language: $lang"
+
+# The keyboard: the console keymap and its graphical (XKB) equivalent, which
+# the boot screen uses. localectl writes both into vconsole.conf; when only
+# KEYMAP is there, the XKB layout comes from systemd's table, as localectl
+# would do it.
+value() { sed -n "s/^$1=//p" /etc/vconsole.conf 2>/dev/null | tr -d '"' | tail -n 1; }
+keymap=$(value KEYMAP)
+layout=$(value XKBLAYOUT)
+variant=$(value XKBVARIANT)
+model=$(value XKBMODEL)
+options=$(value XKBOPTIONS)
+keymap=${keymap:-us}
+if [[ -z $layout ]]; then
+    read -r layout model variant options < <(awk -v k="$keymap" \
+        '$1 == k { print $2, $3, $4, $5; exit }' /usr/share/systemd/kbd-model-map 2>/dev/null) || true
+    [[ $model != - ]] || model=""
+    [[ $variant != - ]] || variant=""
+    [[ $options != - ]] || options=""
+fi
+keyboard="KEYMAP=$keymap
+XKBLAYOUT=${layout:-us}
+XKBMODEL=$model
+XKBVARIANT=$variant
+XKBOPTIONS=$options"
+write_var XeeonOSKeymap "$keyboard"
+echo "Boot keyboard: $keymap (${layout:-us}${variant:+ $variant})"

@@ -1,0 +1,24 @@
+#!/bin/sh
+# Before the screen of a shutdown or restart: close the boot screen's
+# Plymouth if it is still running (docs/branding.md).
+#
+# GDM closes the boot screen at the login screen, and nothing else does
+# (gdm.service conflicts with plymouth-quit.service). When GDM's own check
+# (`plymouth --ping`) misses Plymouth, the boot screen stays, hidden behind
+# the desktop. At shutdown systemd starts plymouthd in shutdown mode: with
+# another one running it ends at once ("already running"), and the screen
+# of the shutdown comes from the old one, still in boot mode: the logo and
+# the bar instead of black. Only the boot screen is closed (--mode=boot);
+# then the wait (at most 3 s) for it to be gone. --retain-splash: the old
+# picture stays until the new Plymouth paints the screen black, with no
+# text console in between.
+pid=$(cat /run/plymouth/pid 2>/dev/null) || exit 0
+tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q -- '--mode=boot' || exit 0
+echo "The boot screen was still running: closing it"
+plymouth quit --retain-splash
+i=0
+while plymouth --ping 2>/dev/null && [ "$i" -lt 30 ]; do
+    sleep 0.1
+    i=$((i + 1))
+done
+exit 0

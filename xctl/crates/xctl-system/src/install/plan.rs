@@ -39,8 +39,9 @@ use crate::util::{Result, err};
 /// least 4G of data. Below this size the first boot cannot create its layout.
 pub const MIN_BYTES: u64 = 24 * GIB;
 /// Free space an existing EFI System Partition needs to be used: two
-/// kernels (the running version and the next one) and systemd-boot.
-pub const ESP_NEEDS_BYTES: u64 = 300 * MIB;
+/// kernels (the running version and the next one, each with the graphics
+/// drivers and their firmware in its initrd) and systemd-boot.
+pub const ESP_NEEDS_BYTES: u64 = 500 * MIB;
 /// A boot partition (ESP or XBOOTLDR) made by the installer.
 pub const BOOT_BYTES: u64 = GIB;
 /// Slot A: verity hash tree + /usr.

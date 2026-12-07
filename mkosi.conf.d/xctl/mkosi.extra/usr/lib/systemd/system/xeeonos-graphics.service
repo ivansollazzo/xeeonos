@@ -1,0 +1,22 @@
+# The graphics cards have their drivers before anything graphical starts:
+# the login screen (GDM), the first-boot setup, Recovery and the installer
+# of the live ISO (tty1). Started on the firmware's screen (simpledrm), they
+# would lose it when the real driver (amdgpu, i915, nouveau...) takes over a
+# few seconds later: a frozen screen, or the text installer. The boot screen
+# (Plymouth) stays meanwhile. Ends at once without a graphics card or a
+# driver for it; 30 seconds at most. See `xctl graphics-wait`, docs/drivers.md.
+[Unit]
+Description=Wait for the graphics drivers
+Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/drivers.md
+DefaultDependencies=no
+After=systemd-udev-trigger.service systemd-modules-load.service
+Wants=systemd-udev-trigger.service
+Before=display-manager.service gdm.service xeeonos-setup.service xeeonos-recovery.service getty@tty1.service plymouth-quit.service plymouth-quit-wait.service
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/xctl graphics-wait
+TimeoutStartSec=90

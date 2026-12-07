@@ -465,18 +465,10 @@ pub fn usable_free(disk_size: u64, free: &[Free]) -> Vec<Free> {
         .collect()
 }
 
-/// The disk holding the live medium (a USB stick written with the ISO), if any.
+/// The disk holding the live medium (the USB stick the ISO was written to,
+/// or the one holding the ISO file), if any.
 pub fn medium_disk() -> Option<String> {
-    let dev = fs::canonicalize(Path::new("/dev/disk/by-label").join(MEDIUM_LABEL)).ok()?;
-    let dev = dev.to_string_lossy().into_owned();
-    // The ISO file system is on the whole stick, or on one of its partitions.
-    match output(
-        "lsblk",
-        &["--noheadings", "--nodeps", "--output", "PKNAME", &dev],
-    ) {
-        Ok(parent) if !parent.trim().is_empty() => Some(format!("/dev/{}", parent.trim())),
-        _ => Some(dev),
-    }
+    super::medium::disk()
 }
 
 /// The disk reports that it is failing (smartctl's verdict bits).

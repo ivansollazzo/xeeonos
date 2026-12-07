@@ -11,6 +11,16 @@ There are two ISOs (see [updates.md](updates.md)):
   settings (Wi-Fi). The download (about 2 GB) is kept in memory until the
   installation is done.
 
+The ISO can be written onto a USB stick as it is (dd, Etcher, GNOME Disks:
+its file system is labeled `XEEONOS`), burnt to a DVD, or kept as a file
+on a stick that starts many ISOs (Ventoy): then no device carries the
+label, and the installer looks for the ISO file (any name ending in `.iso`,
+up to three folders deep) on the USB and removable disks and opens the one
+whose volume is labeled `XEEONOS`. The medium is looked for once (the
+answer is kept in `/run/xeeonos-medium`); without one, the system is
+downloaded from the channel, as with the network ISO. The stick holding the
+medium is never offered as a disk to install on.
+
 ## The graphical installer
 
 Started from the ISO, the computer opens the **XeeonOS Assistant**
@@ -38,6 +48,11 @@ typed. Its pages:
 10. **Done**: restart. If it fails: try again, show the details, or save the
     log to a USB stick (any FAT, exFAT or NTFS stick other than the ISO).
 
+The installer starts once the graphics card has its driver
+(`xeeonos-graphics.service`, see [drivers.md](drivers.md#graphics-at-start)):
+started on the firmware's screen, it would lose it when the driver takes
+over, and the text version would start instead.
+
 If there is no graphics (no GPU, or the assistant does not start), or
 "Use the Text Version" is chosen in its power menu, the text installer
 below starts instead. The kernel parameter `xeeonos.text` always starts the
@@ -64,7 +79,7 @@ installation shows a progress bar. The ways to install:
    a disk that already has another system (Windows, another Linux). The
    other partitions are not changed. It needs at least 24 GiB of free space
    in one piece, and a GPT disk.
-   - If the disk has an EFI System Partition with at least 300 MiB free, the
+   - If the disk has an EFI System Partition with at least 500 MiB free, the
      boot loader and the kernels go there.
    - If it is smaller (Windows makes one of 100 MiB), XeeonOS creates its own
      boot partition (XBOOTLDR, 1 GiB) for the kernels; the EFI System
@@ -92,7 +107,7 @@ the text one (a menu). Nothing is written before the summary.
   its partitions there (`/usr` slot A now, slot B and the encrypted data at
   the first start, which takes all of it).
 - **EFI**: an existing EFI System Partition, or a new one (1 GiB, taken from
-  the space for XeeonOS). If the chosen one has less than 300 MiB free, a
+  the space for XeeonOS). If the chosen one has less than 500 MiB free, a
   boot partition (XBOOTLDR, 1 GiB) is added by itself, also from the space
   for XeeonOS.
 - Free space left over must be under 1 GiB: XeeonOS takes all free space at

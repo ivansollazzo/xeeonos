@@ -5,6 +5,7 @@
 pub mod bootmenu;
 pub mod encryption;
 pub mod firewall;
+pub mod graphics;
 pub mod health;
 pub mod install;
 pub mod network;

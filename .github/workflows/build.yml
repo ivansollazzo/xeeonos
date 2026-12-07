@@ -229,6 +229,8 @@ jobs:
           mkdir -p out/disk-image
           tools/retry.sh mkosi $SECUREBOOT --force --profile=gnome,audio --extra-tree=out/extensions:/usr/lib/xeeonos/extensions --image-version="$VERSION" build
           ls -lhs mkosi.output/
+          # Graphics drivers + firmware in the initrd, no nouveau, UKI size.
+          python3 tools/check-uki.py "mkosi.output/xeeonos_$VERSION.efi"
           zstd -T0 --quiet "mkosi.output/xeeonos_$VERSION.raw" -o "out/disk-image/xeeonos_$VERSION.raw.zst"
           tools/mkupdate.sh mkosi.output "$VERSION" out/update-system
           rm -rf mkosi.output

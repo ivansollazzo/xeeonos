@@ -227,7 +227,7 @@ pub fn ask_new_password(title: &str) -> Result<Option<String>> {
         let Some(first) = ui::password(
             title,
             "The new disk password. It is asked every time the computer starts, \
-             before anything else (with the US keyboard layout):",
+             before anything else (with the keyboard layout of the system):",
         )?
         else {
             return Ok(None);

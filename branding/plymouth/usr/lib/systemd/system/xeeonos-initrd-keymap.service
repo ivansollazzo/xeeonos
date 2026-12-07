@@ -1,0 +1,17 @@
+# The disk password is typed with the keyboard layout of the system, not the
+# US one: before the console and the boot screen start, the layout comes
+# from the UEFI variable that the system keeps up to date
+# (xeeonos-boot-language.service) into the initrd's /etc/vconsole.conf,
+# which systemd-vconsole-setup (the console) and Plymouth (the boot screen)
+# read. See /usr/lib/xeeonos/initrd-keymap.
+[Unit]
+Description=Keyboard layout of the system for the disk password
+DefaultDependencies=no
+ConditionPathExists=/etc/initrd-release
+ConditionPathExists=/sys/firmware/efi/efivars/XeeonOSKeymap-583aeff8-76a3-40b0-9a0f-ec4a26907dfb
+Before=systemd-vconsole-setup.service plymouth-start.service
+Before=sysinit.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/xeeonos/initrd-keymap

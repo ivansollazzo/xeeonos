@@ -37,8 +37,16 @@ re-encrypted with a new key while the computer is in use (it takes a while).
 This matters only if someone may have copied the disk while the password was
 off: with the old key, such a copy could still be opened.
 
-The password is typed at the start with the **US keyboard layout** (letters
-and digits are in the same place as on most keyboards; some symbols are not).
+The password is typed at the start with the **keyboard layout of the
+system** (the one chosen in the setup, or later with `localectl set-keymap`):
+`xeeonos-boot-language.service` copies it into the UEFI variable
+`XeeonOSKeymap-583aeff8-76a3-40b0-9a0f-ec4a26907dfb` (the lines of
+`/etc/vconsole.conf`) at every start and at shutdown, and in the initrd
+`xeeonos-initrd-keymap.service` writes them into the initrd's own
+`/etc/vconsole.conf` before the console and the boot screen start. A change
+of layout counts from the next start. Without the variable (a firmware that
+lost it), the US layout. The drivers of every keyboard (USB, PS/2, laptops'
+I2C keyboards) are in the initrd ([drivers.md](drivers.md)).
 
 ## How it works
 

@@ -28,14 +28,29 @@ login screen:
 - **when the computer shuts down or restarts**: black, nothing else. A
   black picture covers the whole screen: Plymouth repaints only what its
   pictures cover, and without one the screen kept what was there before
-  (the logo of the start, or the login screen).
+  (the logo of the start, or the login screen). The screen of a shutdown
+  comes from a new Plymouth in shutdown mode; if the boot screen's one is
+  still running (GDM closes it at the login screen, but sometimes misses
+  it), the new one ends at once and the old one would show the logo and
+  the bar. So the units `plymouth-reboot`, `-poweroff`, `-halt` and
+  `-kexec` first close it (drop-ins `xeeonos-quit-boot.conf`,
+  `/usr/lib/xeeonos/plymouth-quit-boot`).
 
 The theme is a Plymouth "script" (`xeeonos.script`); sizes follow the
-height of the screen. In the initrd it draws on the firmware's framebuffer
-(simpledrm, built into the kernel), so no graphics driver has to be in the
-initrd; `UseSimpledrm=1` in `plymouthd.defaults` makes Plymouth use it at
-once instead of waiting for a graphics driver (also at shutdown, which is
-quick).
+height of the screen. Plymouth waits for the real graphics driver
+(`UseSimpledrm=0`, `DeviceTimeout=10` in `plymouthd.defaults`): the drivers
+of AMD, Intel and virtual machines are in the initrd, ready within a second
+in a virtual machine and in about 6 seconds with amdgpu on an RX 6800 (a
+very large module); the screen stays black until then. On other cards
+(NVIDIA) it draws on the firmware's framebuffer (simpledrm) after 10
+seconds, until the driver loads from `/usr`
+([drivers.md](drivers.md)). It never starts on simpledrm when the real
+driver is coming: moving from one to the other while drawing froze some
+computers.
+
+The live ISO shows the same boot screen (it starts with `quiet splash` and
+`plymouth.ignore-serial-consoles`, since its last console is the serial
+port), until the installer opens.
 
 ### The progress bar
 
@@ -79,9 +94,12 @@ The first checks the command line, that Plymouth runs with the XeeonOS
 theme and that only the logo and the bar are lit (a screenshot:
 tools/ci/check-screen.py); it sets the language to Italian, turns the disk
 password on and checks that the bar is full after
-`xeeonos-boot-done.service`; then it starts Plymouth again in shutdown
-mode with the logo still on the screen, and the screen must turn black. The second types on the boot screen (QEMU's
-keyboard): the field with no text under it, a wrong password (red text),
+`xeeonos-boot-done.service`; then, with the boot screen's Plymouth still
+running and the logo on the screen, it starts `plymouth-reboot.service`:
+the boot one must be closed, a new one in reboot mode must run and the
+screen must turn black. The second types on the boot screen, with a USB keyboard and no PS/2 one,
+and with the Italian layout set in the first start (the password's "-" is
+the key of "/" on a US keyboard): the field with no text under it, a wrong password (red text),
 Caps Lock (grey text), then the right password, and the system starts. The
 test `desktop` checks the logo on the login screen (20-44 pixels high).
 The screenshots are uploaded with the boot logs (PNG).

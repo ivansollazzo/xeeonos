@@ -1,24 +1,23 @@
 # The swap file (docs/maintenance.md): the reserve behind zram, used only when
 # compressed memory is full (priority 10, zram has 100), and the place where
-# hibernation saves the memory. Created at the first boot, then switched on
-# at every boot.
+# hibernation saves the memory. Created here at the first boot (and after
+# erasing everything); switched on at every boot by swap-swapfile.swap.
 [Unit]
-Description=Swap file
+Description=Create the swap file
 Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/maintenance.md
 DefaultDependencies=no
 ConditionPathIsMountPoint=/
+ConditionPathExists=!/swap/swapfile
 # Only the root file system is needed. Not After=local-fs.target: that
 # waits for tmp.mount, which itself waits for swap.target (an ordering cycle,
 # which systemd breaks by skipping one of the units).
 RequiresMountsFor=/swap
-Before=swap.target shutdown.target
+Before=swap-swapfile.swap swap.target shutdown.target
 Conflicts=shutdown.target
 
 [Service]
 Type=oneshot
-RemainAfterExit=yes
 ExecStart=/usr/lib/xeeonos/swapfile
-ExecStop=/usr/bin/swapoff /swap/swapfile
 
 [Install]
 WantedBy=swap.target

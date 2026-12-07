@@ -30,6 +30,6 @@ Without it, a network printer can still be added by its address
 
 ## Tests
 
-`tools/ci/printing.sh`: CUPS starts on demand and a printer can be added,
+`tools/ci/included-extensions.sh`: CUPS starts on demand and a printer can be added,
 Avahi runs and `.local` names are resolved through it, and the Printers page
 of Settings can manage printers (cups-pk-helper).

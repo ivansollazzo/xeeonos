@@ -11,13 +11,13 @@ The tools that guides and scripts take for granted:
 | --- | --- |
 | Files and archives | `which`, `tree`, `rsync`, `zip`, `unzip`, `7z`, `ncdu`, `lsof`, `bc`, `jq`, `vim` |
 | Help | `man` (pages offline), Tab completion of options (`bash-completion`) |
-| Sessions | `tmux`, `screen`: they survive a dropped SSH connection |
+| Sessions | `tmux`: it survives a dropped SSH connection |
 | Hardware | `lsusb`, `dmidecode`, `nvme`, `sensors` (temperatures, fans), `powertop` |
 | Processes | `htop`, `strace` |
 | Network | `wget`, `dig`, `nslookup`, `traceroute`, `mtr`, `iw`, `ethtool`, `hostname`, `nc`, `whois` |
 | Code | `git` |
 
-Their defaults (`/etc/vimrc`, `/etc/screenrc`, `/etc/sensors3.conf`, ...)
+Their defaults (`/etc/vimrc`, `/etc/wgetrc`, `/etc/sensors3.conf`, ...)
 are links to `/usr/share/factory/etc`: to change one, replace the link with
 a copy, or use the file in your home (`~/.vimrc`, ...).
 

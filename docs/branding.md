@@ -32,10 +32,12 @@ login screen:
 
 The theme is a Plymouth "script" (`xeeonos.script`); sizes follow the
 height of the screen. Plymouth waits for the real graphics driver
-(`UseSimpledrm=0`, `DeviceTimeout=5` in `plymouthd.defaults`): the drivers
-of AMD, Intel and virtual machines are in the initrd and are ready in about
-a second. On other cards (NVIDIA) it draws on the firmware's framebuffer
-(simpledrm) after 5 seconds, until the driver loads from `/usr`
+(`UseSimpledrm=0`, `DeviceTimeout=10` in `plymouthd.defaults`): the drivers
+of AMD, Intel and virtual machines are in the initrd, ready within a second
+in a virtual machine and in about 6 seconds with amdgpu on an RX 6800 (a
+very large module); the screen stays black until then. On other cards
+(NVIDIA) it draws on the firmware's framebuffer (simpledrm) after 10
+seconds, until the driver loads from `/usr`
 ([drivers.md](drivers.md)). It never starts on simpledrm when the real
 driver is coming: moving from one to the other while drawing froze some
 computers.

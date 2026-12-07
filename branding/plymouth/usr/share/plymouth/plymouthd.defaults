@@ -1,13 +1,16 @@
-# XeeonOS: its own boot screen (branding/plymouth), shown at once.
+# XeeonOS: its own boot screen (branding/plymouth).
 # UseSimpledrm=0: wait for the real graphics driver, up to DeviceTimeout
 # seconds, instead of drawing on the firmware's framebuffer (simpledrm) right
 # away and moving to the real driver when it appears: on some cards (AMD
-# RX 6800) that move froze the computer. The drivers of AMD, Intel and
-# virtual machines are in the initrd and are ready in about a second; on the
-# other computers (NVIDIA) Plymouth falls back to simpledrm after the 5
-# seconds, and the real driver only comes later, from /usr.
+# RX 6800) that move froze the computer, or left Plymouth on its text
+# screen. The drivers of AMD, Intel and virtual machines are in the initrd,
+# but a big one takes time: amdgpu needs about 6 seconds from the start of
+# Plymouth on an RX 6800 (3 s only to load the module, 2 s to start the
+# card), so the screen stays black until then. 10 seconds leaves room for
+# slower computers. On the others (NVIDIA, whose driver comes later from
+# /usr) Plymouth falls back to simpledrm after the 10 seconds.
 [Daemon]
 Theme=xeeonos
 ShowDelay=0
-DeviceTimeout=5
+DeviceTimeout=10
 UseSimpledrm=0

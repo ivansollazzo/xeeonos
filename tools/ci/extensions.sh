@@ -6,7 +6,9 @@
 #      that can be downloaded, then downloaded from a signed source and
 #      turned on AT ONCE: it works and its hooks ran (Setup, Boot, Disable
 #      masks a unit) in the same boot; flatpak is turned off at once
-#   2. after a restart: all still so, Setup ran only once; an included
+#   2. after a restart: all still so, Setup ran only once; the extensions
+#      were laid over /usr before udev went through the devices (their
+#      drivers and device rules first), with no ordering cycle; an included
 #      extension cannot be removed; ci-hello is removed at once (its
 #      Cleanup runs, its program is gone, the masked unit is back), then
 #      installed again from its file (not verified: with a warning) with
@@ -79,6 +81,11 @@ command -v flatpak >/dev/null || echo FLATPAK-gone
 
 step 2 "
 xeeonos-hello | sed s,^,HELLO-,
+ext=\$(systemctl show -P ActiveEnterTimestampMonotonic xeeonos-extensions.service)
+udev=\$(systemctl show -P InactiveExitTimestampMonotonic systemd-udev-trigger.service)
+echo \"ORDER extensions \$ext udev-trigger \$udev\"
+[ \"\$ext\" -gt 0 ] && [ \"\$ext\" -le \"\$udev\" ] && echo ORDER-extensions-before-udev
+journalctl -b --no-pager | grep -i 'ordering cycle' || echo CYCLE-none
 grep -c 'set up' /var/lib/ci-hello/setup | sed s,^,SETUP-TIMES-,
 cat /run/ci-hello-boot | sed s,^,BOOT-,
 command -v flatpak >/dev/null || echo FLATPAK-still-gone
@@ -98,6 +105,8 @@ xctl extensions list --offline
 " \
     --expect "HELLO-Hello from the ci-hello extension" \
     --expect "SETUP-TIMES-1" \
+    --expect "ORDER-extensions-before-udev" \
+    --expect "CYCLE-none" \
     --expect "BOOT-ci-hello" \
     --expect "FLATPAK-still-gone" \
     --expect "PRINTING-there" \

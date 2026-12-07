@@ -38,8 +38,13 @@ ABSENT = ["nouveau"]
 # Modules (or built into the kernel: modules.builtin) for keyboards.
 KEYBOARD = ["xhci_pci", "xhci_hcd", "ehci_pci", "ehci_hcd", "ohci_pci", "uhci_hcd",
             "usbhid", "hid_generic", "hid_logitech_dj", "hid_apple", "i2c_hid_acpi", "atkbd"]
-# Files for the keyboard layout: a console keymap and the XKB layouts.
-LAYOUT_FILES = ["usr/share/kbd/keymaps/", "usr/share/X11/xkb/symbols/it"]
+# Files for the keyboard layout: the console keymaps and the XKB layouts
+# (xkeyboard-config keeps them in xkeyboard-config-2/ since 2.45, with
+# X11/xkb only a link to it). Any of each line's paths.
+LAYOUT_FILES = [
+    ["usr/share/kbd/keymaps/"],
+    ["usr/share/xkeyboard-config-2/symbols/it", "usr/share/X11/xkb/symbols/it"],
+]
 
 
 def section(data: bytes, wanted: str) -> bytes:
@@ -128,9 +133,11 @@ def main() -> None:
     # mkosi writes it as zstd, which Python reads only from 3.14 on, so the
     # zstd command decompresses it.
     files = initrd_paths(initrd)
-    for prefix in LAYOUT_FILES:
-        count = sum(1 for n in files if n.startswith(prefix))
-        print(f"INITRD-LAYOUT-{prefix} {count if count else 'MISSING'}")
+    for prefixes in LAYOUT_FILES:
+        count = sum(1 for n in files if n.startswith(tuple(prefixes)))
+        print(f"INITRD-LAYOUT-{prefixes[0]} {count if count else 'MISSING'}")
+        if not count:
+            print("  xkb files:", sorted(n for n in files if "xkb" in n)[:10])
         failed |= count == 0
     for name in ABSENT:
         found = name in modules

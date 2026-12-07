@@ -5,7 +5,11 @@ extension adds software to it anyway, without breaking the seal: it is a
 small read-only image of its own (a `.xext` file: a
 [systemd extension image](https://uapi-group.org/specifications/specs/extension_image/)
 with a XeeonOS manifest inside), laid over `/usr` at every boot
-(`systemd-sysext`, started by `xeeonos-extensions.service`).
+(`systemd-sysext`, started by `xeeonos-extensions.service`). That happens
+early, before udev goes through the devices, so the kernel modules, module
+options and device rules of an extension are already there when the
+drivers load: a driver replaced by an extension is never loaded in its
+stock version first.
 
 ```
 xctl extensions list                      # installed ones and their state, then those

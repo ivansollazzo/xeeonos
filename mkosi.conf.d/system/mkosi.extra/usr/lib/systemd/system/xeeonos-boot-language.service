@@ -1,8 +1,9 @@
-# The boot screen speaks the language of the system: its language is copied
-# where the initrd can read it (a UEFI variable), at every start and again at
-# shutdown, so that a change of language counts from the next start.
+# The boot screen speaks the language of the system, and the disk password is
+# typed with its keyboard layout: both are copied where the initrd can read
+# them (UEFI variables), at every start and again at shutdown, so that a
+# change counts from the next start.
 [Unit]
-Description=Boot screen in the language of the system
+Description=Boot screen in the language and keyboard layout of the system
 ConditionPathIsDirectory=/sys/firmware/efi/efivars
 
 [Service]

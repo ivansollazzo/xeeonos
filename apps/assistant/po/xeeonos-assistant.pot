@@ -765,7 +765,7 @@ msgstr ""
 msgid "Disk password"
 msgstr ""
 
-msgid "It is typed with the US keyboard layout at the start: letters and digits are in the same place as on most keyboards."
+msgid "At the start it is typed with the keyboard layout of the system."
 msgstr ""
 
 msgid "You chose to ask for a password at every start. Without it, the disk cannot be read."

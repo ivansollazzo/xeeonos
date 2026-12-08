@@ -4,11 +4,12 @@ name: Publish stable
 # stable", release.yml, or a backport) is published as the next stable
 # version, YY.MM.S (docs/updates.md): the month of today, S one more than the
 # last stable version of this month (tools/next-stable.sh). build.yml builds
-# that very commit, runs every test, the update from the previous stable
-# version and every optional extension, and publishes only if all are green
+# that very commit, runs every test and the update from the previous stable
+# version, and publishes only if all are green
 # (the signed update on ghcr.io as <version> and channel stable, the GitHub
 # release v<version> with the network ISO). If anything is red nothing is
-# published: "Re-run failed jobs" tries again with the same number.
+# published: "Re-run failed jobs" tries again with the same number. The
+# optional extensions are then built and published by xeeonos-extensions.
 
 on:
   push:

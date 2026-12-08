@@ -7,11 +7,11 @@ name: Build
 #   YY.MM.S by stable.yml, which calls this workflow with that version and
 #   the commit to build.
 # Pull requests build and test, but never publish anything. Pull requests to
-# stable run every test (no targeting), plus two more: the update from the
-# stable version published today to this build (Test stable-update), and
-# every optional extension of xeeonos-extensions (stable branch) built and
-# tried on this build (Test optional extensions). The publishing of stable
-# runs them too: a version whose extensions do not build is not published.
+# stable run every test (no targeting), plus the update from the stable
+# version published today to this build (Test stable-update); the publishing
+# of stable runs it too. The optional extensions are built, tried and
+# published only by xeeonos-extensions, for every version published here
+# (it is told at the end of the publish job).
 on:
   push:
     branches: [testing]
@@ -444,77 +444,15 @@ jobs:
           path: out/serial-*.log
           if-no-files-found: ignore
 
-  # Every optional extension of xeeonos-extensions (its stable branch), built
-  # for this build from its package list and tried on it in a virtual
-  # machine (.github/workflows/extension.yml, the same job xeeonos-extensions
-  # runs): pull requests to stable and the publishing of stable. A version
-  # whose extensions do not build is not published; when it is, the
-  # extensions built here are published with it (publish job).
-  extensions-plan:
-    name: Optional extensions to try
-    if: github.base_ref == 'stable' || inputs.version != ''
-    runs-on: ubuntu-24.04
-    outputs:
-      names: ${{ steps.names.outputs.names }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ github.repository_owner }}/xeeonos-extensions
-          ref: stable
-          persist-credentials: false
-      - id: names
-        run: |
-          names=$(for c in extensions/*/extension.conf; do basename "$(dirname "$c")"; done |
-            jq -R . | jq -sc .)
-          echo "names=$names" >> "$GITHUB_OUTPUT"
-          echo "Optional extensions (xeeonos-extensions, stable): $names" >> "$GITHUB_STEP_SUMMARY"
-
-  extension:
-    name: Extension ${{ matrix.name }}
-    needs: [build, extensions-plan]
-    if: needs.extensions-plan.outputs.names != '[]'
-    strategy:
-      fail-fast: false
-      matrix:
-        name: ${{ fromJSON(needs.extensions-plan.outputs.names) }}
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/extension.yml
-    with:
-      version: ${{ needs.build.outputs.version }}
-      name: ${{ matrix.name }}
-      system-run: ${{ needs.build.outputs.run }}
-      xeeonos-ref: ${{ inputs.ref || github.sha }}
-      extensions-ref: stable
-
-  # One check with a fixed name, for the branch rules of stable. Green when
-  # the extensions are not tried (pull requests to testing).
-  extensions:
-    name: Test optional extensions
-    needs: [build, extensions-plan, extension]
-    if: always()
-    runs-on: ubuntu-24.04
-    steps:
-      - env:
-          PLAN: ${{ needs.extensions-plan.result }}
-          BUILD: ${{ needs.build.result }}
-          EXTENSIONS: ${{ needs.extension.result }}
-        run: |
-          echo "plan: $PLAN, build: $BUILD, extensions: $EXTENSIONS"
-          [[ $PLAN == skipped ]] && exit 0
-          [[ $PLAN == success && $BUILD == success && $EXTENSIONS =~ ^(success|skipped)$ ]]
-
   # Publishing: only for pushes to testing, or a stable version (stable.yml,
   # through workflow_call), after every test passed.
   publish:
     name: Publish update to ghcr.io
-    needs: [test, stable-update, extensions]
+    needs: [test, stable-update]
     if: >-
       !cancelled() && (github.event_name == 'push' || inputs.version != '') &&
       needs.test.result == 'success' &&
-      contains(fromJSON('["success","skipped"]'), needs.stable-update.result) &&
-      needs.extensions.result == 'success'
+      contains(fromJSON('["success","skipped"]'), needs.stable-update.result)
     runs-on: ubuntu-24.04
     permissions:
       contents: write # the GitHub release with the ISO
@@ -594,51 +532,8 @@ jobs:
             exit 1
           fi
 
-      # A stable version: the optional extensions built and tried on it
-      # above (job extension) are published as they are, in the package of
-      # xeeonos-extensions, with its signed list (its tools/publish.sh and
-      # tools/index.sh), so they are ready with the version. Needs this
-      # repository to be allowed to write to that package (package
-      # settings, "Manage Actions access"); without it only a warning, and
-      # xeeonos-extensions builds them itself, as before (it builds only
-      # those not published yet).
-      - name: Download the optional extensions
-        if: inputs.version != '' && env.SIGNING_KEY != '' && needs.extensions.result == 'success'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: extension-*
-          merge-multiple: true
-          path: out/extensions
-      - name: The tools of xeeonos-extensions (publish.sh, index.sh)
-        if: inputs.version != '' && env.SIGNING_KEY != ''
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ github.repository_owner }}/xeeonos-extensions
-          ref: stable
-          path: xeeonos-extensions
-          persist-credentials: false
-      - name: Publish the optional extensions
-        if: inputs.version != '' && env.SIGNING_KEY != ''
-        continue-on-error: true
-        env:
-          GITHUB_REPOSITORY: ${{ github.repository_owner }}/xeeonos-extensions
-        run: |
-          shopt -s nullglob
-          published=0
-          for conf in out/extensions/*.conf; do
-            name=$(basename "$conf" .conf)
-            if ! xeeonos-extensions/tools/publish.sh "$VERSION" "$name" out/extensions >> "$GITHUB_STEP_SUMMARY"; then
-              echo "::warning::extensions not published from here (no write access to the package xeeonos-extensions?): xeeonos-extensions builds them"
-              exit 1
-            fi
-            published=$((published + 1))
-          done
-          if (( published > 0 )); then
-            xeeonos-extensions/tools/index.sh "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-
-      # The extensions' repository builds the optional extensions for this
-      # version (a pull request that merges by itself when green).
+      # The extensions' repository builds, tries and publishes the optional
+      # extensions for this version (only it does).
       - name: Tell xeeonos-extensions
         if: env.CHANNEL != '' && env.SIGNING_KEY != ''
         env:

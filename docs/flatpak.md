@@ -69,7 +69,7 @@ system remote.
 
 ## Tests
 
-`tools/ci/flatpak.sh`: Flathub is there for the system and for the user
+`tools/ci/included-extensions.sh`: Flathub is there for the system and for the user
 created by the setup, installed applications would appear in the menus, and
 GNOME Software has its Flatpak support; the GNOME list has its 15
 applications, the service is enabled, the setup's "no" is kept and shown by

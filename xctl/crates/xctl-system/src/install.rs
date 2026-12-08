@@ -642,18 +642,12 @@ fn files_to_install(names: &[String]) -> Result<Vec<String>> {
 /// connection, offer the network settings (Wi-Fi needs a password); without
 /// a terminal, give it a minute and let the download report the error.
 fn wait_for_network() -> Result<()> {
-    let online = |seconds: &str| {
-        Command::new("nm-online")
-            .args(["--quiet", "--timeout", seconds])
-            .status()
-            .is_ok_and(|s| s.success())
-    };
     if !ui::interactive() {
-        online("60");
+        crate::util::online(60);
         return Ok(());
     }
     ui::working("Installing XeeonOS", "Connecting to the network...");
-    while !online("15") {
+    while !crate::util::online(15) {
         let set_up = ui::yes_no(
             "Network",
             "This installation medium downloads XeeonOS (about 2 GB): it needs a \

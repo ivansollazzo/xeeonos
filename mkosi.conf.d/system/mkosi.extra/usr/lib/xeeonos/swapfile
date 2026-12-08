@@ -6,14 +6,12 @@
 # smaller file is usually still enough.) Btrfs needs it in its own subvolume
 # (no copy-on-write, no compression); being a subvolume, it is also left out
 # of the snapshots of the data.
-# Switched on at every boot by xeeonos-swapfile.service.
+# Made once by xeeonos-swapfile.service; swap-swapfile.swap switches it on.
 set -e
-if [ ! -e /swap/swapfile ]; then
-    [ -d /swap ] || btrfs subvolume create /swap
-    ram=$(awk '/^MemTotal:/ { print int(($2 + 1023) / 1024) }' /proc/meminfo)
-    quarter=$(df --block-size=1M --output=size / | awk 'NR == 2 { print int($1 / 4) }')
-    mib=$(( ram < quarter ? ram : quarter ))
-    btrfs filesystem mkswapfile --size "${mib}m" /swap/swapfile.new
-    mv /swap/swapfile.new /swap/swapfile
-fi
-swapon --priority 10 /swap/swapfile
+[ -d /swap ] || btrfs subvolume create /swap
+ram=$(awk '/^MemTotal:/ { print int(($2 + 1023) / 1024) }' /proc/meminfo)
+quarter=$(df --block-size=1M --output=size / | awk 'NR == 2 { print int($1 / 4) }')
+mib=$(( ram < quarter ? ram : quarter ))
+rm -f /swap/swapfile.new
+btrfs filesystem mkswapfile --size "${mib}m" /swap/swapfile.new
+mv /swap/swapfile.new /swap/swapfile

@@ -1,6 +1,6 @@
 # XeeonOS: come andare avanti da solo
 
-Guida per Ivan (aggiornata al 3 dicembre 2026): lo stato del progetto, il lavoro di ogni
+Guida per Ivan (aggiornata al 7 dicembre 2026): lo stato del progetto, il lavoro di ogni
 giorno, versioni e canali, cosa resta da fare.
 
 ## Dove siamo
@@ -64,9 +64,9 @@ Per provare a mano un'immagine: scarica l'artifact `disk-image` o
 ## Snapshot di Arch
 
 Lo snapshot lo scegli tu, niente lo sposta da solo: Actions → **Update
-Arch snapshot** → "Run workflow". Scegli il ramo (`testing`, dove vanno i nuovi
-snapshot) e la data (`AAAA/MM/GG`, oppure vuota per
-il più recente). Si apre (o si aggiorna) la pull request "Arch snapshot
+Arch snapshot** → "Run workflow". Lavora sempre su `testing` (dove vanno i
+nuovi snapshot); scegli solo la data (`AAAA/MM/GG`, oppure vuota per il più
+recente). Si apre (o si aggiorna) la pull request "Arch snapshot
 <data>", con le notizie di Arch e i pacchetti che cambiano. Se è in bozza,
 leggi le notizie prima. Se la CI è verde, uniscila; se lo snapshot non ti
 convince, non unirla e rilancia con un'altra data.
@@ -120,7 +120,13 @@ Un sistema cambia canale con `sudo xctl channel set testing` (o `stable`), poi `
 Le estensioni sono compatibili esattamente con una versione: ogni versione
 pubblicata ha le sue. Le opzionali le costruisce e pubblica il repository
 `xeeonos-extensions` (rami `testing` e `stable` come qui), da solo, ogni
-volta che XeeonOS pubblica una versione.
+volta che XeeonOS pubblica una versione; per una stable le pubblica già
+**Publish stable** insieme al sistema (se il repository xeeonos ha accesso al
+pacchetto `xeeonos-extensions` su ghcr.io), così sono pronte subito. Gli
+strumenti che costruiscono e provano le estensioni sono uno solo, in
+`tools/ext/` di questo repository, e il workflow riusabile
+`.github/workflows/extension.yml` li usa da entrambi i repository
+([extensions.md](extensions.md)).
 
 ## Le chiavi
 
@@ -133,27 +139,20 @@ volta che XeeonOS pubblica una versione.
 
 ## Cosa resta da fare
 
-In ordine (deciso il 3 dicembre 2026):
+Fatto da dicembre 2026: menu di avvio nascosto (solo XeeonOS + Recovery,
+ritorno automatico all'ultima versione buona; [boot-menu.md](boot-menu.md)),
+app "Aggiornamenti XeeonOS" ([update-app.md](update-app.md)), aggiornamenti
+delta ([updates.md](updates.md#delta-updates)), logo, Plymouth e avvio
+silenzioso, sospensione poi ibernazione (`xctl power`), installatore,
+configurazione e Recovery grafici, driver video e tastiera nell'initrd.
 
-1. **Menu di avvio sul ThinkPad**: fatto nella PR #62 (loader.conf di
-   XeeonOS, menu visibile 2 secondi, `xctl boot-menu`,
-   [boot-menu.md](boot-menu.md)); resta da provare sul PC vero.
-2. **App "Aggiornamenti XeeonOS"** ("XeeonOS Updates"): fatta (GTK 4 +
-   libadwaita, notifica, barra di avanzamento, Annulla, aggiornamento delle
-   sole estensioni di sistema, preferenze canale e intervallo, inglese +
-   italiano, password sempre chiesta; [update-app.md](update-app.md)). Più
-   avanti: una pagina in Impostazioni di GNOME.
-3. **Aggiornamenti delta**: fatti. `xctl update` scarica solo i pezzi di
-   `/usr` che mancano (circa 130-270 MB invece di 1,7 GB con lo stesso
-   snapshot, circa 550 MB con uno snapshot nuovo) e, se qualcosa non va,
-   scarica l'immagine intera come prima ([updates.md](updates.md#delta-updates)).
-   Le build precedenti continuano a scaricare l'immagine intera.
-4. **Controllo sicurezza**: ogni notte, contro security.archlinux.org; avvisa
+Ancora da fare:
+
+1. **Controllo sicurezza**: ogni notte, contro security.archlinux.org; avvisa
    (o apre la PR dello snapshot) quando un pacchetto di XeeonOS ha una falla
    grave.
-5. Logo e grafica (schermata di avvio, sfondo, schermata di login).
-6. Installatore grafico (oggi `xctl install-system` testuale).
-7. `.xapp`, quando riprende: obiettivo limitato ("xapp 1.0"): app normali
+2. Pagina degli aggiornamenti in Impostazioni di GNOME.
+3. `.xapp`, quando riprende: obiettivo limitato ("xapp 1.0"): app normali
    (GTK, Qt, Firefox, VLC…), le difficili (Steam, Electron) restano Flatpak;
    `xeeonos-applications` su `testing` con poche app di riferimento provate
    a ogni build; poi xapp in stable, feed di aggiornamento firmato, AppStream.

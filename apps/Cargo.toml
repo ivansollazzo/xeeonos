@@ -1,0 +1,27 @@
+# The XeeonOS apps, one Cargo workspace: they share their crates (GTK 4,
+# libadwaita), so the image build compiles them once.
+#
+#   update     XeeonOS Updates (the system and the system extensions)
+#   assistant  XeeonOS Assistant (installer, first-boot setup, Recovery)
+#   common     pieces both apps use
+[workspace]
+members = ["update", "assistant", "common"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Cargo.lock pins the exact versions and checksums; the image build uses
+# --locked.
+[workspace.dependencies]
+gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
+gettext-rs = { version = "0.9", features = ["gettext-system"] }
+serde_json = "1"
+xeeonos-apps-common = { path = "common" }
+
+[profile.release]
+lto = true
+strip = true

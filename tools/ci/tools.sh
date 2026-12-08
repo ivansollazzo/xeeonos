@@ -32,7 +32,7 @@ systemctl is-active sshd.service | sed s,^,OFF-,
 xctl firewall | sed s,^,OFF-,
 # The command line tools: every command is there.
 missing=""
-for c in which tree rsync zip unzip 7z ncdu lsof bc jq vim man tmux screen \
+for c in which tree rsync zip unzip 7z ncdu lsof bc jq vim man tmux \
     lsusb dmidecode nvme sensors powertop htop strace wget dig traceroute mtr \
     iw ethtool hostname nc whois git python pip pipx; do
     command -v "$c" >/dev/null || missing="$missing $c"

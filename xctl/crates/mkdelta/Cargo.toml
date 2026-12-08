@@ -1,0 +1,13 @@
+# mkdelta: cut a /usr image into chunks for delta updates (run by
+# tools/mkupdate.sh in the build; see xctl-delta). A program for the build
+# machine, not part of the image (the image build compiles only `-p xctl`).
+[package]
+name = "mkdelta"
+description = "Build tool: the chunks of a /usr image, for delta updates"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+xctl-delta.workspace = true
+zstd = "0.14"

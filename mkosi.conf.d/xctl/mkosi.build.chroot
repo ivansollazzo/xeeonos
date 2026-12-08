@@ -1,12 +1,16 @@
 #!/bin/bash
 # Compile xctl and install it into the image. Runs inside the image's build
 # overlay (with the `rust` package). --locked: use exactly the crate versions
-# and checksums pinned in Cargo.lock, or fail.
+# and checksums pinned in Cargo.lock, or fail. -p xctl: only the program
+# (mkdelta, part of the same workspace, is for the build machine).
+# The build directory ($BUILDDIR, mkosi.builddir) is shared by all the builds
+# of a CI run: xctl is compiled once, the next builds reuse it.
 set -euo pipefail
 
-export CARGO_HOME=/var/tmp/cargo-home
-target=${BUILDDIR:-/var/tmp/xctl-target}
+cache=${BUILDDIR:-/var/tmp}
+export CARGO_HOME=$cache/cargo-home
+target=$cache/xctl-target
 
-cargo build --release --locked \
+cargo build --release --locked -p xctl \
     --manifest-path "$SRCDIR/xctl/Cargo.toml" --target-dir "$target"
 install -Dm0755 "$target/release/xctl" "$DESTDIR/usr/bin/xctl"

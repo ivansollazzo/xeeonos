@@ -9,7 +9,7 @@
 //! third).
 //!
 //! For every version the build publishes, next to the whole image
-//! (tools/mkdelta, docs/updates.md):
+//! (crates/mkdelta, docs/updates.md):
 //!
 //!   <image>.chunks        every different chunk once, each compressed on its
 //!                         own (one zstd frame), one after the other

@@ -1,0 +1,32 @@
+name: VM tools
+description: >-
+  QEMU, UEFI firmware and the disk tools the tests use to start XeeonOS in a
+  virtual machine, and KVM open to the runner's user.
+inputs:
+  packages:
+    description: More Ubuntu packages to install (separated by spaces)
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Install the tools
+      shell: bash
+      env:
+        MORE: ${{ inputs.packages }}
+      run: |
+        sudo apt-get update
+        # shellcheck disable=SC2086
+        sudo apt-get install --assume-yes --no-install-recommends \
+          qemu-system-x86 ovmf zstd dosfstools mtools fdisk jq $MORE
+    # The runners have KVM, but /dev/kvm is not open to the runner's user:
+    # without it QEMU emulates the processor (tools/boot-test.sh falls back
+    # to accel=tcg), many times slower.
+    - name: Let QEMU use KVM
+      shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+          sudo tee /etc/udev/rules.d/99-xeeonos-kvm.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+        ls -l /dev/kvm

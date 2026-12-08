@@ -2,7 +2,7 @@
 //! computer does not have yet.
 //!
 //! The build publishes, next to the whole image, its chunks (xctl-delta,
-//! tools/mkdelta): `<image>.chunks`, every different chunk compressed on its
+//! crates/mkdelta): `<image>.chunks`, every different chunk compressed on its
 //! own, and `<image>.chunks-index`, the list of the chunks in the order of
 //! the image, with the sha256 of each and of the whole image. The index is in
 //! the signed SHA256SUMS.
@@ -576,7 +576,7 @@ mod tests {
             .collect()
     }
 
-    /// What tools/mkdelta publishes, with the zstd program.
+    /// What crates/mkdelta publishes, with the zstd program.
     fn publish(image: &[u8], dir: &Path, raw: &str) {
         let mut blob = Vec::new();
         let mut places: HashMap<[u8; 32], (u64, u32)> = HashMap::new();

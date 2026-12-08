@@ -86,10 +86,11 @@ Commands:
                          turn off those that need it, after asking).
   ssh-server [on|off]    Show, or turn on or off, the SSH server (and open or
                          close its port, 22/tcp, in the firewall).
-  boot-menu [<seconds>|hidden|default]
+  boot-menu [--set-timeout <seconds>]
                          Show, or change, how long the boot menu is shown
-                         at power on (default 2 seconds; 1 to 30), or hide
-                         it (a key held at power on shows it).
+                         at power on (1 to 30 seconds), or hide it with 0
+                         (the default, or 5 seconds next to another
+                         system; a key held at power on shows it).
   power [--set-hibernate-delay <hours>]
                          Show, or change, what Suspend does: suspend, then
                          hibernate after <hours> asleep (default 3; 1 to

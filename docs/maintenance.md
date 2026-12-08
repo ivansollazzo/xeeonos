@@ -24,8 +24,9 @@ the RAM and at most 8 GB; the kernel settings that suit it are in
 `/usr/lib/sysctl.d/90-xeeonos-zram.conf`. Behind it is a swap file as large
 as the RAM, but at most a quarter of the data partition (`/swap/swapfile`,
 priority 10), created at the first boot by
-`xeeonos-swapfile.service` in its own Btrfs subvolume: encrypted with the
-rest of the data, and left out of the snapshots.
+`xeeonos-swapfile.service` in its own Btrfs subvolume (encrypted with the
+rest of the data, and left out of the snapshots) and switched on at every
+boot by `swap-swapfile.swap`.
 
 When memory runs out anyway, systemd-oomd stops the group of programs
 responsible instead of letting the computer freeze: a user's programs that

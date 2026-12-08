@@ -120,13 +120,11 @@ Un sistema cambia canale con `sudo xctl channel set testing` (o `stable`), poi `
 Le estensioni sono compatibili esattamente con una versione: ogni versione
 pubblicata ha le sue. Le opzionali le costruisce e pubblica il repository
 `xeeonos-extensions` (rami `testing` e `stable` come qui), da solo, ogni
-volta che XeeonOS pubblica una versione; per una stable le pubblica già
-**Publish stable** insieme al sistema (se il repository xeeonos ha accesso al
-pacchetto `xeeonos-extensions` su ghcr.io), così sono pronte subito. Gli
-strumenti che costruiscono e provano le estensioni sono uno solo, in
-`tools/ext/` di questo repository, e il workflow riusabile
-`.github/workflows/extension.yml` li usa da entrambi i repository
-([extensions.md](extensions.md)).
+volta che XeeonOS pubblica una versione, e ognuna esce appena è verde: solo
+lui costruisce e pubblica le opzionali, xeeonos costruisce solo le incluse.
+Gli strumenti che costruiscono e provano le estensioni sono uno solo, in
+`tools/ext/` di questo repository; il workflow `extension.yml` di
+xeeonos-extensions li usa ([extensions.md](extensions.md)).
 
 ## Le chiavi
 

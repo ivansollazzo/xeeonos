@@ -116,10 +116,11 @@ the same way. One directory per extension in `extensions/<name>/`:
 
 `tools/ext/mkext.sh` builds them (CI builds the included ones before the
 system). It is the only build tool for extensions: the optional ones of
-xeeonos-extensions are built with it too, by the workflow
-`.github/workflows/extension.yml` of this repository, which also checks each
+xeeonos-extensions are built with it too, by that repository's own
+workflow (`.github/workflows/extension.yml` there), which also checks each
 image (`tools/ext/check.sh`) and tries it in a virtual machine
-(`tools/ext/boot-check.sh`). Only `/usr`
+(`tools/ext/boot-check.sh`), then publishes it. Only xeeonos-extensions
+builds and publishes the optional extensions. Only `/usr`
 is laid over the system: what packages put in `/etc` moves to
 `/usr/share/factory/etc`, `/opt/<x>` to `/usr/lib/xeeonos/opt/<x>` (with a link
 back), directories in `/var` become `tmpfiles.d` lines. The packages' own

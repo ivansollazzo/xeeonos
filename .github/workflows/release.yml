@@ -60,7 +60,7 @@ jobs:
             echo
             echo "**Merging publishes it** as XeeonOS $next (the number is worked out at the merge: the month of that day, one more than the last stable version of the month)."
             echo
-            echo "The checks run every test, the update from today's stable version (Test stable-update) and every optional extension of xeeonos-extensions on the new images (Test optional extensions)."
+            echo "The checks run every test and the update from today's stable version (Test stable-update). The optional extensions are built and published by xeeonos-extensions once the version is out."
             echo
             echo "Changes since stable:"
             echo

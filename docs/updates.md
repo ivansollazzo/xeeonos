@@ -129,16 +129,16 @@ published.** There are two ways in:
 
 A pull request to stable is built as the version it would become
 (`26.12.3-rc.<run>`, `tools/next-stable.sh`) and runs **every** test (none is skipped as
-"not touched"), plus two more:
+"not touched"), plus one more:
 
 - **Test stable-update** (`tools/ci/stable-update.sh`): a disk made from the
   stable version published today, with some data and an optional extension
   turned on, updates itself to the pull request's build with its own xctl;
   the new version must start with the data and the extension.
-- **Test optional extensions**: every optional extension of
-  [xeeonos-extensions](https://github.com/ivansollazzo/xeeonos-extensions)
-  (its `stable` branch) is built for the pull request's images and tried on
-  them in a virtual machine, with that repository's own tools.
+
+The optional extensions are not built here: only
+[xeeonos-extensions](https://github.com/ivansollazzo/xeeonos-extensions)
+builds, tries and publishes them, for every published version.
 
 When it is green and merged, `.github/workflows/stable.yml` publishes it by
 itself:
@@ -146,7 +146,7 @@ itself:
 1. works out the number YY.MM.S: the month of today, S one more than the
    last version of this month (tags `v26.12.*`); S grows at every
    publication (a new snapshot, something important, a backport);
-2. builds that commit and runs everything again, the two tests above
+2. builds that commit and runs everything again, the test above
    included (`build.yml`);
 3. only if all are green: publishes the signed update as `26.12.2` and on
    the channel `stable`, and the GitHub release `v26.12.2` with the ISO

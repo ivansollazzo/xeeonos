@@ -11,6 +11,13 @@ name: Extension
 # with tools/ext/mkext.sh, its image checked (tools/ext/check.sh), then
 # tried in a virtual machine (tools/ext/boot-check.sh). The result (the
 # .xext files and manifests) is uploaded as the artifact extension-<name>.
+# With publish (xeeonos-extensions only), the extension is also published
+# here, as soon as it is green, on its own (tools/publish.sh of
+# xeeonos-extensions), and the signed list xctl reads is made again
+# (tools/index.sh): it does not wait for the other extensions.
+#
+# Permissions: the job takes those of the caller (contents and actions
+# read; packages write too when it publishes).
 
 on:
   workflow_call:
@@ -37,15 +44,20 @@ on:
         description: Commit or branch of xeeonos-extensions to build
         type: string
         required: true
+      publish:
+        description: Publish the extension when it is green (xeeonos-extensions)
+        type: boolean
+        default: false
+    secrets:
+      signing-key:
+        description: The XeeonOS update key (armored), for the signed list
+        required: false
 
 jobs:
   extension:
     name: ${{ inputs.name }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
-    permissions:
-      contents: read
-      actions: read
     env:
       VERSION: ${{ inputs.version }}
       NAME: ${{ inputs.name }}
@@ -129,3 +141,22 @@ jobs:
           path: ${{ env.WORK }}/result/
           retention-days: 3
           compression-level: 0
+
+      - name: Publish it (oras and the signing key)
+        if: inputs.publish
+        working-directory: xeeonos-extensions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING_KEY_ARMORED: ${{ secrets.signing-key }}
+        run: |
+          if [[ -z $SIGNING_KEY_ARMORED ]]; then
+            echo "::error::XEEONOS_SIGNING_KEY is not set: nothing published"
+            exit 1
+          fi
+          tools/publish-setup.sh
+      - name: Publish it, then the signed list
+        if: inputs.publish
+        working-directory: xeeonos-extensions
+        run: |
+          tools/publish.sh "$VERSION" "$NAME" "$WORK/result" | tee -a "$GITHUB_STEP_SUMMARY"
+          tools/index.sh "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"

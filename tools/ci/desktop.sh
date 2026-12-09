@@ -77,7 +77,9 @@ as_test() {
 for uuid in xeeonos-shell@xeeonos.github.io xeeonos-dock@xeeonos.github.io \
     appindicatorsupport@rgcjonas.gmail.com \
     dynamic-calendar-and-clocks-icons-reborn@thecalamityjoe87.github.com; do
-    state=$(as_test gnome-extensions info "$uuid" 2>&1 | sed -n 's/^ *State: *//p')
+    info=$(as_test env LC_ALL=C.UTF-8 LANGUAGE=C gnome-extensions info "$uuid" 2>&1)
+    echo "$info" | sed s,^,EXTENSION-INFO-,
+    state=$(echo "$info" | sed -n 's/^ *State: *//p')
     echo "EXTENSION-$uuid-${state:-missing}"
 done
 as_test gsettings get org.gnome.desktop.interface accent-color | sed s,^,ACCENT-,
@@ -96,7 +98,8 @@ test -x /usr/bin/ptyxis && echo TERMINAL-ptyxis
 # folders Ptyxis knows (its palette key is not documented).
 journalctl -b --no-pager -o cat _UID="$uid" | grep -iE 'xeeonos|extension|dash|appindicator|dynamic' \
     | tail -40 | cut -c1-300 | sed s,^,SHELL-LOG-,
-grep -aoE '[[:print:]]*[Pp]alette[[:print:]]*' /usr/bin/ptyxis | sort -u | head -30 | sed s,^,PTYXIS-,
+as_test gsettings list-keys org.gnome.Ptyxis.Profile | tr '\n' ' ' | sed s,^,PTYXIS-KEYS-,; echo
+as_test gsettings get org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/ci/ palette | sed s,^,PTYXIS-PALETTE-,
 echo SHOW-DESKTOP
 sleep 30
 session_vars=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user show-environment \
@@ -222,6 +225,7 @@ runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
     gsettings get org.gnome.shell always-show-log-out | sed s,^,LOGOUT-,
 SCRIPT
 rm -f out/screen-greeter.ppm out/screen-desktop.ppm out/screen-window.ppm
+rc=0
 TIMEOUT=900 tools/boot-test.sh \
     --setup out/setup.txt \
     --wait "SHOW-GREETER" 20 \
@@ -283,8 +287,13 @@ TIMEOUT=900 tools/boot-test.sh \
     --expect "GDM-THEME-xeeonos" \
     --expect "BLUR-cached" \
     --expect "TERMINAL-ptyxis" \
-    out/disk.raw out/serial-desktop.log
-python3 tools/ci/check-screen.py out/screen-greeter.ppm show
-python3 tools/ci/check-screen.py out/screen-desktop.ppm show
-python3 tools/ci/check-screen.py out/screen-window.ppm show
+    --expect "PTYXIS-PALETTE-'xeeonos'" \
+    out/disk.raw out/serial-desktop.log || rc=$?
+# The screenshots in the log, also when something above failed.
+for shot in greeter desktop window; do
+    if [[ -e out/screen-$shot.ppm ]]; then
+        python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show
+    fi
+done
+(( rc == 0 )) || exit "$rc"
 python3 tools/ci/check-screen.py out/screen-greeter.ppm gdm-logo

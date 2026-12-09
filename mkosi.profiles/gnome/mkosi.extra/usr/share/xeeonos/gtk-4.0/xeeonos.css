@@ -2,7 +2,7 @@
  *
  * libadwaita reads ~/.config/gtk-4.0/gtk.css after its own style; that file
  * imports this one, which every login copies there from
- * /usr/share/xeeonos/gtk-4.0 (usr/share/user-tmpfiles.d/xeeonos-desktop.conf),
+ * /usr/share/xeeonos/gtk-4.0 (user unit xeeonos-desktop-files.service),
  * so a new XeeonOS brings new colours. Flatpak applications read the same
  * folder (global override xdg-config/gtk-4.0:ro), so they look the same.
  *

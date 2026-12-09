@@ -58,7 +58,7 @@ weather=true
 show-temperature=true
 
 # Ptyxis: the XeeonOS terminal colours (palette copied to every user by
-# usr/share/user-tmpfiles.d/xeeonos-desktop.conf).
+# the user unit xeeonos-desktop-files.service).
 [org.gnome.Ptyxis.Profile]
 palette='xeeonos'
 

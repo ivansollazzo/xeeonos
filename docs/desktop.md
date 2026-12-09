@@ -51,7 +51,7 @@ the defaults are in `zz-xeeonos.gschema.override`.
   Appearance).
 - **Applications** (libadwaita): `~/.config/gtk-4.0/gtk.css` imports
   `xeeonos.css`, libadwaita's colour variables in the zinc greys. Both are
-  copied at every login (`/usr/share/user-tmpfiles.d/xeeonos-desktop.conf`):
+  copied at every login (user unit `xeeonos-desktop-files.service`):
   `xeeonos.css` is always replaced by the one in `/usr`, `gtk.css` is
   copied only if missing (delete its `@import` line for plain Adwaita).
   Flatpak applications see the same folder (global override

@@ -29,7 +29,7 @@ the stable number YY.MM.S.
 XeeonOS is assembled from independent modules: core modules in `mkosi.conf.d/`
 are always included, optional ones in `mkosi.profiles/` are picked with
 `mkosi --profile=...`. See [docs/modules.md](docs/modules.md).
-How to keep working on it (in Italian): [docs/handoff.md](docs/handoff.md).
+How to keep working on it: [docs/handoff.md](docs/handoff.md).
 
 ## Building
 

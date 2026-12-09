@@ -179,7 +179,10 @@ with `SHA256SUMS` signed by the update signing key (`SHA256SUMS.gpg`):
 **Every release has a changelog**, against the previous version of the
 same channel (testing against the previous testing build, stable against
 the previous stable version), made at publication by
-`tools/changelog.py`: the pull requests merged since then, the Arch
+`tools/changelog.py`: the pull requests merged since then (each with the
+items under the `## Changelog` heading of its description, see
+`.github/pull_request_template.md`), the packages and Flatpak applications
+added to or removed from the image, the Arch
 snapshot (old → new) with the security advisories it fixes (any
 severity), the Arch news in between, the important packages and new major
 versions, every package that changes (folded), and the known issues (open

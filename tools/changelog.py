@@ -9,7 +9,10 @@ Markdown on stdout, for the GitHub release of the version (build.yml,
 publish job). Sections:
   - Changes: the pull requests merged since the previous version (the
     "Create new stable" pull requests themselves are left out: their
-    content is listed);
+    content is listed), each with the list under the "## Changelog"
+    heading of its description, if it has one
+    (.github/pull_request_template.md); then the packages and the Flatpak
+    applications that the image lists and that were added or removed;
   - Arch Linux: the snapshot, the Arch news published in between, the
     security advisories (any severity) that the new snapshot fixes, and
     every package of XeeonOS whose version changes
@@ -23,12 +26,14 @@ request titles and the issues. A part that cannot be worked out says so;
 the script itself does not fail because of it.
 """
 
+import importlib.util
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+from fnmatch import fnmatch
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -65,6 +70,22 @@ def snapshot_at(ref):
     return m.group(1) if m else None
 
 
+def body_changelog(body):
+    """The list items under the "Changelog" heading of a pull request
+    description (HTML comments and empty items left out)."""
+    body = re.sub(r"<!--.*?-->", "", body or "", flags=re.S)
+    items, inside = [], False
+    for line in body.splitlines():
+        if re.match(r"^\s{0,3}#{1,6}\s", line):
+            inside = bool(re.match(r"^\s{0,3}#{1,6}\s*changelog\s*#*\s*$", line, re.I))
+            continue
+        m = re.match(r"^(\s*)[-*+]\s+(\S.*)$", line.rstrip())
+        if inside and m:
+            depth = min(len(m.group(1).expandtabs(4)) // 2, 2)
+            items.append("  " * depth + "- " + m.group(2))
+    return items[:30]
+
+
 def pull_requests(prev, ref):
     out = run("git", "log", "--merges", "--format=%s", f"{prev}..{ref}")
     prs = []
@@ -75,11 +96,51 @@ def pull_requests(prev, ref):
         number = int(m.group(1))
         try:
             pr = json.loads(gh(f"repos/{REPO}/pulls/{number}"))
-            prs.append((number, pr["title"], pr["html_url"]))
+            prs.append((number, pr["title"], pr["html_url"],
+                        tuple(body_changelog(pr.get("body")))))
         except Exception:
             prs.append((number, f"pull request #{number}",
-                        f"https://github.com/{REPO}/pull/{number}"))
+                        f"https://github.com/{REPO}/pull/{number}", ()))
     return sorted(set(prs))
+
+
+def _package_files():
+    spec = importlib.util.spec_from_file_location("arch_snapshot", HERE / "arch-snapshot.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.PACKAGE_FILES
+
+
+PREINSTALL = "mkosi.profiles/*/mkosi.extra/usr/share/flatpak/preinstall.d/*.preinstall"
+
+
+def _matches(path, pattern):
+    a, b = path.split("/"), pattern.split("/")
+    return len(a) == len(b) and all(fnmatch(x, y) for x, y in zip(a, b))
+
+
+def image_contents(ref, package_files):
+    """(packages, Flatpak applications) that the image lists at <ref>."""
+    files = run("git", "ls-tree", "-r", "--name-only", ref).splitlines()
+    packages, apps = set(), set()
+    for path in files:
+        if any(_matches(path, p) for p in package_files):
+            inside = False
+            for line in run("git", "show", f"{ref}:{path}").splitlines():
+                m = re.match(r"^Packages=(.*)", line)
+                if m:
+                    inside = True
+                    packages.update(m.group(1).strip('"').split())
+                elif inside and line.startswith((" ", "\t")):
+                    text = line.strip()
+                    if text and not text.startswith("#"):
+                        packages.update(text.split())
+                else:
+                    inside = False
+        elif _matches(path, PREINSTALL):
+            apps.update(re.findall(r"^\[Flatpak Preinstall ([^\]\s]+)\]",
+                                   run("git", "show", f"{ref}:{path}"), re.M))
+    return packages, apps
 
 
 def last_line(text):
@@ -135,9 +196,26 @@ def main():
     out += [f"## Changes since {prev_version}", ""]
     prs = pull_requests(prev, ref)
     if prs:
-        out += [f"- {title} ([#{n}]({url}))" for n, title, url in prs]
+        for n, title, url, items in prs:
+            out.append(f"- {title} ([#{n}]({url}))")
+            out += ["  " + i for i in items]
     else:
         out.append("No changes to XeeonOS itself.")
+    try:
+        files = _package_files()
+        (old_pkgs, old_apps), (new_pkgs, new_apps) = (image_contents(prev, files),
+                                                      image_contents(ref, files))
+        rows = [("Packages added", new_pkgs - old_pkgs),
+                ("Packages removed", old_pkgs - new_pkgs),
+                ("Flatpak applications added", new_apps - old_apps),
+                ("Flatpak applications removed", old_apps - new_apps)]
+        rows = [(label, names) for label, names in rows if names]
+        if rows:
+            out += ["", "In the image (what its build files list, without dependencies):", ""]
+            out += [f"- {label}: " + ", ".join(f"`{x}`" for x in sorted(names))
+                    for label, names in rows]
+    except Exception as e:
+        out.append(f"\n_Could not work out the packages added or removed: {last_line(str(e))}_")
 
     out += ["", "## Arch Linux", ""]
     with tempfile.TemporaryDirectory() as tmp:

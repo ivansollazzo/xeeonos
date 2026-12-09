@@ -90,7 +90,7 @@ failed).
   by itself once testing and stable both have the fix.
 - `accepted-bug`: a critical security fix went out together with a known
   Arch bug. Every later snapshot update checks it: it closes the issue
-  when the fix arrives, and comments when it has not.
+  once testing is on a snapshot with the fix, and comments otherwise.
 
 **By hand**, when you want: Actions → **Update Arch snapshot** → "Run
 workflow" (a date `YYYY/MM/DD`, or empty for the newest); Actions → **Create

@@ -211,7 +211,9 @@ winter and a summer schedule and `tools/rome-time.sh` keeps the right one):
   longer holds it back.
 
 If anything holds it back, testing stays on its snapshot that week, and
-the run comments on the issues that hold it. Otherwise the pull request
+the run comments on the issues that hold it. A news feed or bug tracker
+that cannot be read holds it back too: the run fails, so GitHub notifies
+you, and says why. Otherwise the pull request
 `arch-snapshot-testing` is opened with auto-merge: green, it merges and
 testing publishes; red, nothing is published (the failed run notifies).
 
@@ -234,8 +236,9 @@ the weekly update.
 **A critical advisory wins over the checks**: the snapshot goes out even if
 news or bugs would hold it back. The bugs it ships with get an issue
 labelled `accepted-bug`; every later Update Arch snapshot checks whether
-its snapshot has the fix (the bug is closed in Arch before that day):
-it closes the issue when it has, and comments on it when it has not.
+a snapshot has the fix (the bug is closed in Arch before that day): it
+closes the issue once testing is on such a snapshot (merged, not only
+proposed), and comments on it otherwise.
 
 **Notifications.** The issues are opened by the workflows' own token, so
 they notify the owner of the repository (who is assigned to them): only

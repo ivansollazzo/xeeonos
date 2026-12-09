@@ -22,8 +22,8 @@ name: Update Arch snapshot
 #
 # A critical security fix goes out anyway (input "accept_problems", set by
 # security.yml): the bugs it ships with get an "accepted-bug" issue, and
-# every later run checks whether the new snapshot has the fix: it closes the
-# issue when it has, and comments on it when it has not.
+# every later run checks whether a snapshot has the fix: it closes the issue
+# once testing is on such a snapshot, and comments on it otherwise.
 #
 # Otherwise it opens (or moves) the pull request arch-snapshot-testing with
 # auto-merge: green CI merges it and testing publishes; red CI publishes
@@ -191,7 +191,7 @@ jobs:
               if (( held )); then
                 echo "It holds the Arch snapshot back: the workflow closes this issue by itself when the bug is closed in Arch (or no longer concerns the packages that change)."
               else
-                echo "XeeonOS ships it, for a critical security fix. Every later \"Update Arch snapshot\" checks whether the new snapshot has its fix: it closes this issue when it has, and comments here when it has not."
+                echo "XeeonOS ships it, for a critical security fix. Every later \"Update Arch snapshot\" checks whether a snapshot has its fix: it closes this issue once testing is on such a snapshot, and comments here otherwise."
               fi
               echo
               echo "$note"
@@ -204,6 +204,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Only when the bug tracker could be read.
+          [[ $(jq .unchecked "$RUNNER_TEMP/state.json") == false ]] || exit 0
           jq -r '.bugs[].url' "$RUNNER_TEMP/state.json" > "$RUNNER_TEMP/blocking"
           tools/issues.sh keys arch-bug open | while read -r url; do
             grep -qxF "$url" "$RUNNER_TEMP/blocking" && continue
@@ -217,6 +219,11 @@ jobs:
         run: |
           echo "### Held back: testing stays on $CURRENT (see the issues arch-news / arch-bug)" >> "$GITHUB_STEP_SUMMARY"
           echo "STOP=1" >> "$GITHUB_ENV"
+          # Nothing to open an issue about: a red run is the notice.
+          if [[ $(jq .unchecked "$RUNNER_TEMP/state.json") == true ]]; then
+            jq -r '.errors[]' "$RUNNER_TEMP/state.json" | sed 's/^/::error::/'
+            exit 1
+          fi
 
       - name: Open or move the pull request
         if: env.STOP != '1'
@@ -267,19 +274,27 @@ jobs:
           echo "PR=$number" >> "$GITHUB_ENV"
           echo "Pull request: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$number" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Accepted bugs fixed in the new snapshot?
-        if: env.STOP != '1'
+      # Closed only once the fix is on testing (its current snapshot): a fix
+      # that is only in the pull request is noted, and the next run closes it.
+      - name: Accepted bugs fixed?
+        if: always() && env.NEW != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          [[ -f $RUNNER_TEMP/state.json ]] || exit 0
+          where="the Arch snapshot $NEW"
+          [[ -n ${PR:-} ]] && where+=" (pull request #$PR)" || where+=" (held back this time)"
           jq -c '.accepted[]' "$RUNNER_TEMP/state.json" | while read -r item; do
             url=$(jq -r .url <<< "$item")
-            fixed=$(jq -r .fixed <<< "$item")
             number=$(tools/issues.sh find accepted-bug "$url")
             [[ -n $number ]] || continue
-            case $fixed in
-              true) tools/issues.sh close "$number" "Fixed in the Arch snapshot $NEW (pull request #$PR)." ;;
-              false) tools/issues.sh comment "$number" "Still not fixed in the Arch snapshot $NEW (pull request #$PR): this issue stays open." ;;
-              *) tools/issues.sh comment "$number" "Could not check whether the Arch snapshot $NEW fixes it: look by hand." ;;
+            if [[ $(jq .fixed_on_testing <<< "$item") == true ]]; then
+              tools/issues.sh close "$number" "Fixed on testing (Arch snapshot $CURRENT)."
+              continue
+            fi
+            case $(jq -r .fixed <<< "$item") in
+              true) tools/issues.sh comment "$number" "Fixed in $where: this issue is closed once testing is on it." ;;
+              false) tools/issues.sh comment "$number" "Still not fixed in $where: this issue stays open." ;;
+              *) tools/issues.sh comment "$number" "Could not check whether $where fixes it: look by hand." ;;
             esac
           done

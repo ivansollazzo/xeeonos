@@ -22,8 +22,9 @@ from OLD to NEW, in Markdown on stdout:
   - the packages of XeeonOS whose version changes, the important ones and
     the new major versions first (information, not a problem);
   - for each bug in the --accepted file (one bug tracker link per line: the
-    open "accepted-bug" issues), whether NEW has its fix: the bug is closed
-    and was closed before the day of NEW.
+    open "accepted-bug" issues), whether OLD (testing now) or NEW has its
+    fix: the bug is closed and was closed before the day of the snapshot.
+A news feed or bug tracker that cannot be read is a PROBLEM too.
 --state FILE gets all of it as JSON, for the workflow.
 Exit code: 0 when there is no problem, 10 when there is one.
 
@@ -310,26 +311,30 @@ def report(args):
         errors.append(f"Could not read the Arch news ({e}): check {NEWS} by hand.")
     for it in items:
         it["acknowledged"] = it["link"] in acknowledged
+    # Without the news or the bug tracker nobody knows what changes: a
+    # failed check is a problem too.
+    unchecked = bool(errors)
     try:
         found = bugs(old, changed_bases)
     except Exception as e:
         found = []
+        unchecked = True
         errors.append(f"Could not read the Arch bug tracker ({e}).")
     accepted = []
     for url in lines(args.accepted):
         try:
-            fixed = bug_fixed(url, new)
+            # On testing already (OLD), or only in the snapshot proposed (NEW).
+            now, fixed = bug_fixed(url, old), bug_fixed(url, new)
         except Exception as e:
-            fixed = None
+            now = fixed = None
             errors.append(f"Could not read {url} ({e}).")
-        accepted.append({"url": url, "fixed": fixed})
+        accepted.append({"url": url, "fixed_on_testing": now, "fixed": fixed})
 
     blocking_news = [it for it in items if not it["acknowledged"]]
-    # Without the news nobody knows what changes: that is a problem too.
-    problem = bool(blocking_news or found or any("news" in e for e in errors))
-    state = {"old": old, "new": new, "problem": problem, "news": items,
-             "bugs": found, "changes": changes, "accepted": accepted,
-             "errors": errors}
+    problem = bool(blocking_news or found or unchecked)
+    state = {"old": old, "new": new, "problem": problem, "unchecked": unchecked,
+             "news": items, "bugs": found, "changes": changes,
+             "accepted": accepted, "errors": errors}
     if args.state:
         Path(args.state).write_text(json.dumps(state, indent=2))
 
@@ -349,8 +354,9 @@ def report(args):
     if accepted:
         out += ["", "## Accepted bugs (shipped for a critical security fix)", ""]
         for a in accepted:
-            word = {True: "fixed in this snapshot", False: "**still not fixed**",
-                    None: "unknown"}[a["fixed"]]
+            word = ("fixed on testing already" if a["fixed_on_testing"] else
+                    {True: "fixed in this snapshot", False: "**still not fixed**",
+                     None: "unknown"}[a["fixed"]])
             out.append(f"- {a['url']}: {word}")
     if errors:
         out += ["", "## Could not check", ""] + [f"- {e}" for e in errors]

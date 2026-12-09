@@ -4,6 +4,7 @@
 # the workflows find it again: the same thing never gets two issues.
 #
 #   tools/issues.sh keys <label> <open|closed>    the keys of those issues
+#   tools/issues.sh numbers <label> <open|closed> the numbers of those issues
 #   tools/issues.sh find <label> <key>            number of the open issue
 #   tools/issues.sh open <label> <key> <title> <body file>
 #                                                 opens it unless one is open
@@ -34,6 +35,9 @@ case ${1:-} in
 keys)
     issues "$2" "$3" | cut -f2 | sed '/^$/d'
     ;;
+numbers)
+    issues "$2" "$3" | cut -f1 | sort -n
+    ;;
 find)
     issues "$2" open | awk -F'\t' -v k="$3" '$2 == k { print $1; exit }'
     ;;
@@ -56,7 +60,7 @@ close)
     gh api -X PATCH "repos/$repo/issues/$2" -f state=closed -f state_reason=completed --silent
     ;;
 *)
-    echo "usage: tools/issues.sh keys|find|open|comment|close ..." >&2
+    echo "usage: tools/issues.sh keys|numbers|find|open|comment|close ..." >&2
     exit 2
     ;;
 esac

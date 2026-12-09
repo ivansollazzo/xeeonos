@@ -233,17 +233,29 @@ Each advisory acted upon gets an issue labelled `security`, closed by
 itself once neither branch is affected. Medium and low advisories wait for
 the weekly update.
 
-**A critical advisory wins over the checks**: the snapshot goes out even if
-news or bugs would hold it back. The bugs it ships with get an issue
-labelled `accepted-bug`; every later Update Arch snapshot checks whether
-a snapshot has the fix (the bug is closed in Arch before that day): it
-closes the issue once testing is on such a snapshot (merged, not only
-proposed), and comments on it otherwise.
+**A security update and a problem at the same time: you decide.** If Arch
+news or bugs hold back the snapshot that has the fix (Critical or High
+alike), nothing goes out by itself: the run comments on the `security`
+issue what holds it back and how to ship anyway. Either wait (it goes out
+by itself once nothing holds it back: news read, bug closed in Arch), or
+ship it now: Actions → Update Arch snapshot → Run workflow with that date
+and `accept_problems` on. The bugs shipped that way get an issue labelled
+`accepted-bug`; every later Update Arch snapshot checks whether a snapshot
+has the fix (the bug is closed in Arch before that day): it closes the
+issue once testing is on such a snapshot (merged, not only proposed), and
+comments on it otherwise.
+
+**Stable waits for an OK while testing has accepted bugs.** As long as an
+`accepted-bug` issue is open, neither the calendar nor the security check
+moves stable: they open an issue labelled `stable-waits` instead. Closing
+it is the OK (Create new stable runs at once, with the newest green testing
+build); running Create new stable by hand is an OK too.
 
 **Notifications.** The issues are opened by the workflows' own token, so
 they notify the owner of the repository (who is assigned to them): only
-when something holds a snapshot back, when a security update goes out, or
-when an accepted bug is still not fixed. The pull requests are opened with
+when something holds a snapshot back, when a security update goes out or
+needs your decision, when stable waits for your OK, or when an accepted
+bug is still not fixed. The pull requests are opened with
 `XEEONOS_BOT_TOKEN` (pull requests opened with the workflow's own token
 would not start the CI).
 

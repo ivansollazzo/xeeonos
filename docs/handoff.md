@@ -87,10 +87,17 @@ failed).
   change holds the snapshot back. Nothing to do: the workflow closes it when
   the bug no longer holds it back.
 - `security`: a security update is on its way. Nothing to do: it closes
-  by itself once testing and stable both have the fix.
-- `accepted-bug`: a critical security fix went out together with a known
-  Arch bug. Every later snapshot update checks it: it closes the issue
-  once testing is on a snapshot with the fix, and comments otherwise.
+  by itself once testing and stable both have the fix. **Except** when Arch
+  news or bugs hold it back: then a comment on the issue asks you to
+  decide. Wait (it goes out by itself once nothing holds it back), or ship
+  it now: Actions → Update Arch snapshot → "Run workflow" with the date in
+  the comment and `accept_problems` on.
+- `accepted-bug`: a security fix you shipped together with a known Arch
+  bug. Every later snapshot update checks it: it closes the issue once
+  testing is on a snapshot with the fix, and comments otherwise.
+- `stable-waits`: testing has accepted bugs, so stable does not move by
+  itself. Try testing on your PC, then **close the issue**: stable starts
+  at once. Or leave it: stable waits until the bugs are fixed.
 
 **By hand**, when you want: Actions → **Update Arch snapshot** → "Run
 workflow" (a date `YYYY/MM/DD`, or empty for the newest); Actions → **Create

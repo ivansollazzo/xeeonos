@@ -7,8 +7,10 @@ name: Security check
 #
 # - testing lacks a fix that the newest Arch snapshot has: "Update Arch
 #   snapshot" runs at once with that snapshot (unless its open pull request
-#   already has the fix). A Critical advisory goes out even if the Arch news
-#   or bugs would hold the snapshot back ("accept_problems").
+#   already has the fix). If Arch news or bugs hold the snapshot back, it
+#   does not go out, Critical or not: the run comments on the "security"
+#   issue, and the decision is the owner's (Update Arch snapshot by hand,
+#   with "accept_problems").
 # - stable lacks a fix that the newest green build of testing has: "Create
 #   new stable" runs at once with that commit, as an extra stable version.
 #   This check also runs each time a build of testing turns green, so stable
@@ -113,11 +115,9 @@ jobs:
           todo=$(jq -c '[.testing.advisories[] | select((.fixed_in | index("newest")) and (.fixed_in | index("pending") | not))]' "$state")
           (( $(jq length <<< "$todo") )) || exit 0
           groups=$(jq -r 'map(.group) | join(", ")' <<< "$todo")
-          critical=$(jq 'any(.[]; .severity == "Critical")' <<< "$todo")
-          echo "### Testing: Update Arch snapshot to $NEWEST for $groups (critical: $critical)" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Testing: Update Arch snapshot to $NEWEST for $groups" >> "$GITHUB_STEP_SUMMARY"
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/snapshot.yml/dispatches" \
-            -f ref=testing -f "inputs[date]=$NEWEST" -f "inputs[security]=$groups" \
-            -f "inputs[accept_problems]=$critical" --silent
+            -f ref=testing -f "inputs[date]=$NEWEST" -f "inputs[security]=$groups" --silent
           jq -c '.[]' <<< "$todo" > "$RUNNER_TEMP/acted"
 
       - name: Stable

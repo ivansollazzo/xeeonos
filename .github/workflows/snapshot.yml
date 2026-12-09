@@ -20,8 +20,11 @@ name: Update Arch snapshot
 #   workflow when the bug no longer holds the snapshot back.
 # A held-back week comments on the issues that still hold it.
 #
-# A critical security fix goes out anyway (input "accept_problems", set by
-# security.yml): the bugs it ships with get an "accepted-bug" issue, and
+# A security update (input "security", from security.yml) is held back like
+# any other: the run comments on its "security" issues, and the owner
+# decides. To ship it anyway, run this by hand with "accept_problems": the
+# bugs it ships with get an "accepted-bug" issue (and stable does not take
+# them by itself, see release.yml), and
 # every later run checks whether a snapshot has the fix: it closes the issue
 # once testing is on such a snapshot, and comments on it otherwise.
 #
@@ -52,7 +55,7 @@ on:
         type: string
         default: ''
       accept_problems:
-        description: Move even if news or bugs would hold it back (critical security fix)
+        description: Move even if news or bugs would hold it back (your decision, e.g. for a critical security fix)
         type: boolean
         default: false
 
@@ -154,7 +157,7 @@ jobs:
           if (( held )); then
             note="Testing stays on the Arch snapshot $CURRENT: $NEW was held back. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           else
-            note="Shipped anyway in the Arch snapshot $NEW, for a critical security fix ($SECURITY)."
+            note="Shipped anyway in the Arch snapshot $NEW, by hand${SECURITY:+, for the security update $SECURITY}."
           fi
           # Arch news not acknowledged yet: one issue each.
           jq -c '.news[] | select(.acknowledged | not)' "$state" | while read -r item; do
@@ -191,7 +194,7 @@ jobs:
               if (( held )); then
                 echo "It holds the Arch snapshot back: the workflow closes this issue by itself when the bug is closed in Arch (or no longer concerns the packages that change)."
               else
-                echo "XeeonOS ships it, for a critical security fix. Every later \"Update Arch snapshot\" checks whether a snapshot has its fix: it closes this issue once testing is on such a snapshot, and comments here otherwise."
+                echo "XeeonOS ships it (accepted by hand). Every later \"Update Arch snapshot\" checks whether a snapshot has its fix: it closes this issue once testing is on such a snapshot, and comments here otherwise."
               fi
               echo
               echo "$note"
@@ -219,6 +222,14 @@ jobs:
         run: |
           echo "### Held back: testing stays on $CURRENT (see the issues arch-news / arch-bug)" >> "$GITHUB_STEP_SUMMARY"
           echo "STOP=1" >> "$GITHUB_ENV"
+          # A security update held back: the decision is the owner's.
+          if [[ -n $SECURITY ]]; then
+            for group in ${SECURITY//,/ }; do
+              number=$(tools/issues.sh find security "$group")
+              [[ -n $number ]] && tools/issues.sh comment "$number" \
+                "**Held back**: the Arch snapshot $NEW has the fix, but Arch news or bugs hold it back (issues arch-news / arch-bug, run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Your decision: wait (it goes out by itself once nothing holds it back), or ship it now: Actions → Update Arch snapshot → Run workflow, date $NEW, accept_problems on."
+            done
+          fi
           # Nothing to open an issue about: a red run is the notice.
           if [[ $(jq .unchecked "$RUNNER_TEMP/state.json") == true ]]; then
             jq -r '.errors[]' "$RUNNER_TEMP/state.json" | sed 's/^/::error::/'
@@ -252,7 +263,7 @@ jobs:
               echo
             fi
             if (( PROBLEM )); then
-              echo "**Shipped despite the problems below, for a critical security fix**: they have \"accepted-bug\" / \"arch-news\" issues."
+              echo "**Shipped despite the problems below (accepted by hand)**: they have \"accepted-bug\" / \"arch-news\" issues."
               echo
             fi
             echo "Merged by itself when the CI is green (auto-merge); nothing is published if it is red."

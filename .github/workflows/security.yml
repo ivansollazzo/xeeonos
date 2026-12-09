@@ -1,0 +1,162 @@
+name: Security check
+
+# Every day, the advisories of the Arch security tracker
+# (security.archlinux.org) against the packages of testing and of stable
+# (tools/arch-snapshot.py security), severities in SEVERITY below. Lower
+# ones wait for the weekly "Update Arch snapshot".
+#
+# - testing lacks a fix that the newest Arch snapshot has: "Update Arch
+#   snapshot" runs at once with that snapshot (unless its open pull request
+#   already has the fix). A Critical advisory goes out even if the Arch news
+#   or bugs would hold the snapshot back ("accept_problems").
+# - stable lacks a fix that the newest green build of testing has: "Create
+#   new stable" runs at once with that commit, as an extra stable version.
+#   This check also runs each time a build of testing turns green, so stable
+#   follows as soon as testing has the fix.
+#
+# Each advisory acted upon gets a "security" issue (it notifies the owner),
+# closed by this workflow once neither testing nor stable is affected.
+#
+# Scheduled workflows run from the default branch (stable): a change to the
+# schedule takes effect once it reaches stable.
+on:
+  schedule:
+    - cron: '30 5 * * *'
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+    branches: [testing]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: security-check
+  cancel-in-progress: false
+
+env:
+  SEVERITY: Critical,High
+
+jobs:
+  check:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: testing
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: The snapshots in use
+        run: |
+          git fetch --quiet origin +refs/heads/stable:refs/remotes/origin/stable
+          snap() { git show "$1:mkosi.conf" | sed -n 's/^Snapshot=//p'; }
+          testing=$(snap origin/testing)
+          stable=$(snap origin/stable)
+          read -r green_sha green < <(tools/stable-candidate.sh green) || true
+          # The snapshot of the open "Update Arch snapshot" pull request.
+          pending=""
+          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY_OWNER}:arch-snapshot-testing&state=open" \
+            --jq '.[0].head.sha // empty')
+          if [[ -n $head ]]; then
+            git fetch --quiet origin "$head" && pending=$(snap "$head")
+          fi
+          newest=""
+          for days in 1 2 3 4 5 6 7; do
+            date=$(date -u -d "$days days ago" +%Y/%m/%d)
+            if curl -sSf --retry 3 -o /dev/null "https://archive.archlinux.org/repos/$date/core/os/x86_64/core.db"; then
+              newest=$date
+              break
+            fi
+          done
+          {
+            echo "TESTING=$testing"
+            echo "STABLE=$stable"
+            echo "GREEN=${green:-}"
+            echo "PENDING=$pending"
+            echo "NEWEST=$newest"
+          } | tee -a "$GITHUB_ENV"
+          {
+            echo "| | Arch snapshot |"
+            echo "|---|---|"
+            echo "| testing | $testing |"
+            echo "| stable | $stable |"
+            echo "| newest green testing build | ${green:-none} (${green_sha:-}) |"
+            echo "| open snapshot pull request | ${pending:-none} |"
+            echo "| newest in the Arch archive | ${newest:-not found} |"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Advisories
+        run: |
+          sources=()
+          [[ -n $NEWEST ]] && sources+=(--source "newest=$NEWEST")
+          [[ -n $GREEN ]] && sources+=(--source "green=$GREEN")
+          [[ -n $PENDING ]] && sources+=(--source "pending=$PENDING")
+          python3 -I tools/arch-snapshot.py security --severity "$SEVERITY" \
+            --image "testing=$TESTING" --image "stable=$STABLE" "${sources[@]}" \
+            --state "$RUNNER_TEMP/security.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Testing
+        run: |
+          state=$RUNNER_TEMP/security.json
+          # Fixed in the newest snapshot, not already on its way.
+          todo=$(jq -c '[.testing.advisories[] | select((.fixed_in | index("newest")) and (.fixed_in | index("pending") | not))]' "$state")
+          (( $(jq length <<< "$todo") )) || exit 0
+          groups=$(jq -r 'map(.group) | join(", ")' <<< "$todo")
+          critical=$(jq 'any(.[]; .severity == "Critical")' <<< "$todo")
+          echo "### Testing: Update Arch snapshot to $NEWEST for $groups (critical: $critical)" >> "$GITHUB_STEP_SUMMARY"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/snapshot.yml/dispatches" \
+            -f ref=testing -f "inputs[date]=$NEWEST" -f "inputs[security]=$groups" \
+            -f "inputs[accept_problems]=$critical" --silent
+          jq -c '.[]' <<< "$todo" > "$RUNNER_TEMP/acted"
+
+      - name: Stable
+        run: |
+          state=$RUNNER_TEMP/security.json
+          todo=$(jq -c '[.stable.advisories[] | select(.fixed_in | index("green"))]' "$state")
+          (( $(jq length <<< "$todo") )) || exit 0
+          groups=$(jq -r 'map(.group) | join(", ")' <<< "$todo")
+          echo "### Stable: Create new stable from the newest green testing build, for $groups" >> "$GITHUB_STEP_SUMMARY"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/dispatches" \
+            -f ref=testing -f "inputs[candidate]=green" \
+            -f "inputs[reason]=Security update: $groups" -f "inputs[auto_merge]=true" --silent
+          jq -c '.[]' <<< "$todo" >> "$RUNNER_TEMP/acted"
+
+      - name: Issues
+        run: |
+          state=$RUNNER_TEMP/security.json
+          body=$RUNNER_TEMP/issue.md
+          if [[ -s $RUNNER_TEMP/acted ]]; then
+            jq -s -c 'unique_by(.group) | .[]' "$RUNNER_TEMP/acted" | while read -r a; do
+              group=$(jq -r .group <<< "$a")
+              {
+                echo "[$group]($(jq -r .link <<< "$a")) ($(jq -r .severity <<< "$a"), $(jq -r .type <<< "$a")): $(jq -r '.packages | join(", ")' <<< "$a") $(jq -r .installed <<< "$a"), fixed in $(jq -r .fixed <<< "$a")."
+                echo
+                echo "CVE: $(jq -r '.issues | join(", ")' <<< "$a")"
+                echo
+                echo "The security update is on its way: testing first (Update Arch snapshot), then stable as an extra version (Create new stable), each merged by itself when its CI is green. This issue is closed by itself once neither testing nor stable is affected."
+                echo
+                echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              } > "$body"
+              tools/issues.sh open security "$group" \
+                "Security update: $group ($(jq -r '.packages | join(", ")' <<< "$a"))" "$body" > /dev/null
+            done
+          fi
+          # Close the ones that affect neither branch any more.
+          jq -r '[.testing.advisories[], .stable.advisories[]] | .[].group' "$state" > "$RUNNER_TEMP/affected"
+          tools/issues.sh keys security open | while read -r group; do
+            grep -qxF "$group" "$RUNNER_TEMP/affected" && continue
+            number=$(tools/issues.sh find security "$group")
+            [[ -n $number ]] && tools/issues.sh close "$number" \
+              "Fixed on testing (Arch snapshot $TESTING) and stable (Arch snapshot $STABLE)."
+          done

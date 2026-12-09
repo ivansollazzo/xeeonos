@@ -63,17 +63,12 @@ Attach it to the [bug report](https://github.com/ivansollazzo/xeeonos/issues).
 
 ## Arch snapshot
 
-The snapshot is chosen by hand, nothing moves it by itself: Actions → **Nuovo
-snapshot** → Run workflow (`.github/workflows/snapshot.yml`), with the
-branch (`testing`, where new snapshots go) and a date
-(YYYY/MM/DD, or empty for the newest complete one). It opens (or updates)
-one pull request that moves `Snapshot=` in `mkosi.conf`. Its description
-lists the Arch news published since the current snapshot and the packages
-of XeeonOS that change (`tools/snapshot-report.py`); when there is news or a
-new major version of an important package (kernel series, systemd, glibc,
-...), it is opened as a draft, to read first. Arch supports only whole
-upgrades: if a snapshot looks risky, do not merge, and run the workflow
-again with another date. It needs the repository secret
-`XEEONOS_BOT_TOKEN` (a fine-grained token with Contents and Pull requests
-read/write), because pull requests opened with the workflow's own token do
-not start the CI.
+The snapshot (`Snapshot=` in `mkosi.conf`) moves by itself: every Tuesday
+on testing, every other Monday on stable, and at once for a security fix,
+with checks on the Arch news, bug tracker and security tracker
+(`tools/arch-snapshot.py`). See [updates.md](updates.md#arch-snapshots)
+for the calendar, the issues it opens (`arch-news`, `arch-bug`,
+`accepted-bug`, `security`) and what to do with them. The workflows need
+the repository secret `XEEONOS_BOT_TOKEN` (a fine-grained token with
+Contents and Pull requests read/write), because pull requests opened with
+the workflow's own token do not start the CI.

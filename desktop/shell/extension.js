@@ -31,8 +31,8 @@ const UPDATE_APP = 'io.github.ivansollazzo.XeeonosUpdate.desktop';
 // blur. Mixed with the desktop colour: 0 = only the colour, 255 = only the
 // wallpaper.
 const BLUR_WIDTH = 64;
-const BLUR_MIX = {dark: 50, light: 45};
-const TINT = {dark: 0x18181bff, light: 0xececefff};
+const BLUR_MIX = {dark: 120, light: 150};
+const TINT = {dark: 0x18181bff, light: 0xfafafaff};
 
 // The few words of the extension, in the languages of XeeonOS.
 const WORDS = {

@@ -237,7 +237,9 @@ def main():
                 out.append("None listed by the Arch security tracker.")
         if state is not None:
             out += ["", "### Arch news", ""]
-            news = state.get("news", [])
+            # The report lists the news since the old snapshot up to today:
+            # keep the ones published by the day of the new snapshot.
+            news = [n for n in state.get("news", []) if n["date"] <= new.replace("/", "-")]
             out += ([f"- {n['date']}: [{n['title']}]({n['link']})" for n in news]
                     if news else ["None."])
             changes = state.get("changes", [])

@@ -345,6 +345,9 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.pull_request.number }}/files?per_page=100" \
             --paginate --jq '.[].filename' > "$RUNNER_TEMP/changed.txt"
+          # The default shell has no pipefail: without it the status would
+          # be tee's, and no test would ever be skipped.
+          set -o pipefail
           if ! tools/ci/affected.sh "${{ matrix.test }}" < "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_STEP_SUMMARY"; then
             echo "SKIP=yes" >> "$GITHUB_ENV"
           fi

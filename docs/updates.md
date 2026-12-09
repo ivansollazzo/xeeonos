@@ -249,7 +249,10 @@ comments on it otherwise.
 `accepted-bug` issue is open, neither the calendar nor the security check
 moves stable: they open an issue labelled `stable-waits` instead. Closing
 it is the OK (Create new stable runs at once, with the newest green testing
-build); running Create new stable by hand is an OK too.
+build); running Create new stable by hand is an OK too. If you leave it
+open, the Update Arch snapshot run that closes the last `accepted-bug`
+issue (its fix is on testing) closes it and starts Create new stable by
+itself.
 
 **Notifications.** The issues are opened by the workflows' own token, so
 they notify the owner of the repository (who is assigned to them): only

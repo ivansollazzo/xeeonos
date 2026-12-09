@@ -61,6 +61,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
   issues: write
   pull-requests: read
 
@@ -309,3 +310,18 @@ jobs:
               *) tools/issues.sh comment "$number" "Could not check whether $where fixes it: look by hand." ;;
             esac
           done
+          # The last accepted bug is fixed on testing: a stable that waited
+          # for it goes now. (Issues closed with the workflow's own token
+          # start no workflow, so release.yml is started here.)
+          if [[ -z $(tools/issues.sh numbers accepted-bug open) ]]; then
+            waits=$(tools/issues.sh numbers stable-waits open)
+            if [[ -n $waits ]]; then
+              gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/dispatches" \
+                -f ref=testing -f "inputs[candidate]=green" \
+                -f "inputs[reason]=The accepted Arch bugs are fixed on testing (stable waited for them)." \
+                -f "inputs[auto_merge]=true" --silent
+              for n in $waits; do
+                tools/issues.sh close "$n" "The accepted bugs are fixed on testing: Create new stable started by itself."
+              done
+            fi
+          fi

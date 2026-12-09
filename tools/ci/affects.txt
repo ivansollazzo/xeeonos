@@ -45,4 +45,4 @@ iso-install tools/ci/iso-install.sh xctl/crates/xctl-system/src/install/medium.r
 iso-alongside tools/ci/iso-alongside.sh tools/mkiso.sh mkosi.profiles/live/ xctl/crates/xctl-system/src/install.rs
 
 # Known files that no test depends on (the Arch snapshot calendar).
-no-test .github/workflows/snapshot.yml .github/workflows/release.yml .github/workflows/security.yml tools/arch-snapshot.py tools/stable-candidate.sh tools/rome-time.sh tools/issues.sh
+no-test .github/workflows/snapshot.yml .github/workflows/release.yml .github/workflows/security.yml tools/arch-snapshot.py tools/stable-candidate.sh tools/rome-time.sh tools/issues.sh tools/changelog.py .github/pull_request_template.md

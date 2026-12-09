@@ -58,6 +58,37 @@ function readText(path) {
     }
 }
 
+// --- Light shell in light mode ----------------------------------------------
+
+// GNOME Shell is dark unless the colour scheme is "prefer-light", while
+// Settings > Appearance > Light writes "default": so in light mode the
+// applications are light and the shell stays dark. XeeonOS has a light
+// shell in light mode (light top bar, dock and menus): the user session
+// prefers light, and "default" counts as light, like for libadwaita. Only
+// the shell's own choice changes, not the user's setting.
+class LightShell {
+    constructor() {
+        Main.sessionMode.connectObject('updated', () => this._apply(), this);
+        this._apply();
+    }
+
+    _apply() {
+        if (Main.sessionMode.colorScheme !== 'prefer-dark')
+            return;
+        Main.sessionMode.colorScheme = 'prefer-light';
+        // Main reloads the theme (and the extensions their stylesheets).
+        St.Settings.get().notify('color-scheme');
+    }
+
+    destroy() {
+        Main.sessionMode.disconnectObject(this);
+        if (Main.sessionMode.colorScheme === 'prefer-light') {
+            Main.sessionMode.colorScheme = 'prefer-dark';
+            St.Settings.get().notify('color-scheme');
+        }
+    }
+}
+
 // --- Top bar: clear or solid -------------------------------------------
 
 class PanelLook {
@@ -378,6 +409,7 @@ class UpdateIndicator extends SystemIndicator {
 export default class XeeonosShell extends Extension {
     enable() {
         const cache = GLib.build_filenamev([GLib.get_user_cache_dir(), 'xeeonos-shell']);
+        this._light = new LightShell();
         this._panel = new PanelLook();
         this._blur = new StaticBlur(cache);
         this._targets = new BlurTargets(this._blur);
@@ -390,6 +422,7 @@ export default class XeeonosShell extends Extension {
         this._targets?.destroy();
         this._blur?.destroy();
         this._panel?.destroy();
-        this._updates = this._targets = this._blur = this._panel = null;
+        this._light?.destroy();
+        this._updates = this._targets = this._blur = this._panel = this._light = null;
     }
 }

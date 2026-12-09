@@ -13,6 +13,9 @@
   check-screen.py <file> window    a light window over most of the screen
                                    (XeeonOS Assistant), not a text console;
                                    also saved as <file>.png to look at
+  check-screen.py <file> show      no check: saved as <file>.png and printed
+                                   (half size, PNG in base64, lines starting
+                                   "PNG64 <file> ") to look at from the log
 
 The places follow xeeonos.script: sizes in units of screen height / 1080.
 """
@@ -152,6 +155,33 @@ def window(path, width, height, pixels):
     print("PASS")
 
 
+def show(path, width, height, pixels):
+    import base64
+    import os
+    import tempfile
+
+    # Half size: the mean of every 2x2 square.
+    w, h = width // 2, height // 2
+    small = bytearray(3 * w * h)
+    for y in range(h):
+        a, b = 2 * y * width * 3, (2 * y + 1) * width * 3
+        for x in range(w):
+            for c in range(3):
+                i = 6 * x + c
+                small[3 * (y * w + x) + c] = (
+                    pixels[a + i] + pixels[a + i + 3] + pixels[b + i] + pixels[b + i + 3]
+                ) // 4
+    fd, tmp = tempfile.mkstemp(suffix=".png")
+    os.close(fd)
+    write_png(tmp, w, h, bytes(small))
+    data = base64.b64encode(open(tmp, "rb").read()).decode()
+    os.unlink(tmp)
+    name = os.path.basename(path)
+    for i in range(0, len(data), 4000):
+        print(f"PNG64 {name} {data[i:i + 4000]}")
+    print(f"{path}: {width}x{height}, printed at {w}x{h}")
+
+
 def main():
     path, want = sys.argv[1], sys.argv[2]
     width, height, pixels = read_ppm(path)
@@ -166,6 +196,8 @@ def main():
         return check_dialog(path, want, width, height, pixels, u)
     if want == "window":
         return window(path, width, height, pixels)
+    if want == "show":
+        return show(path, width, height, pixels)
     # Lit pixels (anything clearly brighter than black), and where they are.
     inside = outside = 0
     x0, x1 = width * 0.25, width * 0.75

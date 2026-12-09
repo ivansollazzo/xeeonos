@@ -11,7 +11,7 @@
 
 # The system itself, its build, the boot, the test machinery.
 * mkosi.conf mkosi.initrd.conf mkosi.version mkosi.conf.d/base/
-* mkosi.conf.d/system/ mkosi.conf.d/drivers/ mkosi.conf.d/xctl/ mkosi.profiles/gnome/ mkosi.profiles/audio/
+* mkosi.conf.d/system/ mkosi.conf.d/drivers/ mkosi.conf.d/xctl/ mkosi.profiles/gnome/ mkosi.profiles/audio/ desktop/
 * secureboot/ .github/workflows/build.yml .github/actions/ tools/boot-test.sh tools/ci/common.sh
 * tools/ci/affects.txt tools/ci/affected.sh tools/image-key.sh tools/version.sh
 * xctl/Cargo.toml xctl/Cargo.lock xctl/crates/xctl-core/Cargo.toml xctl/crates/xctl-core/src/lib.rs xctl/crates/xctl-extensions/Cargo.toml xctl/crates/xctl-extensions/src/lib.rs xctl/crates/xctl-fetch/Cargo.toml xctl/crates/xctl-fetch/src/lib.rs xctl/crates/xctl-system/Cargo.toml xctl/crates/xctl-system/src/lib.rs xctl/crates/xctl-update/Cargo.toml xctl/crates/xctl-update/src/lib.rs xctl/crates/xctl/Cargo.toml xctl/crates/xctl-core/src/config.rs xctl/crates/xctl/src/main.rs xctl/crates/xctl-core/src/util.rs xctl/crates/xctl-core/src/ui.rs

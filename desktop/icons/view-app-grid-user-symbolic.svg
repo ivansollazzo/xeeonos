@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- The app grid button of the XeeonOS Dock: the dots of Adwaita's
+       view-app-grid-symbolic, spread over the whole icon so the button is
+       as big as the app icons next to it (docs/desktop.md). -->
+  <g fill="#2e3436">
+    <circle cx="2.2" cy="2.2" r="1.7"/><circle cx="8" cy="2.2" r="1.7"/><circle cx="13.8" cy="2.2" r="1.7"/>
+    <circle cx="2.2" cy="8" r="1.7"/><circle cx="8" cy="8" r="1.7"/><circle cx="13.8" cy="8" r="1.7"/>
+    <circle cx="2.2" cy="13.8" r="1.7"/><circle cx="8" cy="13.8" r="1.7"/><circle cx="13.8" cy="13.8" r="1.7"/>
+  </g>
+</svg>

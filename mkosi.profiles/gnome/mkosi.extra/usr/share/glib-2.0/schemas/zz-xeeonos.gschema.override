@@ -8,8 +8,59 @@
 logo='/usr/share/pixmaps/xeeonos-logo-light.svg'
 
 # "Log Out" in the system menu also with a single user (GNOME hides it then).
+# The XeeonOS look (desktop/, docs/desktop.md): its extensions, on for
+# everyone, and the applications in the dock.
 [org.gnome.shell]
 always-show-log-out=true
+enabled-extensions=['xeeonos-shell@xeeonos.github.io', 'xeeonos-dock@xeeonos.github.io', 'appindicatorsupport@rgcjonas.gmail.com', 'dynamic-calendar-and-clocks-icons-reborn@thecalamityjoe87.github.com']
+favorite-apps=['org.gnome.Nautilus.desktop', 'org.mozilla.firefox.desktop', 'org.gnome.Ptyxis.desktop', 'org.gnome.Calendar.desktop', 'org.gnome.clocks.desktop', 'org.gnome.Weather.desktop', 'org.gnome.Software.desktop', 'org.gnome.Settings.desktop']
+
+# Colours: GNOME's slate accent with the zinc greys of the logo.
+[org.gnome.desktop.interface]
+accent-color='slate'
+
+# Wallpaper: the cut X of the logo (desktop/wallpaper), light and dark.
+[org.gnome.desktop.background]
+picture-uri='file:///usr/share/backgrounds/xeeonos/xeeonos-x-light.jxl'
+picture-uri-dark='file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'
+picture-options='zoom'
+primary-color='#18181b'
+
+[org.gnome.desktop.screensaver]
+picture-uri='file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'
+picture-options='zoom'
+primary-color='#18181b'
+
+# XeeonOS Dock: floating at the bottom, out of the way of windows, the app
+# grid button at the end; no trash or disks (they are in Files); unread
+# notifications on the icons; straight to the desktop after login.
+[org.gnome.shell.extensions.xeeonos-dock]
+dock-position='BOTTOM'
+dock-fixed=false
+intellihide=true
+dash-max-icon-size=48
+show-trash=false
+show-mounts=false
+show-apps-at-top=false
+show-show-apps-button=true
+show-icons-notifications-counter=true
+running-indicator-style='DOTS'
+apply-custom-theme=false
+extend-height=false
+disable-overview-on-startup=true
+
+# Live icons in the dock: date on Calendar, hands on Clocks, weather and
+# temperature on Weather.
+[org.gnome.shell.extensions.dynamic-calendar-and-clocks-icons-reborn]
+calendar=true
+clocks=true
+weather=true
+show-temperature=true
+
+# Ptyxis: the XeeonOS terminal colours (palette copied to every user by
+# usr/share/user-tmpfiles.d/xeeonos-desktop.conf).
+[org.gnome.Ptyxis.Profile]
+palette='xeeonos'
 
 # Minimize and maximize buttons in window title bars, next to close (GNOME
 # shows only close).

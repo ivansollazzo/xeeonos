@@ -1,0 +1,59 @@
+/* XeeonOS colours for libadwaita applications (docs/desktop.md).
+ *
+ * libadwaita reads ~/.config/gtk-4.0/gtk.css after its own style; that file
+ * imports this one, which every login copies there from
+ * /usr/share/xeeonos/gtk-4.0 (usr/share/user-tmpfiles.d/xeeonos-desktop.conf),
+ * so a new XeeonOS brings new colours. Flatpak applications read the same
+ * folder (global override xdg-config/gtk-4.0:ro), so they look the same.
+ *
+ * Only libadwaita's colour variables change: zinc greys like the XeeonOS
+ * logo in place of Adwaita's neutral greys. The accent stays GNOME's own
+ * (slate by default, Settings > Appearance). */
+
+:root {
+  --window-bg-color: #fafafa;
+  --window-fg-color: rgb(24 24 27 / 80%);
+  --view-bg-color: #ffffff;
+  --view-fg-color: rgb(24 24 27 / 80%);
+  --headerbar-bg-color: #ffffff;
+  --headerbar-fg-color: rgb(24 24 27 / 80%);
+  --headerbar-backdrop-color: #fafafa;
+  --sidebar-bg-color: #f0f0f1;
+  --sidebar-fg-color: rgb(24 24 27 / 80%);
+  --sidebar-backdrop-color: #f4f4f5;
+  --secondary-sidebar-bg-color: #f4f4f5;
+  --secondary-sidebar-fg-color: rgb(24 24 27 / 80%);
+  --secondary-sidebar-backdrop-color: #f7f7f8;
+  --card-bg-color: #ffffff;
+  --card-fg-color: rgb(24 24 27 / 80%);
+  --dialog-bg-color: #fafafa;
+  --dialog-fg-color: rgb(24 24 27 / 80%);
+  --popover-bg-color: #ffffff;
+  --popover-fg-color: rgb(24 24 27 / 80%);
+  --thumbnail-bg-color: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --window-bg-color: #1e1e21;
+    --window-fg-color: #fafafa;
+    --view-bg-color: #18181b;
+    --view-fg-color: #fafafa;
+    --headerbar-bg-color: #27272a;
+    --headerbar-fg-color: #fafafa;
+    --headerbar-backdrop-color: #1e1e21;
+    --sidebar-bg-color: #232326;
+    --sidebar-fg-color: #fafafa;
+    --sidebar-backdrop-color: #1e1e21;
+    --secondary-sidebar-bg-color: #1e1e21;
+    --secondary-sidebar-fg-color: #fafafa;
+    --secondary-sidebar-backdrop-color: #1b1b1e;
+    --card-bg-color: rgb(255 255 255 / 6%);
+    --card-fg-color: #fafafa;
+    --dialog-bg-color: #27272a;
+    --dialog-fg-color: #fafafa;
+    --popover-bg-color: #27272a;
+    --popover-fg-color: #fafafa;
+    --thumbnail-bg-color: #27272a;
+  }
+}

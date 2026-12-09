@@ -2,6 +2,8 @@
 # Compile XeeonOS Updates (apps/update) and XeeonOS Assistant
 # (apps/assistant, the graphical first-boot setup and Recovery), GTK 4 +
 # libadwaita, and install them into the image with their translations, menu
-# entry and D-Bus activation (apps/build.sh).
+# entry and D-Bus activation (apps/build.sh). Then the desktop look:
+# wallpapers, GNOME Shell extensions and login screen (desktop/build.sh).
 set -euo pipefail
 "$SRCDIR/apps/build.sh" update assistant
+"$SRCDIR/desktop/build.sh"

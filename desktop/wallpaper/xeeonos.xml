@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<!-- The XeeonOS wallpaper in Settings > Appearance (desktop/build.sh). -->
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>XeeonOS</name>
+    <filename>/usr/share/backgrounds/xeeonos/xeeonos-x-light.jxl</filename>
+    <filename-dark>/usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#fafafa</pcolor>
+    <scolor>#18181b</scolor>
+  </wallpaper>
+</wallpapers>

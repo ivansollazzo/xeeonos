@@ -44,6 +44,18 @@ Branch=stable
 [Flatpak Preinstall org.gnome.Contacts]
 Branch=stable
 
+# Clocks (live icon in the dock)
+[Flatpak Preinstall org.gnome.clocks]
+Branch=stable
+
+# Weather (live icon in the dock)
+[Flatpak Preinstall org.gnome.Weather]
+Branch=stable
+
+# Resources: processes and system resources (in place of System Monitor)
+[Flatpak Preinstall net.nokyan.Resources]
+Branch=stable
+
 # Disk Usage Analyzer
 [Flatpak Preinstall org.gnome.baobab]
 Branch=stable

@@ -77,8 +77,10 @@ the defaults are in `zz-xeeonos.gschema.override`.
     floating dock at the bottom that moves out of the way of windows, with
     Files, Firefox, Ptyxis, Calendar, Clocks, Weather, Software and
     Settings, dots for running applications, the count of unread
-    notifications on the icons and the app grid button at the end (as big
-    as the app icons: `view-app-grid-user-symbolic`).
+    notifications on the icons and the app grid button at the end (nine
+    dots about half as wide as an app icon: `view-app-grid-user-symbolic`).
+    Its background is mostly the dock colour, with a little of the
+    blurred wallpaper.
   - **Dynamic Calendar, Clocks and Weather Icons [Reborn]**
     (`desktop/live-icons`, pinned, unchanged): today's date on Calendar,
     the time on Clocks, the weather on Weather.

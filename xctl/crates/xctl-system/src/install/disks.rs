@@ -478,7 +478,7 @@ fn smart_failing(disk: &str) -> bool {
         .status()
         .ok()
         .and_then(|s| s.code())
-        .is_some_and(|code| code & (8 | 16) != 0)
+        .is_some_and(crate::health::smart_failing)
 }
 
 /// Look inside each partition: the system it holds, the space used, how far

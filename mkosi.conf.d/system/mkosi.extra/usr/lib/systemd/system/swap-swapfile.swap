@@ -1,0 +1,14 @@
+# The swap file /swap/swapfile (made by xeeonos-swapfile.service at the
+# first boot), switched on at every boot, behind zram (docs/maintenance.md).
+[Unit]
+Description=Swap file
+Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/maintenance.md
+After=xeeonos-swapfile.service
+ConditionPathExists=/swap/swapfile
+
+[Swap]
+What=/swap/swapfile
+Priority=10
+
+[Install]
+WantedBy=swap.target

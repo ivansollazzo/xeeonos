@@ -1,40 +1,77 @@
 name: Update Arch snapshot
 
-# On request (Actions > Update Arch snapshot > Run workflow), a pull request that
-# moves the testing branch to another snapshot of the
-# Arch Linux Archive (Snapshot= in mkosi.conf): new kernel, libraries and
-# security fixes, while every build stays reproducible. The pull request is
-# tested like any other and merged by hand.
+# Moves testing to a newer snapshot of the Arch Linux Archive (Snapshot= in
+# mkosi.conf): new kernel, libraries and security fixes, while every build
+# stays reproducible (docs/updates.md, "Arch snapshots").
 #
-# Its description (tools/snapshot-report.py) lists the Arch news published
-# since the current snapshot and the packages of XeeonOS that change. When
-# there is news or a new major version of an important package, the pull
-# request is a draft: read the news first. Arch supports only whole
-# upgrades: if a snapshot looks risky, do not merge; running this again moves
-# the same pull request (branch arch-snapshot-<branch>) to another date.
+# When:
+# - every Tuesday at 22:00 in Rome, to Monday's snapshot;
+# - when security.yml finds a security fix that testing lacks, to the
+#   newest snapshot (input "security");
+# - by hand (Actions > Update Arch snapshot > Run workflow).
 #
-# The snapshot is chosen by hand: a date (YYYY/MM/DD), or empty for the
-# newest complete one. Nothing moves the snapshot by itself.
+# Before moving, tools/arch-snapshot.py checks the Arch news published since
+# the current snapshot and the open critical/high bugs of the Arch bug
+# tracker for the packages that change. If it finds a problem, testing stays
+# on its snapshot this time and the problem gets a GitHub issue:
+# - "arch-news": a news item to read. Close the issue once XeeonOS is ready
+#   for it: from then on the news no longer holds the snapshot back;
+# - "arch-bug": a bug of a package we would update. Closed by this
+#   workflow when the bug no longer holds the snapshot back.
+# A held-back week comments on the issues that still hold it.
 #
-# Needs the secret XEEONOS_BOT_TOKEN: a fine-grained token for this repository
-# with "Contents" and "Pull requests" read/write. (Pull requests opened with
-# the workflow's own token would not start the CI.) Without it, the workflow
-# only says what it would do.
+# A security update (input "security", from security.yml) is held back like
+# any other: the run comments on its "security" issues, and the owner
+# decides. To ship it anyway, run this by hand with "accept_problems": the
+# bugs it ships with get an "accepted-bug" issue (and stable does not take
+# them by itself, see release.yml), and
+# every later run checks whether a snapshot has the fix: it closes the issue
+# once testing is on such a snapshot, and comments on it otherwise.
+#
+# Otherwise it opens (or moves) the pull request arch-snapshot-testing with
+# auto-merge: green CI merges it and testing publishes; red CI publishes
+# nothing.
+#
+# Needs the secret XEEONOS_BOT_TOKEN (Contents and Pull requests
+# read/write): pull requests opened with the workflow's own token would not
+# start the CI. The issues are opened with the workflow's own token, so that
+# they notify the owner.
+#
+# Scheduled workflows run from the default branch (stable): a change to the
+# schedule takes effect once it reaches stable.
 on:
+  schedule:
+    # 22:00 in Rome: 21:00 UTC in winter, 20:00 UTC in summer.
+    - cron: '0 21 * * 2'
+    - cron: '0 20 * * 2'
   workflow_dispatch:
     inputs:
-      branch:
-        description: Branch to move (new snapshots go to testing)
-        type: choice
-        options: [testing]
-        default: testing
       date:
         description: Snapshot date YYYY/MM/DD (empty = the newest complete one)
         type: string
         default: ''
+      security:
+        description: Security advisories this update fixes (set by security.yml)
+        type: string
+        default: ''
+      accept_problems:
+        description: Move even if news or bugs would hold it back (your decision, e.g. for a critical security fix)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: arch-snapshot-testing
+  cancel-in-progress: false
+
+env:
+  BASE: testing
+  ACCEPT: ${{ inputs.accept_problems && '1' || '0' }}
+  SECURITY: ${{ inputs.security }}
 
 jobs:
   bump:
@@ -42,28 +79,40 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.branch }}
+          ref: testing
           persist-credentials: false
 
+      - name: On time in Rome?
+        if: github.event_name == 'schedule'
+        env:
+          CRON: ${{ github.event.schedule }}
+        run: |
+          if ! tools/rome-time.sh "$CRON" 22; then
+            echo "Not 22:00 in Rome: the other schedule runs today." >> "$GITHUB_STEP_SUMMARY"
+            echo "STOP=1" >> "$GITHUB_ENV"
+          fi
+
       - name: Pick the snapshot
+        if: env.STOP != '1'
         env:
           WANTED: ${{ inputs.date }}
         run: |
           current=$(sed -n 's/^Snapshot=//p' mkosi.conf)
+          exists() {
+            curl -sSf --retry 3 -o /dev/null "https://archive.archlinux.org/repos/$1/core/os/x86_64/core.db"
+          }
           if [[ -n $WANTED ]]; then
             date=$WANTED
-            if [[ ! $date =~ ^[0-9]{4}/[0-9]{2}/[0-9]{2}$ ]] ||
-               ! curl -sSf -o /dev/null "https://archive.archlinux.org/repos/$date/core/os/x86_64/core.db"; then
+            if [[ ! $date =~ ^[0-9]{4}/[0-9]{2}/[0-9]{2}$ ]] || ! exists "$date"; then
               echo "::error::no Arch snapshot $date (format YYYY/MM/DD)"
               exit 1
             fi
           else
-            # Yesterday's snapshot: today's may still be being written.
+            # Yesterday's snapshot (on Tuesday: Monday's): today's may still
+            # be being written.
             for days in 1 2 3 4 5 6 7; do
               date=$(date -u -d "$days days ago" +%Y/%m/%d)
-              if curl -sSf -o /dev/null "https://archive.archlinux.org/repos/$date/core/os/x86_64/core.db"; then
-                break
-              fi
+              exists "$date" && break
               date=""
             done
             if [[ -z $date ]]; then
@@ -73,58 +122,190 @@ jobs:
           fi
           echo "CURRENT=$current" >> "$GITHUB_ENV"
           echo "NEW=$date" >> "$GITHUB_ENV"
-          echo "Current snapshot $current, newest $date" >> "$GITHUB_STEP_SUMMARY"
+          echo "Current snapshot $current, candidate $date" >> "$GITHUB_STEP_SUMMARY"
+          if [[ ! $date > $current ]]; then
+            echo "Testing already has it: nothing to do." >> "$GITHUB_STEP_SUMMARY"
+            echo "STOP=1" >> "$GITHUB_ENV"
+          fi
 
-      - name: Analyse the changes
-        if: env.NEW != env.CURRENT
+      - name: Check the news and the bugs
+        if: env.STOP != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          tools/issues.sh keys arch-news closed > "$RUNNER_TEMP/acknowledged"
+          tools/issues.sh keys accepted-bug open > "$RUNNER_TEMP/accepted"
           status=0
-          python3 -I tools/snapshot-report.py "$CURRENT" "$NEW" > "$RUNNER_TEMP/report.md" || status=$?
+          python3 -I tools/arch-snapshot.py report "$CURRENT" "$NEW" \
+            --acknowledged "$RUNNER_TEMP/acknowledged" \
+            --accepted "$RUNNER_TEMP/accepted" \
+            --state "$RUNNER_TEMP/state.json" > "$RUNNER_TEMP/report.md" || status=$?
           if (( status != 0 && status != 10 )); then
             exit "$status"
           fi
-          echo "ATTENTION=$(( status == 10 ))" >> "$GITHUB_ENV"
+          echo "PROBLEM=$(( status == 10 ))" >> "$GITHUB_ENV"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Open or update the pull request
-        if: env.NEW != env.CURRENT
+      - name: Open the issues of the problems
+        if: env.STOP != '1' && env.PROBLEM == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$RUNNER_TEMP/state.json
+          body=$RUNNER_TEMP/issue.md
+          held=$(( ! ACCEPT ))
+          if (( held )); then
+            note="Testing stays on the Arch snapshot $CURRENT: $NEW was held back. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          else
+            note="Shipped anyway in the Arch snapshot $NEW, by hand${SECURITY:+, for the security update $SECURITY}."
+          fi
+          # Arch news not acknowledged yet: one issue each.
+          jq -c '.news[] | select(.acknowledged | not)' "$state" | while read -r item; do
+            link=$(jq -r .link <<< "$item")
+            title=$(jq -r .title <<< "$item")
+            number=$(tools/issues.sh find arch-news "$link")
+            if [[ -n $number ]]; then
+              (( held )) && tools/issues.sh comment "$number" "$note"
+              continue
+            fi
+            {
+              echo "Arch Linux published news on $(jq -r .date <<< "$item"): [$title]($link)"
+              echo
+              echo "Read it and change XeeonOS if it needs it (a pull request to testing). Then **close this issue**: from then on this news no longer holds the Arch snapshot back (.github/workflows/snapshot.yml)."
+              echo
+              echo "$note"
+            } > "$body"
+            tools/issues.sh open arch-news "$link" "Arch news: $title" "$body" > /dev/null
+          done
+          # Bugs of the packages that change.
+          label=$( (( held )) && echo arch-bug || echo accepted-bug )
+          jq -c '.bugs[]' "$state" | while read -r bug; do
+            url=$(jq -r .url <<< "$bug")
+            title=$(jq -r .title <<< "$bug")
+            package=$(jq -r .package <<< "$bug")
+            number=$(tools/issues.sh find "$label" "$url")
+            if [[ -n $number ]]; then
+              (( held )) && tools/issues.sh comment "$number" "$note"
+              continue
+            fi
+            {
+              echo "Open $(jq -r .severity <<< "$bug") bug of the Arch package \`$package\`: [$title]($url)"
+              echo
+              if (( held )); then
+                echo "It holds the Arch snapshot back: the workflow closes this issue by itself when the bug is closed in Arch (or no longer concerns the packages that change)."
+              else
+                echo "XeeonOS ships it (accepted by hand). Every later \"Update Arch snapshot\" checks whether a snapshot has its fix: it closes this issue once testing is on such a snapshot, and comments here otherwise."
+              fi
+              echo
+              echo "$note"
+            } > "$body"
+            tools/issues.sh open "$label" "$url" "Arch bug ($package): $title" "$body" > /dev/null
+          done
+
+      - name: Close the bug issues that no longer hold it back
+        if: env.STOP != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Only when the bug tracker could be read.
+          [[ $(jq .unchecked "$RUNNER_TEMP/state.json") == false ]] || exit 0
+          jq -r '.bugs[].url' "$RUNNER_TEMP/state.json" > "$RUNNER_TEMP/blocking"
+          tools/issues.sh keys arch-bug open | while read -r url; do
+            grep -qxF "$url" "$RUNNER_TEMP/blocking" && continue
+            number=$(tools/issues.sh find arch-bug "$url")
+            [[ -n $number ]] && tools/issues.sh close "$number" \
+              "No longer holds the Arch snapshot back (checked against $NEW)."
+          done
+
+      - name: Hold back
+        if: env.STOP != '1' && env.PROBLEM == '1' && env.ACCEPT != '1'
+        run: |
+          echo "### Held back: testing stays on $CURRENT (see the issues arch-news / arch-bug)" >> "$GITHUB_STEP_SUMMARY"
+          echo "STOP=1" >> "$GITHUB_ENV"
+          # A security update held back: the decision is the owner's.
+          if [[ -n $SECURITY ]]; then
+            for group in ${SECURITY//,/ }; do
+              number=$(tools/issues.sh find security "$group")
+              [[ -n $number ]] && tools/issues.sh comment "$number" \
+                "**Held back**: the Arch snapshot $NEW has the fix, but Arch news or bugs hold it back (issues arch-news / arch-bug, run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Your decision: wait (it goes out by itself once nothing holds it back), or ship it now: Actions → Update Arch snapshot → Run workflow, date $NEW, accept_problems on."
+            done
+          fi
+          # Nothing to open an issue about: a red run is the notice.
+          if [[ $(jq .unchecked "$RUNNER_TEMP/state.json") == true ]]; then
+            jq -r '.errors[]' "$RUNNER_TEMP/state.json" | sed 's/^/::error::/'
+            exit 1
+          fi
+
+      - name: Open or move the pull request
+        if: env.STOP != '1'
         env:
           GH_TOKEN: ${{ secrets.XEEONOS_BOT_TOKEN }}
-          BASE: ${{ inputs.branch }}
         run: |
           if [[ -z $GH_TOKEN ]]; then
-            echo "::warning::XEEONOS_BOT_TOKEN is not set: no pull request (would move $CURRENT -> $NEW)"
-            exit 0
+            echo "::error::XEEONOS_BOT_TOKEN is not set: no pull request (would move $CURRENT -> $NEW)"
+            exit 1
           fi
           branch=arch-snapshot-$BASE
           sed -i "s|^Snapshot=.*|Snapshot=$NEW|" mkosi.conf
           git config user.name "xeeonos-bot"
           git config user.email "xeeonos-bot@users.noreply.github.com"
           git checkout -b "$branch"
-          git commit -am "Arch snapshot $NEW"
+          message="Arch snapshot $NEW"
+          [[ -n $SECURITY ]] && message+=" (security: $SECURITY)"
+          git commit -am "$message"
           # The bot's own branch: always one commit on top of $BASE.
           git push --force "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "$branch"
           {
             echo "Moves $BASE from the Arch Linux Archive snapshot $CURRENT to $NEW."
             echo
-            if (( ATTENTION )); then
-              echo "**Draft: there is Arch news or a new major version below. Read it, then mark the pull request ready and merge when the CI is green; or leave it open and pick another date.**"
-            else
-              echo "Nothing special: merge when the CI is green."
+            if [[ -n $SECURITY ]]; then
+              echo "**Security update**: $SECURITY (.github/workflows/security.yml)."
+              echo
             fi
+            if (( PROBLEM )); then
+              echo "**Shipped despite the problems below (accepted by hand)**: they have \"accepted-bug\" / \"arch-news\" issues."
+              echo
+            fi
+            echo "Merged by itself when the CI is green (auto-merge); nothing is published if it is red."
             echo
             cat "$RUNNER_TEMP/report.md"
           } > "$RUNNER_TEMP/body.md"
           title="Arch snapshot $NEW ($BASE)"
-          number=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')
+          [[ -n $SECURITY ]] && title+=" - security"
+          number=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY_OWNER}:$branch&state=open" --jq '.[0].number // empty')
           if [[ -n $number ]]; then
-            gh pr edit "$number" --title "$title" --body-file "$RUNNER_TEMP/body.md"
-            if (( ATTENTION )); then
-              gh pr ready "$number" --undo || true
-            fi
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$number" \
+              -f title="$title" -F body=@"$RUNNER_TEMP/body.md" --silent
+            gh pr ready "$number" || true
           else
-            draft=()
-            (( ATTENTION )) && draft=(--draft)
-            gh pr create --base "$BASE" --head "$branch" "${draft[@]}" \
-              --title "$title" --body-file "$RUNNER_TEMP/body.md"
+            number=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f base="$BASE" -f head="$branch" \
+              -f title="$title" -F body=@"$RUNNER_TEMP/body.md" --jq .number)
           fi
+          gh pr merge "$number" --auto --merge
+          echo "PR=$number" >> "$GITHUB_ENV"
+          echo "Pull request: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$number" >> "$GITHUB_STEP_SUMMARY"
+
+      # Closed only once the fix is on testing (its current snapshot): a fix
+      # that is only in the pull request is noted, and the next run closes it.
+      - name: Accepted bugs fixed?
+        if: always() && env.NEW != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ -f $RUNNER_TEMP/state.json ]] || exit 0
+          where="the Arch snapshot $NEW"
+          [[ -n ${PR:-} ]] && where+=" (pull request #$PR)" || where+=" (held back this time)"
+          jq -c '.accepted[]' "$RUNNER_TEMP/state.json" | while read -r item; do
+            url=$(jq -r .url <<< "$item")
+            number=$(tools/issues.sh find accepted-bug "$url")
+            [[ -n $number ]] || continue
+            if [[ $(jq .fixed_on_testing <<< "$item") == true ]]; then
+              tools/issues.sh close "$number" "Fixed on testing (Arch snapshot $CURRENT)."
+              continue
+            fi
+            case $(jq -r .fixed <<< "$item") in
+              true) tools/issues.sh comment "$number" "Fixed in $where: this issue is closed once testing is on it." ;;
+              false) tools/issues.sh comment "$number" "Still not fixed in $where: this issue stays open." ;;
+              *) tools/issues.sh comment "$number" "Could not check whether $where fixes it: look by hand." ;;
+            esac
+          done

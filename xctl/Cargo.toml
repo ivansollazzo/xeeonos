@@ -6,8 +6,9 @@
 #   xctl-fetch       getting files: registry (OCI), web, directory, checked
 #                    against the signed manifest
 #   xctl-extensions  system extensions (xctl extensions)
-#   xctl-delta       the /usr image in content-defined chunks (delta updates;
-#                    also used by tools/mkdelta in the build)
+#   xctl-delta       the /usr image in content-defined chunks (delta updates)
+#   mkdelta          a build tool, not in the image: publishes those chunks
+#                    (tools/mkupdate.sh)
 #   xctl-update      updates and channels (xctl update, xctl channel)
 #   xctl-system      everything else: install, setup, recovery, encryption,
 #                    network, firewall, SSH, health, status, report

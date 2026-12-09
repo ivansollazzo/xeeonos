@@ -113,7 +113,7 @@ fn disks() -> Vec<String> {
 /// smartctl's exit status is a set of bits: 8 = "DISK FAILING", 16 = a
 /// pre-failure attribute is past its threshold. The others (no SMART on
 /// this device, a command failed, old errors in the log) are not a verdict.
-fn smart_failing(code: i32) -> bool {
+pub(crate) fn smart_failing(code: i32) -> bool {
     code & (8 | 16) != 0
 }
 

@@ -101,6 +101,14 @@ pub fn run(program: &str, args: &[&str]) -> Result<()> {
 }
 
 /// True when running as root (user id 0).
+/// Is there a network connection (NetworkManager), waiting up to `seconds`?
+pub fn online(seconds: u32) -> bool {
+    Command::new("nm-online")
+        .args(["--quiet", &format!("--timeout={seconds}")])
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
 pub fn is_root() -> bool {
     // The standard library has no getuid(); /proc/self/status has the ids.
     std::fs::read_to_string("/proc/self/status")

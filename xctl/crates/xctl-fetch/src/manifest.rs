@@ -15,7 +15,7 @@ use xctl_core::version::compare;
 /// Where updates come from.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Source {
-    /// An OCI artifact on a registry, e.g. ghcr.io/ivansollazzo/xeeonos:experimental
+    /// An OCI artifact on a registry, e.g. ghcr.io/ivansollazzo/xeeonos:testing
     Oci(String),
     /// A web directory, e.g. http://10.0.2.2:8080
     Http(String),
@@ -121,11 +121,7 @@ pub fn fetch_files(source: &Source, dir: &Path, names: &[String]) -> Result<()> 
 /// it never comes, go on and let the download report the error.
 fn wait_for_network() {
     for _ in 0..30 {
-        let online = std::process::Command::new("nm-online")
-            .args(["--quiet", "--timeout=2"])
-            .status()
-            .is_ok_and(|s| s.success());
-        if online {
+        if xctl_core::util::online(2) {
             return;
         }
         std::thread::sleep(std::time::Duration::from_secs(1));
@@ -388,13 +384,13 @@ mod tests {
     #[test]
     fn newest() {
         let names: Vec<String> = [
-            "xeeonos_0.1.0-experimental.9.efi",
-            "xeeonos_0.1.0-experimental.12.efi",
+            "xeeonos_26.12-testing.9.efi",
+            "xeeonos_26.12-testing.12.efi",
             "SHA256SUMS",
         ]
         .map(String::from)
         .to_vec();
         let newest = versions_in(&names).into_iter().max_by(|a, b| compare(a, b));
-        assert_eq!(newest.as_deref(), Some("0.1.0-experimental.12"));
+        assert_eq!(newest.as_deref(), Some("26.12-testing.12"));
     }
 }

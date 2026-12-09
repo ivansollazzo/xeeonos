@@ -425,19 +425,7 @@ pub async fn xctl_json(args: &[&str]) -> Result<serde_json::Value, String> {
 
 /// An error of xctl, without its name in front.
 pub fn xctl_error(errors: &str) -> String {
-    let msg = errors
-        .lines()
-        .rev()
-        .find(|l| !l.trim().is_empty())
-        .unwrap_or("")
-        .trim()
-        .trim_start_matches("xctl: ")
-        .to_string();
-    if msg.is_empty() {
-        tr("Something went wrong.")
-    } else {
-        msg
-    }
+    xeeonos_apps_common::xctl_message(errors).unwrap_or_else(|| tr("Something went wrong."))
 }
 
 /// The status file xctl writes while it works (`key=value` lines).

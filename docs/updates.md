@@ -61,7 +61,7 @@ version installs nothing. `--check` stops after the version check.
 Most of `/usr` does not change from one version to the next, so `xctl
 update` downloads only what is new (`xctl/crates/xctl-update/src/delta.rs`):
 
-1. The build (`tools/mkupdate.sh` → `tools/mkdelta`) cuts the `/usr` image
+1. The build (`tools/mkupdate.sh` → `mkdelta`, `xctl/crates/mkdelta`) cuts the `/usr` image
    into content-defined chunks (FastCDC, 16 to 256 KiB, 64 KiB on average,
    `xctl/crates/xctl-delta`): the same files give the same chunks even when
    everything around them moved. It publishes every different chunk once,
@@ -117,11 +117,13 @@ in January):
 **Everything enters stable through a pull request, and every merge is
 published.** There are two ways in:
 
-- **Ordinary updates**: Actions → **Update Arch snapshot** (on `testing`),
-  merge it when green; then Actions → **Create new stable** → Run workflow
-  (`.github/workflows/release.yml`, on `testing`). It freezes testing as it
-  is in a branch `new-stable-<run>` and opens a pull request from it to
-  `stable`.
+- **Ordinary updates**, by themselves (see "Arch snapshots" below):
+  every Tuesday **Update Arch snapshot** moves `testing` to a new Arch
+  snapshot; every other Monday **Create new stable**
+  (`.github/workflows/release.yml`) freezes a green commit of testing in a
+  branch `new-stable-<run>` and opens a pull request from it to `stable`.
+  Both pull requests merge themselves when green (auto-merge). Create new
+  stable can also be run by hand (Run workflow, on `testing`).
 - **Everything else, by hand**: a pull request to `stable` made for the
   purpose: a fix of xctl or of the configuration taken from testing
   (cherry-pick, same Arch snapshot), or an urgent security update, which
@@ -129,16 +131,16 @@ published.** There are two ways in:
 
 A pull request to stable is built as the version it would become
 (`26.12.3-rc.<run>`, `tools/next-stable.sh`) and runs **every** test (none is skipped as
-"not touched"), plus two more:
+"not touched"), plus one more:
 
 - **Test stable-update** (`tools/ci/stable-update.sh`): a disk made from the
   stable version published today, with some data and an optional extension
   turned on, updates itself to the pull request's build with its own xctl;
   the new version must start with the data and the extension.
-- **Test optional extensions**: every optional extension of
-  [xeeonos-extensions](https://github.com/ivansollazzo/xeeonos-extensions)
-  (its `stable` branch) is built for the pull request's images and tried on
-  them in a virtual machine, with that repository's own tools.
+
+The optional extensions are not built here: only
+[xeeonos-extensions](https://github.com/ivansollazzo/xeeonos-extensions)
+builds, tries and publishes them, for every published version.
 
 When it is green and merged, `.github/workflows/stable.yml` publishes it by
 itself:
@@ -146,7 +148,7 @@ itself:
 1. works out the number YY.MM.S: the month of today, S one more than the
    last version of this month (tags `v26.12.*`); S grows at every
    publication (a new snapshot, something important, a backport);
-2. builds that commit and runs everything again, the two tests above
+2. builds that commit and runs everything again, the test above
    included (`build.yml`);
 3. only if all are green: publishes the signed update as `26.12.2` and on
    the channel `stable`, and the GitHub release `v26.12.2` with the ISO
@@ -177,17 +179,94 @@ with `SHA256SUMS` signed by the update signing key (`SHA256SUMS.gpg`):
 GitHub takes files up to 2 GiB: a bigger network ISO would not be published
 (the run shows a warning); it stays in the run's artifact `xeeonos-iso-net`.
 
-**Arch snapshots are chosen by hand.** Actions → **Update Arch snapshot** → Run
-workflow (`.github/workflows/snapshot.yml`): the branch (testing)
-and a date (empty: the newest). It opens a pull request with
-the Arch news and the packages that change; merge it when it is green.
-Nothing moves the snapshot by itself.
-
 **Extensions** fit exactly one version (`SYSEXT_LEVEL=<version>`, see
 [extensions.md](extensions.md)): every published version has its own.
 
 Updates only go forward: a channel whose newest version is older than the
 running one offers nothing until it passes it.
+
+### Arch snapshots
+
+XeeonOS is built from a dated snapshot of the Arch Linux Archive
+(`Snapshot=` in `mkosi.conf`). It moves by itself, on a fixed calendar
+(times in Rome; GitHub's schedules are in UTC, so each workflow has a
+winter and a summer schedule and `tools/rome-time.sh` keeps the right one):
+
+| When | Workflow | What |
+|---|---|---|
+| Tuesday 22:00 | **Update Arch snapshot** (`snapshot.yml`) | testing moves to Monday's snapshot |
+| Every other Monday 19:00, from 2026-12-21 | **Create new stable** (`release.yml`) | stable gets the newest green testing commit whose snapshot has been on testing for at least 5 days |
+| Every day 06:30 (winter), and whenever a testing build turns green | **Security check** (`security.yml`) | security fixes, at once (below) |
+
+**Before moving testing**, `tools/arch-snapshot.py report` checks:
+
+- the **Arch news** published since the current snapshot: each one holds
+  the snapshot back until it is read. It gets an issue labelled
+  `arch-news`; close it once XeeonOS is ready for the news (with a pull
+  request to testing if it needs a change);
+- the **Arch bug tracker** (gitlab.archlinux.org): open bugs of severity
+  critical or high, reported since the current snapshot, for a package of
+  XeeonOS that changes. Each one holds the snapshot back and gets an issue
+  labelled `arch-bug`, which the workflow closes by itself when the bug no
+  longer holds it back.
+
+If anything holds it back, testing stays on its snapshot that week, and
+the run comments on the issues that hold it. A news feed or bug tracker
+that cannot be read holds it back too: the run fails, so GitHub notifies
+you, and says why. Otherwise the pull request
+`arch-snapshot-testing` is opened with auto-merge: green, it merges and
+testing publishes; red, nothing is published (the failed run notifies).
+
+**Security.** Every day `tools/arch-snapshot.py security` compares the
+advisories of the Arch security tracker (security.archlinux.org), severity
+Critical or High, with the packages of testing and of stable:
+
+1. testing lacks a fix that the newest Arch snapshot has: Update Arch
+   snapshot runs at once with that snapshot;
+2. stable lacks a fix that the newest green build of testing has: Create
+   new stable runs at once with that commit, as an extra stable version
+   (`26.12.3`), outside the two-week calendar. The check runs again each
+   time a testing build turns green, so stable follows as soon as testing
+   is ready.
+
+Each advisory acted upon gets an issue labelled `security`, closed by
+itself once neither branch is affected. Medium and low advisories wait for
+the weekly update.
+
+**A security update and a problem at the same time: you decide.** If Arch
+news or bugs hold back the snapshot that has the fix (Critical or High
+alike), nothing goes out by itself: the run comments on the `security`
+issue what holds it back and how to ship anyway. Either wait (it goes out
+by itself once nothing holds it back: news read, bug closed in Arch), or
+ship it now: Actions → Update Arch snapshot → Run workflow with that date
+and `accept_problems` on. The bugs shipped that way get an issue labelled
+`accepted-bug`; every later Update Arch snapshot checks whether a snapshot
+has the fix (the bug is closed in Arch before that day): it closes the
+issue once testing is on such a snapshot (merged, not only proposed), and
+comments on it otherwise.
+
+**Stable waits for an OK while testing has accepted bugs.** As long as an
+`accepted-bug` issue is open, neither the calendar nor the security check
+moves stable: they open an issue labelled `stable-waits` instead. Closing
+it is the OK (Create new stable runs at once, with the newest green testing
+build); running Create new stable by hand is an OK too.
+
+**Notifications.** The issues are opened by the workflows' own token, so
+they notify the owner of the repository (who is assigned to them): only
+when something holds a snapshot back, when a security update goes out or
+needs your decision, when stable waits for your OK, or when an accepted
+bug is still not fixed. The pull requests are opened with
+`XEEONOS_BOT_TOKEN` (pull requests opened with the workflow's own token
+would not start the CI).
+
+**By hand.** Actions → Update Arch snapshot → Run workflow (a date, or
+empty for the newest); Actions → Create new stable → Run workflow on
+`testing` (testing as it is now, or the commit the calendar would take).
+Arch supports only whole upgrades: XeeonOS always moves the whole
+snapshot, never single packages.
+
+Scheduled workflows run from the default branch (`stable`): a change to a
+schedule takes effect once it reaches stable.
 
 ## Signing key
 

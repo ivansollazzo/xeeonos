@@ -114,7 +114,13 @@ the same way. One directory per extension in `extensions/<name>/`:
   them).
 - `build.sh` (optional), an extra build step.
 
-`tools/mkext.sh` builds them all (CI does it before the system). Only `/usr`
+`tools/ext/mkext.sh` builds them (CI builds the included ones before the
+system). It is the only build tool for extensions: the optional ones of
+xeeonos-extensions are built with it too, by that repository's own
+workflow (`.github/workflows/extension.yml` there), which also checks each
+image (`tools/ext/check.sh`) and tries it in a virtual machine
+(`tools/ext/boot-check.sh`), then publishes it. Only xeeonos-extensions
+builds and publishes the optional extensions. Only `/usr`
 is laid over the system: what packages put in `/etc` moves to
 `/usr/share/factory/etc`, `/opt/<x>` to `/usr/lib/xeeonos/opt/<x>` (with a link
 back), directories in `/var` become `tmpfiles.d` lines. The packages' own
@@ -141,4 +147,5 @@ be downloaded, is downloaded with a valid signature and its manifest, works,
 runs its hooks (Setup once, Boot, Disable masks a unit, Cleanup when
 removed), and is installed again from its file with the warning; an
 included one cannot be removed.
-`flatpak.sh` and `printing.sh` test what the included ones bring.
+`included-extensions.sh` tests what the included ones bring (Flatpak,
+printing, scanners), in one boot.

@@ -32,6 +32,6 @@ Without it, a network scanner can still be added by its address in
 
 ## Tests
 
-`tools/ci/scanner.sh`: SANE with the airscan backend on, ipp-usb ready,
+`tools/ci/included-extensions.sh`: SANE with the airscan backend on, ipp-usb ready,
 Avahi running, Document Scanner there, the extension included and on. The
 virtual machine has no scanner: SANE starts, looks and finds none.

@@ -28,7 +28,7 @@ use crate::channel;
 use crate::config;
 use crate::util::{Result, err, need_root, output, run as run_program};
 // Getting the files (xctl-fetch), also for the installer and the extensions.
-use crate::version::{compare, read_os_release};
+use crate::version::compare;
 pub use xctl_fetch::manifest::{
     Cleanup, Source, check_hashes, download_with, fetch_files, fetch_manifest, is_plain_file_name,
     manifest_files, newest_version, versions_in,
@@ -79,8 +79,7 @@ fn run_update(args: &[String]) -> Result<()> {
         need_root("update")?;
     }
 
-    let os = read_os_release(config::OS_RELEASE)?;
-    let current = os.get("IMAGE_VERSION").cloned().unwrap_or_default();
+    let current = crate::version::running().unwrap_or_default();
 
     // Without --from, use the channel's tag on the registry.
     let from_given = from.is_some();
@@ -206,13 +205,14 @@ fn run_update(args: &[String]) -> Result<()> {
     }
 
     // Only now the large files of the system (not the extensions published
-    // with it, nor the package list for building them, nor the chunks for
-    // delta updates). The /usr image, if possible, only in the parts this
+    // with it and their manifests, nor the package list for building them,
+    // nor the chunks for delta updates). The /usr image, if possible, only in the parts this
     // computer does not have yet (crate::delta); otherwise whole.
     let mut files: Vec<String> = names
         .iter()
         .filter(|file| {
             crate::ext::extension_of(file).is_none()
+                && !file.ends_with(".conf")
                 && !file.ends_with(".pkgdb.tar.zst")
                 && !file.ends_with(".build.txt")
                 && !file.ends_with(".chunks")

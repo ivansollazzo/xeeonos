@@ -1,0 +1,300 @@
+//! At every boot (`xctl extensions activate`) and after every change: lay the extensions turned on over /usr, start and stop their units, run their hooks.
+
+use super::*;
+
+/// `xctl extensions activate`: run once at every boot (xeeonos-extensions.service),
+/// before the services start. Lays the extensions that are on over /usr and
+/// brings in what they add: users, device rules, units.
+pub(super) fn activate() -> Result<()> {
+    need_root("extensions activate")?;
+    let version = running_version()?;
+    let choices = choices();
+    let mut active = Vec::new();
+    let mut local = Vec::new();
+    for ext in known() {
+        if !is_on(&ext, &choices) {
+            continue;
+        }
+        let Some(image) = ext.image(&version) else {
+            println!(
+                "Extension {}: on, but not downloaded for XeeonOS {version} \
+                 (sudo xctl extensions enable {})",
+                ext.name, ext.name
+            );
+            continue;
+        };
+        link(&ext.name, &image)?;
+        if ext.local {
+            local.push(ext.name.clone());
+        }
+        active.push(ext);
+    }
+    // Needs an extension that is not in place: left out (until it is).
+    loop {
+        let names: Vec<String> = active.iter().map(|e| e.name.clone()).collect();
+        let Some(pos) = active
+            .iter()
+            .position(|e| e.requires.iter().any(|d| !names.contains(d)))
+        else {
+            break;
+        };
+        let ext = active.remove(pos);
+        let missing: Vec<&String> = ext.requires.iter().filter(|d| !names.contains(d)).collect();
+        println!(
+            "Extension {}: on, but left out: it needs {}, not in place",
+            ext.name,
+            missing
+                .iter()
+                .map(|s| s.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        unlink(&ext.name);
+        local.retain(|n| n != &ext.name);
+    }
+    // Two that cannot be on together (turned on by hand): the second, by
+    // name, is left out.
+    let names: Vec<String> = active.iter().map(|e| e.name.clone()).collect();
+    let mut out = Vec::new();
+    for (i, ext) in active.iter().enumerate() {
+        if in_conflict(ext, &active[..i], &names)
+            .iter()
+            .any(|c| !out.contains(c))
+        {
+            out.push(ext.name.clone());
+        }
+    }
+    for name in &out {
+        println!("Extension {name}: on, but left out: it cannot be on together with another one");
+        unlink(name);
+        local.retain(|n| n != name);
+    }
+    active.retain(|e| !out.contains(&e.name));
+    if active.is_empty() {
+        return Ok(());
+    }
+    if run_program("systemd-sysext", &["refresh"]).is_err() {
+        // An extension from a file made for another version of XeeonOS is
+        // refused: go on with XeeonOS's own.
+        if local.is_empty() {
+            return Err(err("systemd-sysext could not lay the extensions over /usr"));
+        }
+        for name in &local {
+            println!("Extension {name} (from a file): left out, the extensions did not fit.");
+            unlink(name);
+        }
+        active.retain(|e| !local.contains(&e.name));
+        if active.is_empty() {
+            return Ok(());
+        }
+        run_program("systemd-sysext", &["refresh"])?;
+    }
+    after_refresh()?;
+    bring_in(&active)?;
+    let names: Vec<&str> = active.iter().map(|e| e.name.as_str()).collect();
+    println!("Extensions: {}", names.join(", "));
+    Ok(())
+}
+
+/// Turn `ext` on in the running system: lay it over /usr with the others
+/// already there, then do what a boot does for it.
+pub(super) fn apply_on(ext: &Extension, version: &str) -> Result<()> {
+    let image = ext.image(version).ok_or_else(|| {
+        err(format!(
+            "the extension {} is not on this computer for XeeonOS {version}",
+            ext.name
+        ))
+    })?;
+    link(&ext.name, &image)?;
+    if run_program("systemd-sysext", &["refresh"]).is_err() {
+        // Back to how it was.
+        unlink(&ext.name);
+        let _ = run_program("systemd-sysext", &["refresh"]);
+        return Err(err(format!(
+            "the extension {} does not fit this system (made for another version of XeeonOS?)",
+            ext.name
+        )));
+    }
+    after_refresh()?;
+    bring_in(std::slice::from_ref(ext))
+}
+
+/// Turn `ext` off in the running system: stop its services, give back the
+/// units it masked, run its Cleanup, and take it away from /usr.
+pub(super) fn apply_off(ext: &Extension) {
+    if !ext.units.is_empty() {
+        let mut args = vec!["stop"];
+        args.extend(ext.units.iter().map(String::as_str));
+        let _ = run_program("systemctl", &args);
+    }
+    clean_up(ext);
+    unlink(&ext.name);
+    if run_program("systemd-sysext", &["refresh"]).is_err() {
+        println!(
+            "Extension {}: could not be taken away now; gone after the next restart",
+            ext.name
+        );
+    }
+    let _ = after_refresh();
+    if !ext.masks.is_empty() {
+        let mut args = vec!["unmask", "--runtime"];
+        args.extend(ext.masks.iter().map(String::as_str));
+        let _ = run_program("systemctl", &args);
+        // What was masked and normally runs starts again.
+        let again: Vec<&str> = ext
+            .masks
+            .iter()
+            .map(String::as_str)
+            .filter(|unit| {
+                output("systemctl", &["is-enabled", unit])
+                    .is_ok_and(|state| matches!(state.trim(), "enabled" | "static"))
+            })
+            .collect();
+        if !again.is_empty() {
+            let mut args = vec!["start", "--no-block"];
+            args.extend(again);
+            let _ = run_program("systemctl", &args);
+        }
+    }
+}
+
+/// /run/extensions/<name>.raw -> its image: what systemd-sysext lays over /usr.
+pub(super) fn link(name: &str, image: &Path) -> Result<()> {
+    let run = Path::new(config::EXTENSIONS_RUN);
+    fs::create_dir_all(run)?;
+    let link = run.join(format!("{name}.raw"));
+    let _ = fs::remove_file(&link);
+    std::os::unix::fs::symlink(image, &link)?;
+    Ok(())
+}
+
+pub(super) fn unlink(name: &str) {
+    let _ = fs::remove_file(Path::new(config::EXTENSIONS_RUN).join(format!("{name}.raw")));
+}
+
+/// After /usr changed: users and groups, device rules and units of the
+/// extensions now there (or no longer).
+pub(super) fn after_refresh() -> Result<()> {
+    run_program("systemd-sysusers", &[])?;
+    let _ = run_program("udevadm", &["control", "--reload"]);
+    compile_schemas();
+    run_program("systemctl", &["daemon-reload"])
+}
+
+/// The settings (GSettings schemas) of the applications in the extensions.
+/// The system's compiled list (/usr/share/glib-2.0/schemas/gschemas.compiled)
+/// was made without them, and an application whose settings are missing
+/// does not start (GNOME Software, Document Scanner). /usr cannot be
+/// written: compile the system's and the extensions' together into /run,
+/// which GSETTINGS_SCHEMA_DIR points to (usr/lib/environment.d).
+pub(super) fn compile_schemas() {
+    let schemas = "/usr/share/glib-2.0/schemas";
+    if !Path::new(schemas).is_dir() || !Path::new("/usr/bin/glib-compile-schemas").exists() {
+        return;
+    }
+    let compiled = fs::create_dir_all(config::SCHEMAS_RUN).is_ok()
+        && run_program(
+            "glib-compile-schemas",
+            &["--targetdir", config::SCHEMAS_RUN, schemas],
+        )
+        .is_ok();
+    if !compiled {
+        println!("Extensions: could not compile the settings of their applications");
+    }
+}
+
+/// The hooks and services of extensions just laid over /usr: Disable=
+/// (masked for this boot only, in /run), Setup= (once), Boot=, Enable=.
+pub(super) fn bring_in(exts: &[Extension]) -> Result<()> {
+    let masks: Vec<&str> = exts
+        .iter()
+        .flat_map(|e| e.masks.iter().map(String::as_str))
+        .collect();
+    if !masks.is_empty() {
+        let mut args = vec!["mask", "--runtime", "--now"];
+        args.extend(masks.iter());
+        if run_program("systemctl", &args).is_err() {
+            println!("Extensions: could not mask {}", masks.join(" "));
+        }
+    }
+    for ext in exts {
+        // Setup=: once (until the extension is turned off).
+        if let Some(script) = &ext.setup {
+            let marker = setup_marker(&ext.name);
+            if !marker.exists() && run_hook(&ext.name, "Setup", script) {
+                fs::create_dir_all(config::EXTENSIONS_SETUP)?;
+                fs::write(&marker, "")?;
+                println!("Extension {}: set up", ext.name);
+            }
+        }
+        // Boot=: every boot (and when it is turned on).
+        if let Some(script) = &ext.boot {
+            run_hook(&ext.name, "Boot", script);
+        }
+    }
+    let units: Vec<&str> = exts
+        .iter()
+        .flat_map(|e| e.units.iter().map(String::as_str))
+        .collect();
+    if !units.is_empty() {
+        let mut args = vec!["start", "--no-block"];
+        args.extend(units.iter());
+        run_program("systemctl", &args)?;
+    }
+    Ok(())
+}
+
+/// Where an extension's hook scripts are (inside its image, so only while
+/// it is laid over /usr).
+pub(super) fn hook_path(name: &str, script: &str) -> PathBuf {
+    Path::new(config::EXTENSIONS).join(name).join(script)
+}
+
+pub(super) fn setup_marker(name: &str) -> PathBuf {
+    Path::new(config::EXTENSIONS_SETUP).join(name)
+}
+
+/// Run one hook script of `name`; a failure is reported, not fatal (the
+/// rest of the system must still start).
+pub(super) fn run_hook(name: &str, kind: &str, script: &str) -> bool {
+    let path = hook_path(name, script);
+    if !path.is_file() {
+        println!(
+            "Extension {name}: its {kind} script {} is missing",
+            path.display()
+        );
+        return false;
+    }
+    let ok = std::process::Command::new(&path)
+        .env("XEEONOS_EXTENSION", name)
+        .status()
+        .is_ok_and(|s| s.success());
+    if !ok {
+        println!("Extension {name}: its {kind} script failed");
+    }
+    ok
+}
+
+/// What an extension does when it is turned off or removed: run its Cleanup
+/// script, if its Setup ran (while the extension, and so the script, is
+/// still laid over /usr).
+pub(super) fn clean_up(ext: &Extension) {
+    let marker = setup_marker(&ext.name);
+    if !marker.exists() {
+        return;
+    }
+    if let Some(script) = &ext.cleanup {
+        if active_now().contains(&ext.name) {
+            if run_hook(&ext.name, "Cleanup", script) {
+                println!("Extension {}: cleaned up", ext.name);
+            }
+        } else {
+            println!(
+                "Extension {}: not in use, its Cleanup script cannot run",
+                ext.name
+            );
+        }
+    }
+    // Turned on again later, its Setup runs again.
+    let _ = fs::remove_file(marker);
+}

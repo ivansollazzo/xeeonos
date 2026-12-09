@@ -246,12 +246,7 @@ async fn run(args: &[&str]) -> (bool, String, String) {
 
 /// An error of xctl, without its name in front.
 fn xctl_error(errors: &str) -> String {
-    let msg = errors.trim().trim_start_matches("xctl: ").to_string();
-    if msg.is_empty() {
-        tr("Could not look for updates.")
-    } else {
-        msg
-    }
+    xeeonos_apps_common::xctl_message(errors).unwrap_or_else(|| tr("Could not look for updates."))
 }
 
 /// Is the service starting or running? (A oneshot service is "activating"

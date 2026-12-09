@@ -40,7 +40,7 @@ A variant is a set of optional modules on top of the core ones:
 | --- | --- |
 | Core (no desktop), installed system | `mkosi build` |
 | Live ISO | `mkosi --profile=live build` |
-| Desktop: what CI builds and publishes | `tools/mkext.sh` (extensions), then `mkosi --profile=gnome,audio --extra-tree=<extensions>:/usr/lib/xeeonos/extensions build` (see the workflow) |
+| Desktop: what CI builds and publishes | `tools/ext/mkext.sh` (extensions), then `mkosi --profile=gnome,audio --extra-tree=<extensions>:/usr/lib/xeeonos/extensions build` (see the workflow) |
 
 ## Extensions
 

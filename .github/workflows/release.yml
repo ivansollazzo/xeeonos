@@ -1,32 +1,82 @@
 name: Create new stable
 
 # Testing becomes the next stable version (docs/updates.md), through a pull
-# request: this workflow freezes testing as it is now in a branch
+# request: this workflow freezes a commit of testing in a branch
 # new-stable-<run> and opens a pull request from it to stable. Its checks
-# run every test, the update from today's stable version, and every optional
-# extension on the new images. Merge it when it is green: the merge publishes
-# the next YY.MM.S by itself (stable.yml). Nothing else writes to stable.
+# run every test and the update from today's stable version. The merge
+# publishes the next YY.MM.S by itself (stable.yml). Nothing else writes to
+# stable.
+#
+# When:
+# - every other Monday at 19:00 in Rome (the first one STABLE_FIRST_MONDAY,
+#   below), with the newest testing commit that built green and whose Arch
+#   snapshot has been on testing for at least 5 days, or is the one stable
+#   has already (tools/stable-candidate.sh settled);
+# - when security.yml finds a security fix that stable lacks and testing
+#   has, at once, with the newest testing commit that built green
+#   (tools/stable-candidate.sh green);
+# - by hand (Run workflow on testing), with testing as it is now.
+# While testing ships known Arch bugs (open "accepted-bug" issues, left by a
+# security fix shipped by hand), the schedule and security.yml do not move stable
+# by themselves: they open a "stable-waits" issue, and closing it is the OK
+# (this workflow then runs at once). Running it by hand is an OK too.
+# The pull request gets auto-merge: a green CI merges and publishes it; a
+# red one publishes nothing, and stable stays on its version. If a pull
+# request to stable from this workflow is still open, nothing new is opened.
 #
 # The branch and the pull request are made with XEEONOS_BOT_TOKEN: what the
 # workflow's own token makes starts no checks.
+#
+# Scheduled workflows run from the default branch (stable): a change to the
+# schedule takes effect once it reaches stable.
 
 on:
+  schedule:
+    # 19:00 in Rome: 18:00 UTC in winter, 17:00 UTC in summer.
+    - cron: '0 18 * * 1'
+    - cron: '0 17 * * 1'
+  issues:
+    types: [closed]
   workflow_dispatch:
+    inputs:
+      candidate:
+        description: Which testing commit (head = testing now, green = newest green build, settled = as the schedule)
+        type: choice
+        options: [head, green, settled]
+        default: head
+      reason:
+        description: Why (shown in the pull request; set by security.yml)
+        type: string
+        default: ''
+      auto_merge:
+        description: Merge by itself when the CI is green
+        type: boolean
+        default: true
 
 permissions:
   contents: read
+  actions: read
+  issues: write
 
 concurrency:
   group: create-new-stable
   cancel-in-progress: false
 
+env:
+  # Stable comes out every two weeks, counted from this Monday.
+  STABLE_FIRST_MONDAY: '2026-12-21'
+
 jobs:
   propose:
     name: Open the pull request testing -> stable
+    # Of the closed issues, only the OK of a "stable-waits" one.
+    if: >-
+      github.event_name != 'issues' ||
+      contains(github.event.issue.labels.*.name, 'stable-waits')
     runs-on: ubuntu-24.04
     steps:
       - name: Only from testing
-        if: github.ref_name != 'testing'
+        if: github.event_name == 'workflow_dispatch' && github.ref_name != 'testing'
         run: |
           echo "::error::Run it on the testing branch (now: ${{ github.ref_name }})"
           exit 1
@@ -37,16 +87,70 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Today, in Rome, every other week?
+        if: github.event_name == 'schedule'
+        env:
+          CRON: ${{ github.event.schedule }}
+        run: |
+          if ! tools/rome-time.sh "$CRON" 19; then
+            echo "Not 19:00 in Rome: the other schedule runs today." >> "$GITHUB_STEP_SUMMARY"
+            echo "STOP=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          days=$(( ($(date -u -d "$(date -u +%F)" +%s) - $(date -u -d "$STABLE_FIRST_MONDAY" +%s)) / 86400 ))
+          if (( days < 0 || days % 14 != 0 )); then
+            echo "Not a stable Monday (every 2 weeks from $STABLE_FIRST_MONDAY)." >> "$GITHUB_STEP_SUMMARY"
+            echo "STOP=1" >> "$GITHUB_ENV"
+          fi
+
       - name: Open it
+        if: env.STOP != '1'
         env:
           GH_TOKEN: ${{ secrets.XEEONOS_BOT_TOKEN }}
+          CANDIDATE: ${{ github.event_name == 'schedule' && 'settled' || github.event_name == 'issues' && 'green' || inputs.candidate || 'head' }}
+          AUTOMATIC: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.reason != '') }}
+          WORKFLOW_TOKEN: ${{ github.token }}
+          REASON: ${{ inputs.reason }}
+          AUTO_MERGE: ${{ github.event_name != 'workflow_dispatch' || inputs.auto_merge }}
         run: |
           if [[ -z $GH_TOKEN ]]; then
             echo "::error::XEEONOS_BOT_TOKEN is not configured"
             exit 1
           fi
-          git fetch --quiet origin +refs/heads/stable:refs/remotes/origin/stable
-          changes=$(git log --oneline --no-merges origin/stable..HEAD)
+          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?base=stable&state=open&per_page=100" \
+            --jq '[.[] | select(.head.ref | startswith("new-stable-")) | .number] | first // empty')
+          if [[ -n $open ]]; then
+            echo "Pull request #$open to stable is still open: nothing new." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Known Arch bugs on testing: stable waits for an OK.
+          if [[ $AUTOMATIC == true ]]; then
+            bugs=$(GH_TOKEN=$WORKFLOW_TOKEN tools/issues.sh numbers accepted-bug open | tr '\n' ' ' | sed 's/ $//')
+            if [[ -n $bugs ]]; then
+              key="accepted:${bugs// /,}"
+              if ! GH_TOKEN=$WORKFLOW_TOKEN tools/issues.sh keys stable-waits closed | grep -qxF "$key"; then
+                {
+                  echo "Testing ships known Arch bugs, accepted by hand for a security fix: #${bugs// /, #}."
+                  echo
+                  echo "Stable does not take them by itself. **Close this issue** to let stable go (Create new stable runs at once, with the newest green testing build), or leave it open: stable waits until the bugs are fixed (their issues close) or until you run Create new stable by hand."
+                  echo
+                  echo "${REASON:-Scheduled stable version.}"
+                } > "$RUNNER_TEMP/waits.md"
+                n=$(GH_TOKEN=$WORKFLOW_TOKEN tools/issues.sh open stable-waits "$key" \
+                  "Stable waits for your OK (known Arch bugs on testing)" "$RUNNER_TEMP/waits.md")
+                echo "Stable waits for an OK: issue #$n." >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+          fi
+          git fetch --quiet origin +refs/heads/stable:refs/remotes/origin/stable \
+            +refs/heads/testing:refs/remotes/origin/testing
+          read -r sha snapshot < <(GH_TOKEN=$WORKFLOW_TOKEN tools/stable-candidate.sh "$CANDIDATE") || true
+          if [[ -z ${sha:-} ]]; then
+            echo "No testing commit qualifies ($CANDIDATE): no pull request." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          changes=$(git log --oneline --no-merges "origin/stable..$sha")
           if [[ -z $changes ]]; then
             echo "Testing has nothing that stable does not have: no pull request." >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -54,13 +158,21 @@ jobs:
           next=$(tools/next-stable.sh)
           branch=new-stable-$GITHUB_RUN_NUMBER
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push origin "HEAD:refs/heads/$branch"
+          git push origin "$sha:refs/heads/$branch"
           {
-            echo "Testing as of $(date -u '+%Y-%m-%d %H:%M UTC') ($(git rev-parse --short HEAD)) becomes the next stable version."
+            echo "Testing as of $(git show -s --format=%cd --date=format:'%Y-%m-%d %H:%M' "$sha") (${sha:0:7}, Arch snapshot $snapshot) becomes the next stable version."
+            if [[ -n $REASON ]]; then
+              echo
+              echo "**$REASON**"
+            fi
+            if [[ $AUTO_MERGE == true ]]; then
+              echo
+              echo "Merged by itself when the CI is green (auto-merge)."
+            fi
             echo
             echo "**Merging publishes it** as XeeonOS $next (the number is worked out at the merge: the month of that day, one more than the last stable version of the month)."
             echo
-            echo "The checks run every test, the update from today's stable version (Test stable-update) and every optional extension of xeeonos-extensions on the new images (Test optional extensions)."
+            echo "The checks run every test and the update from today's stable version (Test stable-update). The optional extensions are built and published by xeeonos-extensions once the version is out."
             echo
             echo "Changes since stable:"
             echo
@@ -73,3 +185,6 @@ jobs:
             -f title="New stable version (testing of $(date -u +%Y-%m-%d))" \
             -F body=@"$RUNNER_TEMP/body.md" --jq .html_url)
           echo "Pull request: $url" >> "$GITHUB_STEP_SUMMARY"
+          if [[ $AUTO_MERGE == true ]]; then
+            gh pr merge "$url" --auto --merge
+          fi

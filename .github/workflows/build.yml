@@ -464,6 +464,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0 # the changelog compares with the previous version
 
       - name: Compute version and release target
         run: |
@@ -551,6 +552,20 @@ jobs:
             -f "client_payload[version]=$VERSION" -f "client_payload[channel]=$CHANNEL"
           echo "xeeonos-extensions told about $VERSION" >> "$GITHUB_STEP_SUMMARY"
 
+      # Against the previous version of the same channel (testing against
+      # the previous testing build, stable against the previous stable
+      # version): pull requests, Arch snapshot, security fixes, news,
+      # packages, known issues (tools/changelog.py). The notes of the
+      # GitHub release below.
+      - name: Changelog
+        if: env.CHANNEL != '' && env.SIGNING_KEY != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I tools/changelog.py "$VERSION" "$CHANNEL" "$TARGET" > "$RUNNER_TEMP/changelog.md" ||
+            echo "_The changelog could not be made: see the run._" > "$RUNNER_TEMP/changelog.md"
+          cat "$RUNNER_TEMP/changelog.md" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Download the network ISO
         if: env.CHANNEL != '' && env.SIGNING_KEY != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -582,11 +597,17 @@ jobs:
           sha256sum "$iso" > SHA256SUMS
           gpg --batch --yes --local-user "$SIGNING_KEY" --detach-sign --output SHA256SUMS.gpg SHA256SUMS
 
-          notes="XeeonOS $VERSION (channel $CHANNEL). Network ISO: it starts the live system and downloads XeeonOS while installing, so it needs the Internet. Check the download: gpgv --keyring <XeeonOS key> SHA256SUMS.gpg SHA256SUMS && sha256sum -c SHA256SUMS"
+          {
+            cat "$RUNNER_TEMP/changelog.md"
+            echo
+            echo "## Download"
+            echo
+            echo "XeeonOS $VERSION (channel $CHANNEL). Network ISO: it starts the live system and downloads XeeonOS while installing, so it needs the Internet. Check the download: \`gpgv --keyring <XeeonOS key> SHA256SUMS.gpg SHA256SUMS && sha256sum -c SHA256SUMS\`"
+          } > "$RUNNER_TEMP/notes.md"
           flags=(--latest)
           [[ $CHANNEL == testing ]] && flags=(--prerelease --latest=false)
           gh release create "v$VERSION" "$iso" SHA256SUMS SHA256SUMS.gpg \
-            --target "$TARGET" --title "XeeonOS $VERSION" --notes "$notes" "${flags[@]}"
+            --target "$TARGET" --title "XeeonOS $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
           if [[ $CHANNEL == testing ]]; then
             # Only the newest testing pre-release stays: older ones go, with their tags.
             gh release list --limit 100 --json tagName \

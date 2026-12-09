@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""The changelog of a published version, against the previous version of
+the same channel (testing against the previous testing build, stable
+against the previous stable version).
+
+    tools/changelog.py <version> <channel> [<commit>]   (commit: HEAD)
+
+Markdown on stdout, for the GitHub release of the version (build.yml,
+publish job). Sections:
+  - Changes: the pull requests merged since the previous version (the
+    "Create new stable" pull requests themselves are left out: their
+    content is listed);
+  - Arch Linux: the snapshot, the Arch news published in between, the
+    security advisories (any severity) that the new snapshot fixes, and
+    every package of XeeonOS whose version changes
+    (tools/arch-snapshot.py);
+  - Known issues: the open "accepted-bug" issues (Arch bugs shipped with a
+    security fix).
+The previous version is the newest tag of the channel on GitHub
+(v<YY.MM>.<S> for stable, v<YY.MM>-testing.<n> for testing) other than
+<version>. Needs a full clone with the tags, and gh (GH_TOKEN) for the pull
+request titles and the issues. A part that cannot be worked out says so;
+the script itself does not fail because of it.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = os.environ.get("GITHUB_REPOSITORY", "ivansollazzo/xeeonos")
+
+
+def run(*cmd, check=True):
+    return subprocess.run(cmd, capture_output=True, text=True, check=check).stdout
+
+
+def gh(path, jq=None):
+    cmd = ["gh", "api", path] + (["--jq", jq] if jq else [])
+    return run(*cmd)
+
+
+def version_key(tag):
+    return [int(x) for x in re.findall(r"\d+", tag)]
+
+
+def previous_tag(version, channel):
+    tags = run("git", "ls-remote", "--tags", "--refs", "origin", "v*").split()
+    tags = [t.rsplit("/", 1)[-1] for t in tags if t.startswith("refs/tags/")]
+    if channel == "testing":
+        mine = [t for t in tags if re.fullmatch(r"v\d+\.\d+-testing\.\d+", t)]
+    else:
+        mine = [t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
+    mine = [t for t in mine if t != f"v{version}"]
+    return max(mine, key=version_key) if mine else None
+
+
+def snapshot_at(ref):
+    text = run("git", "show", f"{ref}:mkosi.conf")
+    m = re.search(r"^Snapshot=(\S+)", text, re.M)
+    return m.group(1) if m else None
+
+
+def pull_requests(prev, ref):
+    out = run("git", "log", "--merges", "--format=%s", f"{prev}..{ref}")
+    prs = []
+    for line in out.splitlines():
+        m = re.match(r"Merge pull request #(\d+) from \S+/(\S+)", line)
+        if not m or m.group(2).startswith("new-stable-"):
+            continue
+        number = int(m.group(1))
+        try:
+            pr = json.loads(gh(f"repos/{REPO}/pulls/{number}"))
+            prs.append((number, pr["title"], pr["html_url"]))
+        except Exception:
+            prs.append((number, f"pull request #{number}",
+                        f"https://github.com/{REPO}/pull/{number}"))
+    return sorted(set(prs))
+
+
+def last_line(text):
+    lines = text.strip().splitlines()
+    return lines[-1][:300] if lines else "no output"
+
+
+def arch(old, new, tmp):
+    """(report state, security state) between two snapshots, or errors."""
+    state, sec, errors = None, None, []
+    if old == new:
+        return state, sec, errors
+    rp = Path(tmp, "report.json")
+    r = subprocess.run([sys.executable, "-I", str(HERE / "arch-snapshot.py"), "report", old, new,
+                        "--state", str(rp)], capture_output=True, text=True)
+    if r.returncode in (0, 10) and rp.exists():
+        state = json.loads(rp.read_text())
+    else:
+        errors.append(f"package report failed ({last_line(r.stderr)})")
+    sp = Path(tmp, "security.json")
+    r = subprocess.run([sys.executable, "-I", str(HERE / "arch-snapshot.py"), "security",
+                        "--severity", "Critical,High,Medium,Low,Unknown",
+                        "--image", f"old={old}", "--source", f"new={new}",
+                        "--state", str(sp)], capture_output=True, text=True)
+    if r.returncode == 0 and sp.exists():
+        sec = json.loads(sp.read_text())
+    else:
+        errors.append(f"security check failed ({last_line(r.stderr)})")
+    return state, sec, errors
+
+
+def accepted_bugs():
+    try:
+        out = gh(f"repos/{REPO}/issues?labels=accepted-bug&state=open&per_page=100",
+                 ".[] | select(.pull_request == null) | [.number, .title, .html_url] | @tsv")
+        return [l.split("\t") for l in out.splitlines() if l]
+    except Exception:
+        return None
+
+
+def main():
+    version, channel = sys.argv[1], sys.argv[2]
+    ref = sys.argv[3] if len(sys.argv) > 3 else "HEAD"
+    prev = previous_tag(version, channel)
+    out = []
+    if not prev:
+        print(f"First {channel} version: no previous version to compare with.")
+        return 0
+    prev_version = prev[1:]
+    run("git", "fetch", "--quiet", "origin", f"refs/tags/{prev}:refs/tags/{prev}", check=False)
+    old, new = snapshot_at(prev), snapshot_at(ref)
+
+    out += [f"## Changes since {prev_version}", ""]
+    prs = pull_requests(prev, ref)
+    if prs:
+        out += [f"- {title} ([#{n}]({url}))" for n, title, url in prs]
+    else:
+        out.append("No changes to XeeonOS itself.")
+
+    out += ["", "## Arch Linux", ""]
+    with tempfile.TemporaryDirectory() as tmp:
+        state, sec, errors = arch(old, new, tmp)
+    if old == new:
+        out.append(f"Same Arch snapshot as {prev_version}: {new}. No package changes.")
+    else:
+        out.append(f"Arch snapshot **{old} → {new}**.")
+        if sec is not None:
+            fixed = [a for a in sec["old"]["advisories"] if "new" in a["fixed_in"]]
+            out += ["", "### Security fixes", ""]
+            if fixed:
+                out += [f"- [{a['group']}]({a['link']}) ({a['severity']}, {a['type']}): "
+                        f"{', '.join(a['packages'])} {a['installed']} → fixed in {a['fixed']}"
+                        + (f" ({', '.join(a['issues'][:6])}{'…' if len(a['issues']) > 6 else ''})"
+                           if a["issues"] else "")
+                        for a in fixed]
+            else:
+                out.append("None listed by the Arch security tracker.")
+        if state is not None:
+            out += ["", "### Arch news", ""]
+            news = state.get("news", [])
+            out += ([f"- {n['date']}: [{n['title']}]({n['link']})" for n in news]
+                    if news else ["None."])
+            changes = state.get("changes", [])
+            notable = [c for c in changes if c["important"] or c["major"]]
+            out += ["", f"### Packages ({len(changes)} changed)", ""]
+            if notable:
+                out.append("Important ones and new major versions:")
+                out.append("")
+                out += [f"- **{c['package']}** {c['from']} → {c['to']}"
+                        + (" (new major version)" if c["major"] else "") for c in notable]
+                out.append("")
+            if changes:
+                out += ["<details><summary>Every package that changes</summary>", "",
+                        "| Package | From | To |", "|---|---|---|"]
+                out += [f"| {c['package']} | {c['from']} | {c['to']} |" for c in changes]
+                out += ["", "</details>"]
+        for e in errors:
+            out.append(f"\n_Could not work out: {e}_")
+
+    bugs = accepted_bugs()
+    if bugs:
+        out += ["", "## Known issues", "",
+                "Arch bugs shipped together with a security fix:", ""]
+        out += [f"- {t} ([#{n}]({u}))" for n, t, u in bugs]
+
+    text = "\n".join(out)
+    # GitHub release notes hold at most 125000 characters.
+    if len(text) > 120000:
+        text = text[:120000] + "\n\n_(cut: too long)_"
+    print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

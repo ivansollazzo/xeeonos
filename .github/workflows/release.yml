@@ -132,7 +132,7 @@ jobs:
                 {
                   echo "Testing ships known Arch bugs, accepted by hand for a security fix: #${bugs// /, #}."
                   echo
-                  echo "Stable does not take them by itself. **Close this issue** to let stable go (Create new stable runs at once, with the newest green testing build), or leave it open: stable waits until the bugs are fixed (their issues close) or until you run Create new stable by hand."
+                  echo "Stable does not take them by itself. **Close this issue** to let stable go (Create new stable runs at once, with the newest green testing build), or leave it open: once the bugs are fixed on testing (their issues close), Update Arch snapshot closes this issue and starts Create new stable by itself; or run Create new stable by hand."
                   echo
                   echo "${REASON:-Scheduled stable version.}"
                 } > "$RUNNER_TEMP/waits.md"

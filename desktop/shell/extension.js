@@ -69,13 +69,23 @@ function readText(path) {
 class LightShell {
     constructor() {
         Main.sessionMode.connectObject('updated', () => this._apply(), this);
-        // Reloading the theme while the shell starts left the overview open
-        // after login: wait until the start is over (the login animation
-        // shows only the wallpaper meanwhile).
-        if (Main.layoutManager._startingUp)
-            Main.layoutManager.connectObject('startup-complete', () => this._apply(), this);
-        else
+        // Not while the shell starts: XeeonOS Dock closes the overview of
+        // the login in its own startup-complete handler, and a theme reload
+        // before it rebuilds the dock and loses that handler (the overview
+        // stayed open). So switch after every startup-complete handler has
+        // run (the login animation shows only the wallpaper meanwhile).
+        this._idle = 0;
+        if (Main.layoutManager._startingUp) {
+            Main.layoutManager.connectObject('startup-complete', () => {
+                this._idle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                    this._idle = 0;
+                    this._apply();
+                    return GLib.SOURCE_REMOVE;
+                });
+            }, this);
+        } else {
             this._apply();
+        }
     }
 
     _apply() {
@@ -92,6 +102,8 @@ class LightShell {
     destroy() {
         Main.sessionMode.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
+        if (this._idle)
+            GLib.source_remove(this._idle);
         if (Main.sessionMode.colorScheme === 'prefer-light') {
             Main.sessionMode.colorScheme = 'prefer-dark';
             St.Settings.get().notify('color-scheme');

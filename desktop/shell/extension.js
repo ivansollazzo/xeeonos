@@ -69,31 +69,35 @@ function readText(path) {
 class LightShell {
     constructor() {
         Main.sessionMode.connectObject('updated', () => this._apply(), this);
-        // Not while the shell starts: XeeonOS Dock closes the overview of
-        // the login in its own startup-complete handler, and a theme reload
-        // before it rebuilds the dock and loses that handler (the overview
-        // stayed open). So switch after every startup-complete handler has
-        // run (the login animation shows only the wallpaper meanwhile).
-        this._idle = 0;
+        // Not while the shell starts: a theme reload then rebuilds XeeonOS
+        // Dock, which closes the overview of the login in its own
+        // startup-complete handler. And that handler does not always manage
+        // (a hide() while the overview is still opening is ignored: the
+        // testing build after #92 stayed in the overview, dark). So once the
+        // start is over, XeeonOS Shell closes the overview itself, then
+        // switches; after a few seconds it switches anyway.
+        this._timer = 0;
         if (Main.layoutManager._startingUp) {
-            Main.layoutManager.connectObject('startup-complete', () => {
-                this._idle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                    this._idle = 0;
-                    // The overview may still be sliding away.
-                    if (Main.overview.visible) {
-                        Main.overview.connectObject('hidden', () => {
-                            Main.overview.disconnectObject(this);
-                            this._apply();
-                        }, this);
-                    } else {
-                        this._apply();
-                    }
-                    return GLib.SOURCE_REMOVE;
-                });
-            }, this);
+            Main.layoutManager.connectObject('startup-complete', () => this._afterStartup(), this);
         } else {
             this._apply();
         }
+    }
+
+    _afterStartup() {
+        let waited = 0;
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+            waited += 250;
+            if (Main.overview.animationInProgress && waited < 5000)
+                return GLib.SOURCE_CONTINUE;
+            if (Main.overview.visible && waited < 5000) {
+                Main.overview.hide();
+                return GLib.SOURCE_CONTINUE;
+            }
+            this._timer = 0;
+            this._apply();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _apply() {
@@ -110,9 +114,8 @@ class LightShell {
     destroy() {
         Main.sessionMode.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
-        Main.overview.disconnectObject(this);
-        if (this._idle)
-            GLib.source_remove(this._idle);
+        if (this._timer)
+            GLib.source_remove(this._timer);
         if (Main.sessionMode.colorScheme === 'prefer-light') {
             Main.sessionMode.colorScheme = 'prefer-dark';
             St.Settings.get().notify('color-scheme');

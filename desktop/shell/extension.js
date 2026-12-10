@@ -69,19 +69,21 @@ function readText(path) {
 class LightShell {
     constructor() {
         Main.sessionMode.connectObject('updated', () => this._apply(), this);
-        this._apply();
-        // Reloading the theme while the shell starts leaves the overview
-        // open after login (XeeonOS Dock's disable-overview-on-startup no
-        // longer catches it): close it once the start is over.
-        if (Main.layoutManager._startingUp) {
-            Main.layoutManager.connectObject('startup-complete',
-                () => Main.overview.hide(), this);
-        }
+        // Reloading the theme while the shell starts left the overview open
+        // after login: wait until the start is over (the login animation
+        // shows only the wallpaper meanwhile).
+        if (Main.layoutManager._startingUp)
+            Main.layoutManager.connectObject('startup-complete', () => this._apply(), this);
+        else
+            this._apply();
     }
 
     _apply() {
+        if (Main.layoutManager._startingUp)
+            return;
         if (Main.sessionMode.colorScheme !== 'prefer-dark')
             return;
+        console.log(`XeeonOS Shell: light shell (overview visible: ${Main.overview.visible})`);
         Main.sessionMode.colorScheme = 'prefer-light';
         // Main reloads the theme (and the extensions their stylesheets).
         St.Settings.get().notify('color-scheme');

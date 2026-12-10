@@ -66,3 +66,8 @@ palette='xeeonos'
 # shows only close).
 [org.gnome.desktop.wm.preferences]
 button-layout='appmenu:minimize,maximize,close'
+
+# Ptyxis follows light and dark mode like the other applications (its own
+# default is always dark).
+[org.gnome.Ptyxis]
+interface-style='system'

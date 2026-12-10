@@ -290,6 +290,7 @@ TIMEOUT=900 tools/boot-test.sh \
     --expect "BLUR-cached" \
     --expect "TERMINAL-ptyxis" \
     --expect "PTYXIS-PALETTE-'xeeonos'" \
+    --expect "PTYXIS-STYLE-'system'" \
     out/disk.raw out/serial-desktop.log || rc=$?
 # The screenshots in the log, also when something above failed.
 for shot in greeter desktop window; do

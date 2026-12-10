@@ -70,6 +70,13 @@ class LightShell {
     constructor() {
         Main.sessionMode.connectObject('updated', () => this._apply(), this);
         this._apply();
+        // Reloading the theme while the shell starts leaves the overview
+        // open after login (XeeonOS Dock's disable-overview-on-startup no
+        // longer catches it): close it once the start is over.
+        if (Main.layoutManager._startingUp) {
+            Main.layoutManager.connectObject('startup-complete',
+                () => Main.overview.hide(), this);
+        }
     }
 
     _apply() {
@@ -82,6 +89,7 @@ class LightShell {
 
     destroy() {
         Main.sessionMode.disconnectObject(this);
+        Main.layoutManager.disconnectObject(this);
         if (Main.sessionMode.colorScheme === 'prefer-light') {
             Main.sessionMode.colorScheme = 'prefer-dark';
             St.Settings.get().notify('color-scheme');

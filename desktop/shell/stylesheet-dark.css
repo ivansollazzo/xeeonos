@@ -1,0 +1,58 @@
+/* XeeonOS Shell, dark style (docs/desktop.md). Colours: zinc
+ * (#18181b) like the XeeonOS logo, accent slate from GNOME. */
+
+/* Top bar: clear over the wallpaper, solid when a window touches it
+ * (class set by extension.js). */
+#panel {
+  background-color: transparent;
+  transition-duration: 250ms;
+  box-shadow: none;
+}
+
+#panel.xeeonos-solid {
+  background-color: #18181b;
+  box-shadow: inset 0 -1px 0 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Dock (XeeonOS Dock): floating, rounded, a thin edge; the blurred
+ * wallpaper is set behind it by extension.js. */
+#dashtodockContainer #dash .dash-background {
+  background-color: rgba(24, 24, 27, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 24px;
+  /* Small: the dock clips anything drawn outside its few pixels of
+   * margin, so a large shadow showed as a dark band at the edges. */
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.30);
+}
+
+#dashtodockContainer .dash-item-container .overview-tile:hover .overview-icon,
+#dashtodockContainer .dash-item-container .show-apps:hover .overview-icon,
+#dashtodockContainer .dash-item-container .overview-tile.focused .overview-icon {
+  background-color: rgba(255, 255, 255, 0.10);
+}
+
+#dashtodockContainer .dash-item-container .show-apps .show-apps-icon {
+  color: #fafafa;
+}
+
+#dashtodockContainer .app-grid-running-dot {
+  background-color: #fafafa;
+}
+
+/* Unread notifications on the dock icons, in the accent colour. */
+#dashtodockContainer .notification-badge {
+  color: -st-accent-fg-color;
+  background-color: -st-accent-color;
+}
+
+/* Quick settings: same edge as the dock, blurred wallpaper behind. */
+.quick-settings.xeeonos-blurred {
+  background-color: rgba(24, 24, 27, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Overview: the blurred wallpaper (extension.js), plain colour until it
+ * is ready. */
+.xeeonos-overview-background {
+  background-color: #18181b;
+}

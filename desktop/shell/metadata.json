@@ -1,0 +1,8 @@
+{
+    "uuid": "xeeonos-shell@xeeonos.github.io",
+    "name": "XeeonOS Shell",
+    "description": "The look of the XeeonOS desktop: top bar clear over the wallpaper, the wallpaper blurred once behind the dock, the overview and the quick settings, and XeeonOS updates in the top bar and in the quick settings.",
+    "shell-version": ["51"],
+    "url": "https://github.com/ivansollazzo/xeeonos",
+    "version": 1
+}

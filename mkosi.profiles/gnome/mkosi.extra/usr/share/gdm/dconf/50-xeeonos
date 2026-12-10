@@ -1,0 +1,6 @@
+# XeeonOS login screen (docs/desktop.md), compiled into
+# /usr/share/gdm/greeter-dconf-defaults by mkosi.postinst: always dark,
+# accent slate like the desktop.
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+accent-color='slate'

@@ -1,0 +1,48 @@
+# The XeeonOS terminal colours (Ptyxis, docs/desktop.md): zinc background
+# and text, slate prompt and blue, GNOME's green for "ok". Copied to
+# ~/.local/share/org.gnome.Ptyxis/palettes at every login; the default
+# profile uses it (zz-xeeonos.gschema.override).
+[Palette]
+Name=XeeonOS
+
+[Light]
+Foreground=#18181b
+Background=#fafafa
+Cursor=#4a5d70
+Color0=#18181b
+Color1=#c01c28
+Color2=#26a269
+Color3=#a2734c
+Color4=#4a5d70
+Color5=#813d9c
+Color6=#2190a4
+Color7=#d4d4d8
+Color8=#52525b
+Color9=#e01b24
+Color10=#2ec27e
+Color11=#c88800
+Color12=#6f8396
+Color13=#9141ac
+Color14=#3fb3c9
+Color15=#fafafa
+
+[Dark]
+Foreground=#fafafa
+Background=#18181b
+Cursor=#8fa2b4
+Color0=#27272a
+Color1=#f66151
+Color2=#57e389
+Color3=#f8e45c
+Color4=#8fa2b4
+Color5=#c061cb
+Color6=#5bc8af
+Color7=#d4d4d8
+Color8=#52525b
+Color9=#ff7b63
+Color10=#8ff0a4
+Color11=#f9f06b
+Color12=#b4c3d1
+Color13=#dc8add
+Color14=#93ddc2
+Color15=#fafafa

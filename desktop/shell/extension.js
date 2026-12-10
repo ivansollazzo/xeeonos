@@ -79,7 +79,15 @@ class LightShell {
             Main.layoutManager.connectObject('startup-complete', () => {
                 this._idle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
                     this._idle = 0;
-                    this._apply();
+                    // The overview may still be sliding away.
+                    if (Main.overview.visible) {
+                        Main.overview.connectObject('hidden', () => {
+                            Main.overview.disconnectObject(this);
+                            this._apply();
+                        }, this);
+                    } else {
+                        this._apply();
+                    }
                     return GLib.SOURCE_REMOVE;
                 });
             }, this);
@@ -102,6 +110,7 @@ class LightShell {
     destroy() {
         Main.sessionMode.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
+        Main.overview.disconnectObject(this);
         if (this._idle)
             GLib.source_remove(this._idle);
         if (Main.sessionMode.colorScheme === 'prefer-light') {

@@ -18,6 +18,11 @@ favorite-apps=['org.gnome.Nautilus.desktop', 'org.mozilla.firefox.desktop', 'org
 # Colours: GNOME's slate accent with the zinc greys of the logo.
 [org.gnome.desktop.interface]
 accent-color='slate'
+# Fonts of the XeeonOS look: Inter and JetBrains Mono (both SIL Open
+# Font License 1.1, packages inter-font and ttf-jetbrains-mono).
+font-name='Inter 11'
+document-font-name='Inter 11'
+monospace-font-name='JetBrains Mono 10'
 
 # Wallpaper: the cut X of the logo (desktop/wallpaper), light and dark.
 [org.gnome.desktop.background]

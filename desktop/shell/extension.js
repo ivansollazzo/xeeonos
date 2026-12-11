@@ -31,8 +31,8 @@ const UPDATE_APP = 'io.github.ivansollazzo.XeeonosUpdate.desktop';
 // blur. Mixed with the desktop colour: 0 = only the colour, 255 = only the
 // wallpaper.
 const BLUR_WIDTH = 64;
-const BLUR_MIX = {dark: 120, light: 150};
-const TINT = {dark: 0x18181bff, light: 0xfafafaff};
+const BLUR_MIX = {dark: 120};
+const TINT = {dark: 0x18181bff};
 
 // The few words of the extension, in the languages of XeeonOS.
 const WORDS = {
@@ -198,7 +198,6 @@ class StaticBlur {
     constructor(cacheDir) {
         this._cacheDir = cacheDir;
         this._image = null; // {path, width, height}
-        this._targets = new Map(); // actor -> extra style (string)
         this._background = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._background.connectObject('changed', () => this._reload(), this);
@@ -216,8 +215,10 @@ class StaticBlur {
         this._reload();
     }
 
+    // The overview is always dark, as in stock GNOME, so its white labels
+    // stay readable in light mode too: dark wallpaper, dark tint.
     _scheme() {
-        return this._interface.get_string('color-scheme') === 'prefer-dark' ? 'dark' : 'light';
+        return 'dark';
     }
 
     _wallpaper(scheme) {
@@ -293,8 +294,6 @@ class StaticBlur {
     }
 
     _refreshAll() {
-        for (const actor of this._targets.keys())
-            this._refresh(actor);
         // The overview group has no layout: the background covers the
         // primary monitor, with its part of the wallpaper.
         const monitor = Main.layoutManager.primaryMonitor;
@@ -306,72 +305,11 @@ class StaticBlur {
         }
     }
 
-    // Blur behind an actor while it exists (dock, quick settings).
-    add(actor) {
-        if (this._targets.has(actor))
-            return;
-        this._targets.set(actor, true);
-        actor.add_style_class_name('xeeonos-blurred');
-        let pending = 0;
-        const later = () => {
-            if (pending)
-                return;
-            pending = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                pending = 0;
-                this._refresh(actor);
-                return GLib.SOURCE_REMOVE;
-            });
-        };
-        actor.connectObject(
-            'notify::allocation', later,
-            'notify::mapped', later,
-            'destroy', () => {
-                if (pending)
-                    GLib.source_remove(pending);
-                this._targets.delete(actor);
-            },
-            this);
-        this._refresh(actor);
-    }
-
     destroy() {
         this._background.disconnectObject(this);
         this._interface.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
-        for (const actor of this._targets.keys()) {
-            actor.disconnectObject(this);
-            actor.remove_style_class_name('xeeonos-blurred');
-            actor.set_style(null);
-        }
-        this._targets.clear();
         this._overview.destroy();
-    }
-}
-
-// The dock (XeeonOS Dock, a Dash to Dock) and the quick settings get the
-// blurred wallpaper behind them.
-class BlurTargets {
-    constructor(blur) {
-        this._blur = blur;
-        this._findDocks();
-        Main.uiGroup.connectObject('child-added', () => this._findDocks(), this);
-        const menu = Main.panel.statusArea.quickSettings?.menu;
-        if (menu)
-            this._blur.add(menu.box);
-    }
-
-    _findDocks() {
-        for (const actor of Main.uiGroup.get_children()) {
-            if (actor.name !== 'dashtodockContainer')
-                continue;
-            const background = actor.dash?._background;
-            if (background)
-                this._blur.add(background);
-        }
-    }
-
-    destroy() {
-        Main.uiGroup.disconnectObject(this);
     }
 }
 
@@ -446,17 +384,15 @@ export default class XeeonosShell extends Extension {
         this._light = new LightShell();
         this._panel = new PanelLook();
         this._blur = new StaticBlur(cache);
-        this._targets = new BlurTargets(this._blur);
         this._updates = new UpdateIndicator();
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._updates);
     }
 
     disable() {
         this._updates?.destroy();
-        this._targets?.destroy();
         this._blur?.destroy();
         this._panel?.destroy();
         this._light?.destroy();
-        this._updates = this._targets = this._blur = this._panel = this._light = null;
+        this._updates = this._blur = this._panel = this._light = null;
     }
 }

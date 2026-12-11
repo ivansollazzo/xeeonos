@@ -37,10 +37,9 @@
   background-color: #18181b;
 }
 
-/* Dock (XeeonOS Dock): floating, rounded, a thin edge; the blurred
- * wallpaper is set behind it by extension.js. */
+/* Dock (XeeonOS Dock): floating, rounded, a thin edge, solid. */
 #dashtodockContainer #dash .dash-background {
-  background-color: rgba(250, 250, 250, 0.92);
+  background-color: #fafafa;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 24px;
   /* Small: the dock clips anything drawn outside its few pixels of
@@ -68,14 +67,67 @@
   background-color: -st-accent-color;
 }
 
-/* Quick settings: same edge as the dock, blurred wallpaper behind. */
-.quick-settings.xeeonos-blurred {
-  background-color: rgba(250, 250, 250, 0.92);
+/* Menus of the top bar (quick settings, calendar, ...): solid, rounded,
+ * the same thin edge as the dock. */
+.popup-menu-boxpointer .popup-menu-content,
+.quick-settings {
   border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-/* Overview: the blurred wallpaper (extension.js), plain colour until it
- * is ready. */
+/* Overview and app grid: always dark, like stock GNOME, so the white
+ * labels stay readable in light mode too. Behind them the wallpaper,
+ * blurred once (extension.js); plain colour until it is ready. */
 .xeeonos-overview-background {
+  background-color: #18181b;
+}
+
+/* Search: a quiet light-on-dark field over the dark overview. */
+#overviewGroup .search-entry {
+  color: #fafafa;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: none;
+  caret-color: #fafafa;
+  selection-background-color: -st-accent-color;
+  selected-color: -st-accent-fg-color;
+}
+
+#overviewGroup .search-entry:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+#overviewGroup .search-entry:focus {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.20);
+}
+
+#overviewGroup .search-entry .search-entry-icon,
+#overviewGroup .search-entry StLabel.hint-text {
+  color: rgba(250, 250, 250, 0.60);
+}
+
+/* Top bar over the dark overview: light text and icons again. */
+#panel:overview .panel-button,
+#panel:overview .panel-button .clock,
+#panel:overview .panel-button .system-status-icon {
+  color: #fafafa;
+}
+
+#panel:overview .panel-button:hover,
+#panel:overview .panel-button:focus {
+  background-color: rgba(250, 250, 250, 0.10);
+}
+
+#panel:overview .panel-button:active,
+#panel:overview .panel-button:checked {
+  background-color: rgba(250, 250, 250, 0.16);
+}
+
+#panel:overview .panel-button#panelActivities .workspace-dot {
+  background-color: #fafafa;
+}
+
+/* App grid pages: light dots on the dark background. */
+#overviewGroup .page-indicator .page-indicator-icon {
   background-color: #fafafa;
 }

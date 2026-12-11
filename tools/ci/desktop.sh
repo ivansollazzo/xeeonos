@@ -111,6 +111,26 @@ sleep 20
 echo SHOW-WINDOW
 sleep 30
 sed s,^,PTYXIS-LOG-, /tmp/ptyxis.log | head -20
+pkill -u test -x ptyxis || true
+sleep 5
+# The shell up close, in light and in dark: quick settings (Super+S), the
+# calendar (Super+V), the app grid (Super+A) and a search. The keys are
+# pressed from outside (boot-test.sh steps), on each SHOW- line.
+for scheme in light dark; do
+    if [[ $scheme = dark ]]; then
+        as_test gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+        sleep 15
+    fi
+    for part in QS CAL GRID SEARCH; do
+        echo "SHOW-$part-$scheme"
+        sleep 35
+    done
+done
+as_test gsettings set org.gnome.desktop.interface color-scheme default
+as_test gsettings get org.gnome.desktop.interface font-name | sed s,^,FONT-,
+as_test gsettings get org.gnome.desktop.interface monospace-font-name | sed s,^,MONOFONT-,
+fc-list : family | grep -qx Inter && echo FONT-Inter-installed
+fc-list : family | grep -qx 'JetBrains Mono' && echo FONT-JetBrainsMono-installed
 runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
     gsettings get org.gnome.desktop.input-sources sources | sed s,^,SOURCES-,
 if test -S "/run/user/$uid/pipewire-0"; then echo SOUND-ready; fi
@@ -226,9 +246,9 @@ test -s /usr/share/pixmaps/xeeonos-logo-light.svg && echo LOGO-FILE-OK
 runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
     gsettings get org.gnome.shell always-show-log-out | sed s,^,LOGOUT-,
 SCRIPT
-rm -f out/screen-greeter.ppm out/screen-desktop.ppm out/screen-window.ppm
+rm -f out/screen-*.ppm
 rc=0
-TIMEOUT=900 tools/boot-test.sh \
+TIMEOUT=1200 tools/boot-test.sh \
     --setup out/setup.txt \
     --wait "SHOW-GREETER" 20 \
     --shot "SHOW-GREETER" out/screen-greeter.ppm \
@@ -236,6 +256,24 @@ TIMEOUT=900 tools/boot-test.sh \
     --shot "SHOW-DESKTOP" out/screen-desktop.ppm \
     --wait "SHOW-WINDOW" 15 \
     --shot "SHOW-WINDOW" out/screen-window.ppm \
+    --keys "SHOW-QS-light" "meta_l-s" --wait "SHOW-QS-light" 8 \
+    --shot "SHOW-QS-light" out/screen-qs-light.ppm --keys "SHOW-QS-light" "esc" \
+    --keys "SHOW-CAL-light" "meta_l-v" --wait "SHOW-CAL-light" 8 \
+    --shot "SHOW-CAL-light" out/screen-cal-light.ppm --keys "SHOW-CAL-light" "esc" \
+    --keys "SHOW-GRID-light" "meta_l-a" --wait "SHOW-GRID-light" 10 \
+    --shot "SHOW-GRID-light" out/screen-grid-light.ppm --keys "SHOW-GRID-light" "esc esc" \
+    --keys "SHOW-SEARCH-light" "meta_l" --wait "SHOW-SEARCH-light" 5 \
+    --keys "SHOW-SEARCH-light" "f i" --wait "SHOW-SEARCH-light" 8 \
+    --shot "SHOW-SEARCH-light" out/screen-search-light.ppm --keys "SHOW-SEARCH-light" "esc esc esc" \
+    --keys "SHOW-QS-dark" "meta_l-s" --wait "SHOW-QS-dark" 8 \
+    --shot "SHOW-QS-dark" out/screen-qs-dark.ppm --keys "SHOW-QS-dark" "esc" \
+    --keys "SHOW-CAL-dark" "meta_l-v" --wait "SHOW-CAL-dark" 8 \
+    --shot "SHOW-CAL-dark" out/screen-cal-dark.ppm --keys "SHOW-CAL-dark" "esc" \
+    --keys "SHOW-GRID-dark" "meta_l-a" --wait "SHOW-GRID-dark" 10 \
+    --shot "SHOW-GRID-dark" out/screen-grid-dark.ppm --keys "SHOW-GRID-dark" "esc esc" \
+    --keys "SHOW-SEARCH-dark" "meta_l" --wait "SHOW-SEARCH-dark" 5 \
+    --keys "SHOW-SEARCH-dark" "f i" --wait "SHOW-SEARCH-dark" 8 \
+    --shot "SHOW-SEARCH-dark" out/screen-search-dark.ppm --keys "SHOW-SEARCH-dark" "esc esc esc" \
     --credential desktop-test=out/desktop-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \
@@ -288,13 +326,17 @@ TIMEOUT=900 tools/boot-test.sh \
     --expect "FLATPAK-override" \
     --expect "GDM-THEME-xeeonos" \
     --expect "BLUR-cached" \
+    --expect "FONT-'Inter 11'" \
+    --expect "MONOFONT-'JetBrains Mono 10'" \
+    --expect "FONT-Inter-installed" \
+    --expect "FONT-JetBrainsMono-installed" \
     --expect "TERMINAL-ptyxis" \
     --expect "PTYXIS-PALETTE-'xeeonos'" \
     --expect "PTYXIS-STYLE-'system'" \
     --expect "XeeonOS Shell: light shell \(overview visible: false\)" \
     out/disk.raw out/serial-desktop.log || rc=$?
 # The screenshots in the log, also when something above failed.
-for shot in greeter desktop window; do
+for shot in greeter desktop window qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show
     fi

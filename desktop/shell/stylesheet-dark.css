@@ -14,10 +14,9 @@
   box-shadow: inset 0 -1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
-/* Dock (XeeonOS Dock): floating, rounded, a thin edge; the blurred
- * wallpaper is set behind it by extension.js. */
+/* Dock (XeeonOS Dock): floating, rounded, a thin edge, solid. */
 #dashtodockContainer #dash .dash-background {
-  background-color: rgba(24, 24, 27, 0.92);
+  background-color: #18181b;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 24px;
   /* Small: the dock clips anything drawn outside its few pixels of
@@ -45,14 +44,41 @@
   background-color: -st-accent-color;
 }
 
-/* Quick settings: same edge as the dock, blurred wallpaper behind. */
-.quick-settings.xeeonos-blurred {
-  background-color: rgba(24, 24, 27, 0.92);
+/* Menus of the top bar (quick settings, calendar, ...): solid, rounded,
+ * the same thin edge as the dock. */
+.popup-menu-boxpointer .popup-menu-content,
+.quick-settings {
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-/* Overview: the blurred wallpaper (extension.js), plain colour until it
- * is ready. */
+/* Overview and app grid: always dark, like stock GNOME, so the white
+ * labels stay readable in light mode too. Behind them the wallpaper,
+ * blurred once (extension.js); plain colour until it is ready. */
 .xeeonos-overview-background {
   background-color: #18181b;
+}
+
+/* Search: a quiet light-on-dark field over the dark overview. */
+#overviewGroup .search-entry {
+  color: #fafafa;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: none;
+  caret-color: #fafafa;
+  selection-background-color: -st-accent-color;
+  selected-color: -st-accent-fg-color;
+}
+
+#overviewGroup .search-entry:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+#overviewGroup .search-entry:focus {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.20);
+}
+
+#overviewGroup .search-entry .search-entry-icon,
+#overviewGroup .search-entry StLabel.hint-text {
+  color: rgba(250, 250, 250, 0.60);
 }

@@ -28,8 +28,10 @@ The published XeeonOS images have the GNOME desktop (module
   of Windows, NAS and NFS;
 - graphics with Mesa for Intel, AMD and Nouveau (OpenGL, Vulkan, video
   decoding); `glxinfo` and `vulkaninfo` tell which GPU draws;
-- the interface font is Adwaita Sans (part of GNOME); Noto fonts cover every
-  other language, emoji included.
+- the interface font is Inter and the monospace font JetBrains Mono (both
+  SIL Open Font License 1.1, Arch packages `inter-font` and
+  `ttf-jetbrains-mono`); Noto fonts cover every other language, emoji
+  included.
 
 The keyboard chosen at setup is also the layout of the login screen
 (`/etc/X11/xorg.conf.d/00-keyboard.conf`, read by systemd-localed), and
@@ -44,7 +46,8 @@ the defaults are in `zz-xeeonos.gschema.override`.
 - **Colours**: the zinc greys of the XeeonOS logo (`#18181b`, `#fafafa`)
   with GNOME's own **slate** accent (`org.gnome.desktop.interface
   accent-color`; the user can pick another in Settings > Appearance). Icons
-  (Adwaita) and font (Adwaita Sans) stay GNOME's.
+  (Adwaita) stay GNOME's; fonts: Inter (interface, documents, login
+  screen) and JetBrains Mono (terminal, code).
 - **Wallpaper**: the cut X of the logo with a slate glow, light and dark
   (`desktop/wallpaper/*.svg`, drawn at 3840x2160 into
   `/usr/share/backgrounds/xeeonos/*.jxl`, listed in Settings >
@@ -64,10 +67,13 @@ the defaults are in `zz-xeeonos.gschema.override`.
   `/usr/share/gnome-shell/extensions`, on for every user):
   - **XeeonOS Shell** (`desktop/shell`, ours): the top bar clear over the
     wallpaper and solid as soon as a window touches it (light in light
-    mode); a **static blur** behind the dock, the quick settings and the
-    overview: the wallpaper made small once (cached in
+    mode, light again over the overview); dock and top bar menus solid with
+    a thin edge (no blur: St does not clip a background image to rounded
+    corners); the overview and app grid **always dark**, like stock GNOME,
+    so the labels stay readable, with a **static blur** of the dark
+    wallpaper behind them: made small once (cached in
     `~/.cache/xeeonos-shell`) and stretched, so nothing is blurred again
-    while the desktop is in use; an **update** icon in the top bar and a
+    while the desktop is in use; a light-on-dark search field; an **update** icon in the top bar and a
     tile in the quick settings when XeeonOS Updates has an update ready
     (the tile opens it).
   - **XeeonOS Dock** (`desktop/dock`): Dash to Dock with its own name, UUID

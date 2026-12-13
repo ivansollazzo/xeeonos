@@ -31,8 +31,8 @@ const UPDATE_APP = 'io.github.ivansollazzo.XeeonosUpdate.desktop';
 // blur. Mixed with the desktop colour: 0 = only the colour, 255 = only the
 // wallpaper.
 const BLUR_WIDTH = 64;
-const BLUR_MIX = {dark: 120, light: 150};
-const TINT = {dark: 0x18181bff, light: 0xfafafaff};
+const BLUR_MIX = {dark: 120};
+const TINT = {dark: 0x18181bff};
 
 // The few words of the extension, in the languages of XeeonOS.
 const WORDS = {
@@ -75,23 +75,41 @@ class LightShell {
         // (a hide() while the overview is still opening is ignored: the
         // testing build after #92 stayed in the overview, dark). So once the
         // start is over, XeeonOS Shell closes the overview itself, then
-        // switches; after a few seconds it switches anyway.
+        // switches; after ten seconds it switches anyway.
         this._timer = 0;
-        if (Main.layoutManager._startingUp) {
+        // Extensions can also be enabled after the start (GNOME loads them
+        // asynchronously): then XeeonOS Dock missed the start too and
+        // GNOME's login overview is still open, so the same wait.
+        if (Main.layoutManager._startingUp)
             Main.layoutManager.connectObject('startup-complete', () => this._afterStartup(), this);
-        } else {
-            this._apply();
-        }
+        else
+            this._afterStartup();
     }
 
     _afterStartup() {
+        console.log(`XeeonOS Shell: settling (starting up: ${Main.layoutManager._startingUp})`);
         let waited = 0;
+        let last = '';
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
             waited += 250;
-            if (Main.overview.animationInProgress && waited < 5000)
-                return GLib.SOURCE_CONTINUE;
-            if (Main.overview.visible && waited < 5000) {
-                Main.overview.hide();
+            const o = Main.overview;
+            // For the journal: how the overview is, each time it changes.
+            const state = `visible ${o.visible}, shown ${o._shown}, ` +
+                `animating ${o.animationInProgress}, state ${o._shownState}`;
+            if (state !== last)
+                console.log(`XeeonOS Shell: overview ${state} (${waited} ms)`);
+            last = state;
+            if (o.visible && waited < 10000) {
+                if (!o.animationInProgress) {
+                    // Visible but no longer "shown": an earlier hide()
+                    // was swallowed (it only clears the flag while the
+                    // startup keeps the overview up), and every hide()
+                    // after it is ignored. show() sets the flag again
+                    // without animating, so hide() works.
+                    if (!o._shown)
+                        o.show();
+                    o.hide();
+                }
                 return GLib.SOURCE_CONTINUE;
             }
             this._timer = 0;
@@ -101,7 +119,7 @@ class LightShell {
     }
 
     _apply() {
-        if (Main.layoutManager._startingUp)
+        if (Main.layoutManager._startingUp || this._timer)
             return;
         if (Main.sessionMode.colorScheme !== 'prefer-dark')
             return;
@@ -198,7 +216,6 @@ class StaticBlur {
     constructor(cacheDir) {
         this._cacheDir = cacheDir;
         this._image = null; // {path, width, height}
-        this._targets = new Map(); // actor -> extra style (string)
         this._background = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._background.connectObject('changed', () => this._reload(), this);
@@ -216,8 +233,10 @@ class StaticBlur {
         this._reload();
     }
 
+    // The overview is always dark, as in stock GNOME, so its white labels
+    // stay readable in light mode too: dark wallpaper, dark tint.
     _scheme() {
-        return this._interface.get_string('color-scheme') === 'prefer-dark' ? 'dark' : 'light';
+        return 'dark';
     }
 
     _wallpaper(scheme) {
@@ -293,8 +312,6 @@ class StaticBlur {
     }
 
     _refreshAll() {
-        for (const actor of this._targets.keys())
-            this._refresh(actor);
         // The overview group has no layout: the background covers the
         // primary monitor, with its part of the wallpaper.
         const monitor = Main.layoutManager.primaryMonitor;
@@ -306,72 +323,11 @@ class StaticBlur {
         }
     }
 
-    // Blur behind an actor while it exists (dock, quick settings).
-    add(actor) {
-        if (this._targets.has(actor))
-            return;
-        this._targets.set(actor, true);
-        actor.add_style_class_name('xeeonos-blurred');
-        let pending = 0;
-        const later = () => {
-            if (pending)
-                return;
-            pending = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                pending = 0;
-                this._refresh(actor);
-                return GLib.SOURCE_REMOVE;
-            });
-        };
-        actor.connectObject(
-            'notify::allocation', later,
-            'notify::mapped', later,
-            'destroy', () => {
-                if (pending)
-                    GLib.source_remove(pending);
-                this._targets.delete(actor);
-            },
-            this);
-        this._refresh(actor);
-    }
-
     destroy() {
         this._background.disconnectObject(this);
         this._interface.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
-        for (const actor of this._targets.keys()) {
-            actor.disconnectObject(this);
-            actor.remove_style_class_name('xeeonos-blurred');
-            actor.set_style(null);
-        }
-        this._targets.clear();
         this._overview.destroy();
-    }
-}
-
-// The dock (XeeonOS Dock, a Dash to Dock) and the quick settings get the
-// blurred wallpaper behind them.
-class BlurTargets {
-    constructor(blur) {
-        this._blur = blur;
-        this._findDocks();
-        Main.uiGroup.connectObject('child-added', () => this._findDocks(), this);
-        const menu = Main.panel.statusArea.quickSettings?.menu;
-        if (menu)
-            this._blur.add(menu.box);
-    }
-
-    _findDocks() {
-        for (const actor of Main.uiGroup.get_children()) {
-            if (actor.name !== 'dashtodockContainer')
-                continue;
-            const background = actor.dash?._background;
-            if (background)
-                this._blur.add(background);
-        }
-    }
-
-    destroy() {
-        Main.uiGroup.disconnectObject(this);
     }
 }
 
@@ -446,17 +402,15 @@ export default class XeeonosShell extends Extension {
         this._light = new LightShell();
         this._panel = new PanelLook();
         this._blur = new StaticBlur(cache);
-        this._targets = new BlurTargets(this._blur);
         this._updates = new UpdateIndicator();
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._updates);
     }
 
     disable() {
         this._updates?.destroy();
-        this._targets?.destroy();
         this._blur?.destroy();
         this._panel?.destroy();
         this._light?.destroy();
-        this._updates = this._targets = this._blur = this._panel = this._light = null;
+        this._updates = this._blur = this._panel = this._light = null;
     }
 }

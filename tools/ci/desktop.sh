@@ -128,6 +128,9 @@ for scheme in light dark; do
     done
 done
 as_test gsettings set org.gnome.desktop.interface color-scheme default
+# What XeeonOS Shell did with the top bar and the dock meanwhile.
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|no small)' \
+    | sed s,^,LOOK-,
 as_test gsettings get org.gnome.desktop.interface font-name | sed s,^,FONT-,
 as_test gsettings get org.gnome.desktop.interface monospace-font-name | sed s,^,MONOFONT-,
 fc-list : family | grep -qx 'IBM Plex Sans' && echo FONT-IBMPlexSans-installed
@@ -329,6 +332,10 @@ TIMEOUT=1200 tools/boot-test.sh \
     --expect "FONT-'IBM Plex Sans 11'" \
     --expect "MONOFONT-'JetBrains Mono 10'" \
     --expect "FONT-IBMPlexSans-installed" \
+    --expect "LOOK-XeeonOS Shell: dock glass on" \
+    --expect "LOOK-XeeonOS Shell: top bar clear \(on light\)" \
+    --expect "LOOK-XeeonOS Shell: top bar solid" \
+    --expect "LOOK-XeeonOS Shell: top bar clear \(on dark\)" \
     --expect "FONT-JetBrainsMono-installed" \
     --expect "TERMINAL-ptyxis" \
     --expect "PTYXIS-PALETTE-'xeeonos'" \

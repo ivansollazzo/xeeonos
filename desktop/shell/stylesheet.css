@@ -1,0 +1,76 @@
+/* XeeonOS Shell (docs/desktop.md): only its two touches, over GNOME's own
+ * theme. The hover and press fills repeat GNOME's panel_button() (its
+ * _drawing.scss) with the text colour of each state, so a button keeps one
+ * fill: the clock keeps it on its inner .clock, as in GNOME. */
+
+/* Top bar clear over the wallpaper (extension.js TopBar). */
+#panel.xeeonos-clear {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* Text and icons: a soft shadow like the dock's. */
+#panel.xeeonos-clear .panel-button {
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.38);
+  icon-shadow: 0 2px 3px rgba(0, 0, 0, 0.38);
+}
+
+#panel.xeeonos-clear.xeeonos-on-dark .panel-button {
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+  icon-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+}
+
+#panel.xeeonos-clear .panel-button#panelActivities .workspace-dot {
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* Over a light wallpaper: dark text and icons, dark fills. */
+#panel.xeeonos-on-light .panel-button {
+  color: #18181b;
+}
+
+#panel.xeeonos-on-light .panel-button:focus,
+#panel.xeeonos-on-light .panel-button:hover {
+  box-shadow: inset 0 0 0 100px rgba(24, 24, 27, 0.17);
+}
+
+#panel.xeeonos-on-light .panel-button:active,
+#panel.xeeonos-on-light .panel-button:checked {
+  box-shadow: inset 0 0 0 100px rgba(24, 24, 27, 0.28);
+}
+
+#panel.xeeonos-on-light .panel-button:active:hover,
+#panel.xeeonos-on-light .panel-button:checked:hover {
+  box-shadow: inset 0 0 0 100px rgba(24, 24, 27, 0.32);
+}
+
+#panel.xeeonos-on-light .panel-button#panelActivities .workspace-dot {
+  background-color: #18181b;
+}
+
+/* The clock: no fill on the button itself, only on .clock (as GNOME). */
+#panel.xeeonos-on-light .panel-button.clock-display,
+#panel.xeeonos-on-light .panel-button.clock-display:focus,
+#panel.xeeonos-on-light .panel-button.clock-display:hover,
+#panel.xeeonos-on-light .panel-button.clock-display:active,
+#panel.xeeonos-on-light .panel-button.clock-display:checked {
+  box-shadow: none;
+}
+
+#panel.xeeonos-on-light .panel-button.clock-display:focus .clock,
+#panel.xeeonos-on-light .panel-button.clock-display:hover .clock {
+  box-shadow: inset 0 0 0 100px rgba(24, 24, 27, 0.17);
+}
+
+#panel.xeeonos-on-light .panel-button.clock-display:active .clock,
+#panel.xeeonos-on-light .panel-button.clock-display:checked .clock {
+  box-shadow: inset 0 0 0 100px rgba(24, 24, 27, 0.28);
+}
+
+/* Dock: its own background clear, the glass behind it is ours
+ * (extension.js DockGlass). */
+#dashtodockContainer #dash .dash-background {
+  background-color: transparent;
+  box-shadow: none;
+  border: none;
+}

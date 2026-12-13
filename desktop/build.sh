@@ -40,7 +40,7 @@ fetch() { # fetch <upstream.conf> <dir>: the pinned commit, no history
     git -C "$2" checkout -q FETCH_HEAD
 }
 mkdir -p "$ext/xeeonos-shell@xeeonos.github.io"
-cp "$here"/shell/{metadata.json,extension.js} \
+cp "$here"/shell/{metadata.json,extension.js,stylesheet.css} \
     "$ext/xeeonos-shell@xeeonos.github.io/"
 fetch "$here/dock/upstream.conf" "$work/dock"
 "$here/dock/fork.sh" "$work/dock" "$root"

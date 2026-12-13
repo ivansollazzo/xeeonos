@@ -350,6 +350,7 @@ class DockGlass extends St.DrawingArea {
 
     wallpaperChanged() {
         this._surface = null;
+        this._surfacePath = null;
         this.queue_repaint();
     }
 

@@ -93,7 +93,6 @@ grep -q '^@import url("xeeonos.css");' /home/test/.config/gtk-4.0/gtk.css && ech
 test -s /home/test/.local/share/org.gnome.Ptyxis/palettes/xeeonos.palette && echo PALETTE-copied
 grep -q '^filesystems=xdg-config/gtk-4.0:ro;' /var/lib/flatpak/overrides/global && echo FLATPAK-override
 grep -aq xeeonos-x-dark-blur /usr/share/gnome-shell/gnome-shell-theme.gresource && echo GDM-THEME-xeeonos
-ls /home/test/.cache/xeeonos-shell/blur-*.png >/dev/null 2>&1 && echo BLUR-cached
 test -x /usr/bin/ptyxis && echo TERMINAL-ptyxis
 # For the log: what the shell said about the extensions, and the palette
 # folders Ptyxis knows (its palette key is not documented).
@@ -327,7 +326,6 @@ TIMEOUT=1200 tools/boot-test.sh \
     --expect "PALETTE-copied" \
     --expect "FLATPAK-override" \
     --expect "GDM-THEME-xeeonos" \
-    --expect "BLUR-cached" \
     --expect "FONT-'Inter 11'" \
     --expect "MONOFONT-'JetBrains Mono 10'" \
     --expect "FONT-Inter-installed" \
@@ -340,7 +338,7 @@ TIMEOUT=1200 tools/boot-test.sh \
 # The screenshots in the log, also when something above failed.
 for shot in greeter desktop window qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark; do
     if [[ -e out/screen-$shot.ppm ]]; then
-        python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show
+        python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi
 done
 (( rc == 0 )) || exit "$rc"

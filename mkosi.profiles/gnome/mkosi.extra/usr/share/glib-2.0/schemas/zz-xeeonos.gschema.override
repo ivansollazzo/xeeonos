@@ -18,10 +18,10 @@ favorite-apps=['org.gnome.Nautilus.desktop', 'org.mozilla.firefox.desktop', 'org
 # Colours: GNOME's slate accent with the zinc greys of the logo.
 [org.gnome.desktop.interface]
 accent-color='slate'
-# Fonts of the XeeonOS look: Inter and JetBrains Mono (both SIL Open
-# Font License 1.1, packages inter-font and ttf-jetbrains-mono).
-font-name='Inter 11'
-document-font-name='Inter 11'
+# Fonts of the XeeonOS look: IBM Plex Sans and JetBrains Mono (both SIL Open
+# Font License 1.1, packages ttf-ibm-plex and ttf-jetbrains-mono).
+font-name='IBM Plex Sans 11'
+document-font-name='IBM Plex Sans 11'
 monospace-font-name='JetBrains Mono 10'
 
 # Wallpaper: the cut X of the logo (desktop/wallpaper), light and dark.
@@ -36,9 +36,10 @@ picture-uri='file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'
 picture-options='zoom'
 primary-color='#18181b'
 
-# XeeonOS Dock: floating at the bottom, out of the way of windows, the app
-# grid button at the end; no trash or disks (they are in Files); unread
-# notifications on the icons; straight to the desktop after login.
+# XeeonOS Dock: floating at the bottom with GNOME's own dash look (built-in
+# theme), out of the way of windows, the app grid button at the end; no
+# trash or disks (they are in Files); unread notifications on the icons;
+# straight to the desktop after login.
 [org.gnome.shell.extensions.xeeonos-dock]
 dock-position='BOTTOM'
 dock-fixed=false
@@ -49,8 +50,7 @@ show-mounts=false
 show-apps-at-top=false
 show-show-apps-button=true
 show-icons-notifications-counter=true
-running-indicator-style='DOTS'
-apply-custom-theme=false
+apply-custom-theme=true
 extend-height=false
 disable-overview-on-startup=true
 

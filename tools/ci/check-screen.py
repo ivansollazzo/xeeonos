@@ -16,6 +16,7 @@
   check-screen.py <file> show      no check: saved as <file>.png and printed
                                    (half size, PNG in base64, lines starting
                                    "PNG64 <file> ") to look at from the log
+  check-screen.py <file> show-full the same at full size
 
 The places follow xeeonos.script: sizes in units of screen height / 1080.
 """
@@ -155,15 +156,18 @@ def window(path, width, height, pixels):
     print("PASS")
 
 
-def show(path, width, height, pixels):
+def show(path, width, height, pixels, full=False):
     import base64
     import os
     import tempfile
 
-    # Half size: the mean of every 2x2 square.
-    w, h = width // 2, height // 2
-    small = bytearray(3 * w * h)
-    for y in range(h):
+    if full:
+        w, h, small = width, height, pixels
+    else:
+        # Half size: the mean of every 2x2 square.
+        w, h = width // 2, height // 2
+        small = bytearray(3 * w * h)
+    for y in range(0 if full else h):
         a, b = 2 * y * width * 3, (2 * y + 1) * width * 3
         for x in range(w):
             for c in range(3):
@@ -196,8 +200,8 @@ def main():
         return check_dialog(path, want, width, height, pixels, u)
     if want == "window":
         return window(path, width, height, pixels)
-    if want == "show":
-        return show(path, width, height, pixels)
+    if want in ("show", "show-full"):
+        return show(path, width, height, pixels, full=want == "show-full")
     # Lit pixels (anything clearly brighter than black), and where they are.
     inside = outside = 0
     x0, x1 = width * 0.25, width * 0.75

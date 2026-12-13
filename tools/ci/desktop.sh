@@ -93,7 +93,6 @@ grep -q '^@import url("xeeonos.css");' /home/test/.config/gtk-4.0/gtk.css && ech
 test -s /home/test/.local/share/org.gnome.Ptyxis/palettes/xeeonos.palette && echo PALETTE-copied
 grep -q '^filesystems=xdg-config/gtk-4.0:ro;' /var/lib/flatpak/overrides/global && echo FLATPAK-override
 grep -aq xeeonos-x-dark-blur /usr/share/gnome-shell/gnome-shell-theme.gresource && echo GDM-THEME-xeeonos
-ls /home/test/.cache/xeeonos-shell/blur-*.png >/dev/null 2>&1 && echo BLUR-cached
 test -x /usr/bin/ptyxis && echo TERMINAL-ptyxis
 # For the log: what the shell said about the extensions, and the palette
 # folders Ptyxis knows (its palette key is not documented).
@@ -131,7 +130,7 @@ done
 as_test gsettings set org.gnome.desktop.interface color-scheme default
 as_test gsettings get org.gnome.desktop.interface font-name | sed s,^,FONT-,
 as_test gsettings get org.gnome.desktop.interface monospace-font-name | sed s,^,MONOFONT-,
-fc-list : family | grep -qx Inter && echo FONT-Inter-installed
+fc-list : family | grep -qx 'IBM Plex Sans' && echo FONT-IBMPlexSans-installed
 fc-list : family | grep -qx 'JetBrains Mono' && echo FONT-JetBrainsMono-installed
 runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
     gsettings get org.gnome.desktop.input-sources sources | sed s,^,SOURCES-,
@@ -327,20 +326,19 @@ TIMEOUT=1200 tools/boot-test.sh \
     --expect "PALETTE-copied" \
     --expect "FLATPAK-override" \
     --expect "GDM-THEME-xeeonos" \
-    --expect "BLUR-cached" \
-    --expect "FONT-'Inter 11'" \
+    --expect "FONT-'IBM Plex Sans 11'" \
     --expect "MONOFONT-'JetBrains Mono 10'" \
-    --expect "FONT-Inter-installed" \
+    --expect "FONT-IBMPlexSans-installed" \
     --expect "FONT-JetBrainsMono-installed" \
     --expect "TERMINAL-ptyxis" \
     --expect "PTYXIS-PALETTE-'xeeonos'" \
     --expect "PTYXIS-STYLE-'system'" \
-    --expect "XeeonOS Shell: light shell \(overview visible: false\)" \
+    --expect "XeeonOS Shell: login overview done \(overview visible: false\)" \
     out/disk.raw out/serial-desktop.log || rc=$?
 # The screenshots in the log, also when something above failed.
 for shot in greeter desktop window qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark; do
     if [[ -e out/screen-$shot.ppm ]]; then
-        python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show
+        python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi
 done
 (( rc == 0 )) || exit "$rc"

@@ -4,6 +4,9 @@
 # profile uses it (zz-xeeonos.gschema.override).
 [Palette]
 Name=XeeonOS
+# Shown among the main palettes in Preferences, not only under "show all"
+# (without it, the palette vanished from the list once another was chosen).
+Primary=true
 
 [Light]
 Foreground=#18181b

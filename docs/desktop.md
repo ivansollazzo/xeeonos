@@ -28,8 +28,8 @@ The published XeeonOS images have the GNOME desktop (module
   of Windows, NAS and NFS;
 - graphics with Mesa for Intel, AMD and Nouveau (OpenGL, Vulkan, video
   decoding); `glxinfo` and `vulkaninfo` tell which GPU draws;
-- the interface font is Inter and the monospace font JetBrains Mono (both
-  SIL Open Font License 1.1, Arch packages `inter-font` and
+- the interface font is IBM Plex Sans and the monospace font JetBrains Mono
+  (both SIL Open Font License 1.1, Arch packages `ttf-ibm-plex` and
   `ttf-jetbrains-mono`); Noto fonts cover every other language, emoji
   included.
 
@@ -46,8 +46,8 @@ the defaults are in `zz-xeeonos.gschema.override`.
 - **Colours**: the zinc greys of the XeeonOS logo (`#18181b`, `#fafafa`)
   with GNOME's own **slate** accent (`org.gnome.desktop.interface
   accent-color`; the user can pick another in Settings > Appearance). Icons
-  (Adwaita) stay GNOME's; fonts: Inter (interface, documents, login
-  screen) and JetBrains Mono (terminal, code).
+  (Adwaita) stay GNOME's; fonts: IBM Plex Sans (interface, documents,
+  login screen) and JetBrains Mono (terminal, code).
 - **Wallpaper**: the cut X of the logo with a slate glow, light and dark
   (`desktop/wallpaper/*.svg`, drawn at 3840x2160 into
   `/usr/share/backgrounds/xeeonos/*.jxl`, listed in Settings >

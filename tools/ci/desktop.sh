@@ -333,7 +333,7 @@ TIMEOUT=1200 tools/boot-test.sh \
     --expect "TERMINAL-ptyxis" \
     --expect "PTYXIS-PALETTE-'xeeonos'" \
     --expect "PTYXIS-STYLE-'system'" \
-    --expect "XeeonOS Shell: light shell \(overview visible: false\)" \
+    --expect "XeeonOS Shell: login overview done \(overview visible: false\)" \
     out/disk.raw out/serial-desktop.log || rc=$?
 # The screenshots in the log, also when something above failed.
 for shot in greeter desktop window qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark; do

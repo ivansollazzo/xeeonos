@@ -67,8 +67,9 @@ the defaults are in `zz-xeeonos.gschema.override`.
   `/usr/share/gnome-shell/extensions`, on for every user):
   - **XeeonOS Shell** (`desktop/shell`, ours): GNOME's own shell theme,
     untouched (no stylesheet of ours: restyling parts of it left double
-    shadows and hovers); in light mode GNOME's light shell (GNOME shows it
-    only for "prefer-light", Settings writes "default"); an **update**
+    shadows and hovers), so the shell stays dark in light mode, as in
+    GNOME; it closes the login overview when XeeonOS Dock was enabled after
+    the start (GNOME loads extensions asynchronously); an **update**
     icon in the top bar and a tile in the quick settings when XeeonOS
     Updates has an update ready (the tile opens it).
   - **XeeonOS Dock** (`desktop/dock`): Dash to Dock with its own name, UUID

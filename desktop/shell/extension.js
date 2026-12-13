@@ -1,7 +1,8 @@
 // XeeonOS Shell: the look of the XeeonOS desktop (docs/desktop.md).
 //
-// GNOME's own shell theme is kept as it is (no stylesheet of ours): its
-// light version in light mode, its dark version in dark mode.
+// GNOME's own shell, as it is (no stylesheet of ours).
+// - Straight to the desktop after login, also when the dock was enabled
+//   after the start.
 // - XeeonOS updates: an icon in the top bar and a tile in the quick
 //   settings while an update is ready (files written by XeeonOS Updates
 //   and xctl, see docs/update-app.md); the tile opens XeeonOS Updates.
@@ -9,7 +10,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
-import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -44,36 +44,24 @@ function readText(path) {
     }
 }
 
-// --- Light shell in light mode ----------------------------------------------
+// --- Straight to the desktop after login ------------------------------------
 
-// GNOME Shell is dark unless the colour scheme is "prefer-light", while
-// Settings > Appearance > Light writes "default": so in light mode the
-// applications are light and the shell stays dark. XeeonOS has a light
-// shell in light mode (light top bar, dock and menus): the user session
-// prefers light, and "default" counts as light, like for libadwaita. Only
-// the shell's own choice changes, not the user's setting.
-class LightShell {
+// GNOME opens the overview at login. XeeonOS Dock (Dash to Dock) skips it,
+// but only when it is enabled while the shell starts; GNOME loads
+// extensions asynchronously, and when the dock comes after the start the
+// overview stays open (seen in CI on #94). So once the start is over,
+// XeeonOS Shell closes it itself: it waits for any animation, and gives up
+// after ten seconds.
+class LoginOverview {
     constructor() {
-        Main.sessionMode.connectObject('updated', () => this._apply(), this);
-        // Not while the shell starts: a theme reload then rebuilds XeeonOS
-        // Dock, which closes the overview of the login in its own
-        // startup-complete handler. And that handler does not always manage
-        // (a hide() while the overview is still opening is ignored: the
-        // testing build after #92 stayed in the overview, dark). So once the
-        // start is over, XeeonOS Shell closes the overview itself, then
-        // switches; after ten seconds it switches anyway.
         this._timer = 0;
-        // Extensions can also be enabled after the start (GNOME loads them
-        // asynchronously): then XeeonOS Dock missed the start too and
-        // GNOME's login overview is still open, so the same wait.
         if (Main.layoutManager._startingUp)
-            Main.layoutManager.connectObject('startup-complete', () => this._afterStartup(), this);
+            Main.layoutManager.connectObject('startup-complete', () => this._close(), this);
         else
-            this._afterStartup();
+            this._close();
     }
 
-    _afterStartup() {
-        console.log(`XeeonOS Shell: settling (starting up: ${Main.layoutManager._startingUp})`);
+    _close() {
         let waited = 0;
         let last = '';
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
@@ -88,10 +76,9 @@ class LightShell {
             if (o.visible && waited < 10000) {
                 if (!o.animationInProgress) {
                     // Visible but no longer "shown": an earlier hide()
-                    // was swallowed (it only clears the flag while the
-                    // startup keeps the overview up), and every hide()
-                    // after it is ignored. show() sets the flag again
-                    // without animating, so hide() works.
+                    // was swallowed, and every hide() after it is
+                    // ignored. show() sets the flag again without
+                    // animating, so hide() works.
                     if (!o._shown)
                         o.show();
                     o.hide();
@@ -99,31 +86,15 @@ class LightShell {
                 return GLib.SOURCE_CONTINUE;
             }
             this._timer = 0;
-            this._apply();
+            console.log(`XeeonOS Shell: login overview done (overview visible: ${o.visible})`);
             return GLib.SOURCE_REMOVE;
         });
     }
 
-    _apply() {
-        if (Main.layoutManager._startingUp || this._timer)
-            return;
-        if (Main.sessionMode.colorScheme !== 'prefer-dark')
-            return;
-        console.log(`XeeonOS Shell: light shell (overview visible: ${Main.overview.visible})`);
-        Main.sessionMode.colorScheme = 'prefer-light';
-        // Main reloads the theme (and the extensions their stylesheets).
-        St.Settings.get().notify('color-scheme');
-    }
-
     destroy() {
-        Main.sessionMode.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
         if (this._timer)
             GLib.source_remove(this._timer);
-        if (Main.sessionMode.colorScheme === 'prefer-light') {
-            Main.sessionMode.colorScheme = 'prefer-dark';
-            St.Settings.get().notify('color-scheme');
-        }
     }
 }
 
@@ -194,14 +165,14 @@ class UpdateIndicator extends SystemIndicator {
 
 export default class XeeonosShell extends Extension {
     enable() {
-        this._light = new LightShell();
+        this._login = new LoginOverview();
         this._updates = new UpdateIndicator();
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._updates);
     }
 
     disable() {
         this._updates?.destroy();
-        this._light?.destroy();
-        this._updates = this._light = null;
+        this._login?.destroy();
+        this._updates = this._login = null;
     }
 }

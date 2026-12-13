@@ -336,6 +336,8 @@ TIMEOUT=1200 tools/boot-test.sh \
     --expect "MONOFONT-'JetBrains Mono 10'" \
     --expect "FONT-IBMPlexSans-installed" \
     --expect "LOOK-GLASSES-1([^0-9]|$)" \
+    --expect "LOOK-XeeonOS Shell: dock glass shown [0-9]+x[0-9]+\+[0-9]+\+[0-9]+ opacity 255([^ ]|$)" \
+    --expect "LOOK-XeeonOS Shell: dock glass painted" \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on light\)" \
     --expect "LOOK-XeeonOS Shell: top bar solid" \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on dark\)" \

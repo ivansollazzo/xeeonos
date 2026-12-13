@@ -69,7 +69,10 @@
 
 /* Dock: its own background clear, the glass behind it is ours
  * (extension.js DockGlass). */
-#dashtodockContainer #dash .dash-background {
+/* Dash to Dock's built-in theme sets the colour with
+ * #dashtodockContainer.dashtodock #dash .dash-background: one class more
+ * here so ours wins. */
+#dashtodockContainer.dashtodock.xeeonos-glass #dash .dash-background {
   background-color: transparent;
   box-shadow: none;
   border: none;

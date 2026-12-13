@@ -75,7 +75,7 @@ class LightShell {
         // (a hide() while the overview is still opening is ignored: the
         // testing build after #92 stayed in the overview, dark). So once the
         // start is over, XeeonOS Shell closes the overview itself, then
-        // switches; after a few seconds it switches anyway.
+        // switches; after ten seconds it switches anyway.
         this._timer = 0;
         if (Main.layoutManager._startingUp) {
             Main.layoutManager.connectObject('startup-complete', () => this._afterStartup(), this);
@@ -86,12 +86,27 @@ class LightShell {
 
     _afterStartup() {
         let waited = 0;
+        let last = '';
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
             waited += 250;
-            if (Main.overview.animationInProgress && waited < 5000)
-                return GLib.SOURCE_CONTINUE;
-            if (Main.overview.visible && waited < 5000) {
-                Main.overview.hide();
+            const o = Main.overview;
+            // For the journal: how the overview is, each time it changes.
+            const state = `visible ${o.visible}, shown ${o._shown}, ` +
+                `animating ${o.animationInProgress}, state ${o._shownState}`;
+            if (state !== last)
+                console.log(`XeeonOS Shell: overview ${state} (${waited} ms)`);
+            last = state;
+            if (o.visible && waited < 10000) {
+                if (!o.animationInProgress) {
+                    // Visible but no longer "shown": an earlier hide()
+                    // was swallowed (it only clears the flag while the
+                    // startup keeps the overview up), and every hide()
+                    // after it is ignored. show() sets the flag again
+                    // without animating, so hide() works.
+                    if (!o._shown)
+                        o.show();
+                    o.hide();
+                }
                 return GLib.SOURCE_CONTINUE;
             }
             this._timer = 0;

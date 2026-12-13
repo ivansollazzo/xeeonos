@@ -77,14 +77,17 @@ class LightShell {
         // start is over, XeeonOS Shell closes the overview itself, then
         // switches; after ten seconds it switches anyway.
         this._timer = 0;
-        if (Main.layoutManager._startingUp) {
+        // Extensions can also be enabled after the start (GNOME loads them
+        // asynchronously): then XeeonOS Dock missed the start too and
+        // GNOME's login overview is still open, so the same wait.
+        if (Main.layoutManager._startingUp)
             Main.layoutManager.connectObject('startup-complete', () => this._afterStartup(), this);
-        } else {
-            this._apply();
-        }
+        else
+            this._afterStartup();
     }
 
     _afterStartup() {
+        console.log(`XeeonOS Shell: settling (starting up: ${Main.layoutManager._startingUp})`);
         let waited = 0;
         let last = '';
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
@@ -116,7 +119,7 @@ class LightShell {
     }
 
     _apply() {
-        if (Main.layoutManager._startingUp)
+        if (Main.layoutManager._startingUp || this._timer)
             return;
         if (Main.sessionMode.colorScheme !== 'prefer-dark')
             return;

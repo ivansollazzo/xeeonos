@@ -99,6 +99,8 @@ test -x /usr/bin/ptyxis && echo TERMINAL-ptyxis
 # folders Ptyxis knows (its palette key is not documented).
 journalctl -b --no-pager -o cat _UID="$uid" | grep -iE 'xeeonos|extension|dash|appindicator|dynamic' \
     | tail -40 | cut -c1-300 | sed s,^,SHELL-LOG-,
+journalctl -b --no-pager -o short-monotonic _UID="$uid" | grep -E 'XeeonOS Shell|gnome-shell.*(JS|rror)' \
+    | tail -40 | cut -c1-300 | sed s,^,XSHELL-LOG-,
 as_test gsettings list-keys org.gnome.Ptyxis.Profile | tr '\n' ' ' | sed s,^,PTYXIS-KEYS-,; echo
 as_test gsettings get org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/ci/ palette | sed s,^,PTYXIS-PALETTE-,
 as_test gsettings get org.gnome.Ptyxis interface-style | sed s,^,PTYXIS-STYLE-,

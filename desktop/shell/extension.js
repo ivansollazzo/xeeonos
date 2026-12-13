@@ -341,6 +341,21 @@ class DockGlass extends St.DrawingArea {
         const f = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const [x, y] = bg.get_transformed_position();
         const [w, h] = bg.get_transformed_size();
+        // Intellihide slides the dock out of the screen: hide the glass too,
+        // or its shadow peeks out at the screen edge.
+        const monitor = Main.layoutManager.findMonitorForActor(bg);
+        if (monitor && (y >= monitor.y + monitor.height - 1 ||
+                        y + h <= monitor.y + 1 ||
+                        x >= monitor.x + monitor.width - 1 ||
+                        x + w <= monitor.x + 1)) {
+            this.hide();
+            return;
+        }
+        // Always right under the dock, never over it.
+        if (this.get_parent() === Main.uiGroup &&
+            this._container.get_parent() === Main.uiGroup &&
+            this.get_next_sibling() !== this._container)
+            Main.uiGroup.set_child_below_sibling(this, this._container);
         this.set_position(Math.round(x - SHADOW * f), Math.round(y - SHADOW * f));
         this.set_size(Math.round(w + 2 * SHADOW * f), Math.round(h + (2 * SHADOW + SHADOW_Y) * f));
         this.opacity = this._container.opacity;
@@ -458,11 +473,27 @@ class DockGlasses {
     }
 
     _find() {
+        // Adding a glass adds a child to uiGroup, which calls us again: the
+        // glass must be known before it is created (26.12 PR #96 stacked
+        // ~200 glasses over the dock and hid its icons).
+        if (this._finding)
+            return;
+        this._finding = true;
+        try {
+            this._findDocks();
+        } finally {
+            this._finding = false;
+        }
+        console.log(`XeeonOS Shell: dock glasses ${this._glasses.size}`);
+    }
+
+    _findDocks() {
         for (const actor of Main.uiGroup.get_children()) {
             if (actor.name !== 'dashtodockContainer' || this._glasses.has(actor))
                 continue;
             if (!actor.dash?._background)
                 continue;
+            this._glasses.set(actor, null);
             const glass = new DockGlass(this._wallpaper, actor);
             this._glasses.set(actor, glass);
             actor.connectObject('destroy', () => {
@@ -474,14 +505,14 @@ class DockGlasses {
 
     wallpaperChanged() {
         for (const glass of this._glasses.values())
-            glass.wallpaperChanged();
+            glass?.wallpaperChanged();
     }
 
     destroy() {
         Main.uiGroup.disconnectObject(this);
         for (const [actor, glass] of this._glasses) {
             actor.disconnectObject(this);
-            glass.destroy();
+            glass?.destroy();
         }
         this._glasses.clear();
     }

@@ -65,13 +65,26 @@ the defaults are in `zz-xeeonos.gschema.override`.
   to `~/.local/share/org.gnome.Ptyxis/palettes`, default of new profiles).
 - **GNOME Shell extensions** (system ones, in
   `/usr/share/gnome-shell/extensions`, on for every user):
-  - **XeeonOS Shell** (`desktop/shell`, ours): GNOME's own shell theme,
-    untouched (no stylesheet of ours: restyling parts of it left double
-    shadows and hovers), so the shell stays dark in light mode, as in
-    GNOME; it closes the login overview when XeeonOS Dock was enabled after
-    the start (GNOME loads extensions asynchronously); an **update**
-    icon in the top bar and a tile in the quick settings when XeeonOS
-    Updates has an update ready (the tile opens it).
+  - **XeeonOS Shell** (`desktop/shell`, ours): GNOME's own shell theme
+    (dark, also in light mode, as in GNOME) with two touches, the only
+    things its `stylesheet.css` styles:
+    - the **top bar clear** over the wallpaper, text and icons dark or
+      white by the brightness of the wallpaper under it, with a soft shadow;
+      GNOME's black bar as soon as a window touches it (maximized or moved
+      under it) and in the overview;
+    - the **dock as dark glass**: behind XeeonOS Dock, a drawing of ours
+      (soft shadow, and inside the dock's rounded corners the wallpaper
+      blurred under a dark tint). The blur is a 64-pixel copy of the
+      wallpaper (cached in `~/.cache/xeeonos-shell`) stretched, so nothing
+      is blurred again while the desktop is in use. It is drawn outside
+      the dock, which would clip a shadow of its own, and clipped with
+      Cairo, because St draws a background picture as a rectangle even
+      under rounded corners.
+
+    It also closes the login overview when XeeonOS Dock was enabled after
+    the start (GNOME loads extensions asynchronously), and shows an
+    **update** icon in the top bar and a tile in the quick settings when
+    XeeonOS Updates has an update ready (the tile opens it).
   - **XeeonOS Dock** (`desktop/dock`): Dash to Dock with its own name, UUID
     (`xeeonos-dock@xeeonos.github.io`) and settings schema
     (`org.gnome.shell.extensions.xeeonos-dock`), made by `fork.sh` from the

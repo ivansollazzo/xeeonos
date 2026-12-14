@@ -9,29 +9,20 @@
   box-shadow: none;
 }
 
-/* Text and icons: a soft shadow like the dock's. */
+/* Text and icons: the inner layer of GNOME's window shadow (libadwaita
+ * window.csd: 0 0 5px 2px rgba(0,0,0,.10)); St takes one shadow only. */
 #panel.xeeonos-clear .panel-button {
-  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.38);
-  icon-shadow: 0 2px 3px rgba(0, 0, 0, 0.38);
-}
-
-#panel.xeeonos-clear.xeeonos-on-dark .panel-button {
-  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
-  icon-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 0 5px 2px rgba(0, 0, 0, 0.1);
 }
 
 /* St inherits text-shadow but not icon-shadow: the icons (status icons,
  * AppIndicator icons) need it on the icon itself. */
 #panel.xeeonos-clear .panel-button StIcon {
-  icon-shadow: 0 2px 3px rgba(0, 0, 0, 0.38);
-}
-
-#panel.xeeonos-clear.xeeonos-on-dark .panel-button StIcon {
-  icon-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+  icon-shadow: 0 0 5px 2px rgba(0, 0, 0, 0.1);
 }
 
 #panel.xeeonos-clear .panel-button#panelActivities .workspace-dot {
-  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 0 5px 2px rgba(0, 0, 0, 0.1);
 }
 
 /* Over a light wallpaper: dark text and icons, dark fills. */

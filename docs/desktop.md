@@ -69,11 +69,14 @@ the defaults are in `zz-xeeonos.gschema.override`.
     (dark, also in light mode, as in GNOME) with two touches, the only
     things its `stylesheet.css` styles:
     - the **top bar clear** over the wallpaper, text and icons dark or
-      white by the brightness of the wallpaper under it, with a soft shadow;
+      white by the brightness of the wallpaper under it, with the inner
+      layer of GNOME's window shadow (`0 0 5px 2px` at 10%: St takes one
+      shadow per element);
       GNOME's black bar as soon as a window touches it (maximized or moved
       under it) and in the overview;
     - the **dock as dark glass**: behind XeeonOS Dock, a drawing of ours
-      (soft shadow, and inside the dock's rounded corners the wallpaper
+      (GNOME's window shadow, the same three layers as libadwaita's
+      `window.csd`, and inside the dock's rounded corners the wallpaper
       blurred under a dark tint). The blur is a 64-pixel copy of the
       wallpaper (cached in `~/.cache/xeeonos-shell`) stretched, so nothing
       is blurred again while the desktop is in use. It is drawn outside

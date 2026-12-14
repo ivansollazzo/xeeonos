@@ -301,10 +301,24 @@ class TopBar {
 // picture is drawn as a rectangle behind rounded corners (the grey square of
 // 26.12-testing.318). The dock's own background is transparent
 // (stylesheet.css).
-const SHADOW = 18;             // room around the dock for the shadow, px
-const SHADOW_Y = 6;            // the shadow falls a little lower
-const SHADOW_ALPHA = 0.30;
+//
+// The shadow is GNOME's own window shadow (libadwaita window.csd):
+//   box-shadow: 0 0 14px 5px rgba(0,0,0,.15), 0 0 5px 2px rgba(0,0,0,.10),
+//               0 0 0 1px rgba(0,0,0,.05);
+// each layer [blur, spread, alpha], CSS blur = 2 sigma of a Gaussian.
+const SHADOW_LAYERS = [[14, 5, 0.15], [5, 2, 0.10], [0, 1, 0.05]];
+const SHADOW = 27;             // room around the dock: 5 + 1.5 * 14, rounded up
+const SHADOW_Y = 0;            // centred, like the windows' shadow
 const TINT = [36 / 255, 36 / 255, 40 / 255, 0.62];
+
+// P(X > z) for a standard normal X (Abramowitz-Stegun 7.1.26 erf).
+function gaussianTail(z) {
+    const x = Math.abs(z) / Math.SQRT2;
+    const t = 1 / (1 + 0.3275911 * x);
+    const erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t -
+        0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+    return z >= 0 ? (1 - erf) / 2 : (1 + erf) / 2;
+}
 
 const DockGlass = GObject.registerClass(
 class DockGlass extends St.DrawingArea {
@@ -415,14 +429,27 @@ class DockGlass extends St.DrawingArea {
         const w = W - 2 * s, h = H - 2 * s - sy;
         const r = this._background.get_theme_node().get_border_radius(St.Corner.TOPLEFT) || 24 * f;
 
-        // The shadow: rounded rectangles growing and fading, a soft blur.
-        const steps = 12;
-        for (let i = steps; i >= 1; i--) {
-            const grow = (i / steps) * s;
-            cr.setSourceRGBA(0, 0, 0, SHADOW_ALPHA / steps * 1.6 * (1 - i / (steps + 1)));
-            this._rounded(cr, s - grow * 0.6, s + sy - grow * 0.4, w + grow * 1.2, h + grow * 0.8, r + grow * 0.6);
+        // The shadow, ring by ring outside the dock (the glass is see-through,
+        // so nothing is drawn under it): at distance d from the dock's edge a
+        // layer covers alpha * P(blurred edge beyond d), the Gaussian tail.
+        cr.setFillRule(Cairo.FillRule.EVEN_ODD);
+        for (let d = 0; d < s; d += 1) {
+            let clear = 1;
+            for (const [blur, spread, alpha] of SHADOW_LAYERS) {
+                const sigma = blur / 2 * f;
+                const x = d + 0.5 - spread * f;
+                const cover = sigma > 0 ? gaussianTail(x / sigma) : (x < 0 ? 1 : 0);
+                clear *= 1 - alpha * cover;
+            }
+            const a = 1 - clear;
+            if (a < 0.002)
+                break;
+            cr.setSourceRGBA(0, 0, 0, a);
+            this._rounded(cr, s - d - 1, s + sy - d - 1, w + 2 * (d + 1), h + 2 * (d + 1), r + d + 1);
+            this._rounded(cr, s - d, s + sy - d, w + 2 * d, h + 2 * d, r + d);
             cr.fill();
         }
+        cr.setFillRule(Cairo.FillRule.WINDING);
 
         // The glass: the stretched wallpaper as it lies under the dock,
         // then the tint, clipped to the dock's shape.

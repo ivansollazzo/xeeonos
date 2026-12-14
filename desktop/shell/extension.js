@@ -8,6 +8,9 @@
 //   as a window touches it;
 // - the dock as dark glass: the wallpaper blurred behind it under the
 //   bar's dark veil, always (also over a light wallpaper), a soft shadow.
+// - the menus (quick settings, calendar, every popup menu) as dark glass
+//   when only the wallpaper is under them, GNOME's own menu over a window;
+// - the overview and the app grid over the blurred, darkened wallpaper.
 // - Straight to the desktop after login, also when the dock was enabled
 //   after the start.
 // - XeeonOS updates: an icon in the top bar and a tile in the quick
@@ -23,7 +26,8 @@ import Meta from 'gi://Meta';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {PopupMenu} from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {QuickToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
 const STATE_DIR = '/var/lib/xeeonos';
@@ -488,6 +492,17 @@ function gaussianTail(z) {
     return z >= 0 ? (1 - erf) / 2 : (1 + erf) / 2;
 }
 
+// A rounded rectangle as a Cairo path.
+function roundedPath(cr, x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    cr.newSubPath();
+    cr.arc(x + w - r, y + r, r, -Math.PI / 2, 0);
+    cr.arc(x + w - r, y + h - r, r, 0, Math.PI / 2);
+    cr.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI);
+    cr.arc(x + r, y + r, r, Math.PI, 3 * Math.PI / 2);
+    cr.closePath();
+}
+
 const DockGlass = GObject.registerClass(
 class DockGlass extends St.DrawingArea {
     constructor(wallpaper, container) {
@@ -564,13 +579,7 @@ class DockGlass extends St.DrawingArea {
     }
 
     _rounded(cr, x, y, w, h, r) {
-        r = Math.min(r, w / 2, h / 2);
-        cr.newSubPath();
-        cr.arc(x + w - r, y + r, r, -Math.PI / 2, 0);
-        cr.arc(x + w - r, y + h - r, r, 0, Math.PI / 2);
-        cr.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI);
-        cr.arc(x + r, y + r, r, Math.PI, 3 * Math.PI / 2);
-        cr.closePath();
+        roundedPath(cr, x, y, w, h, r);
     }
 
     vfunc_repaint() {
@@ -708,6 +717,222 @@ class DockGlasses {
     }
 }
 
+// --- Menus: dark glass over the bare desktop ----------------------------
+
+// Every popup menu of the shell (quick settings, calendar, the bar's and the
+// dock's menus, the desktop's right-click menu) gets, behind its content,
+// the wallpaper blurred under a dark veil, but only when nothing but the
+// wallpaper is under it: over a window or in the overview a glass would
+// show the wallpaper through the window, so there the menu keeps GNOME's
+// own colour (as the bar turns black under a window).
+//
+// The glass is drawn on the menu's BoxPointer border area (an
+// St.DrawingArea that GNOME puts under the content and draws nothing on in
+// its theme), clipped to the content's rounded corners: no actor of ours to
+// keep in step with the menu's animations, and no picture drawn as a
+// rectangle behind rounded corners. The content's own background is made
+// transparent (class xeeonos-glass, stylesheet.css), and its opaque cards
+// and buttons translucent; behind them we paint either the glass or
+// GNOME's own colour, read from the theme before our class is added.
+const MENU_VEIL = [0, 0, 0, 0.70];
+
+class MenuGlass {
+    constructor(wallpaper) {
+        this._wallpaper = wallpaper;
+        this._menus = new Set();
+        this._injections = new InjectionManager();
+        const glass = this;
+        this._injections.overrideMethod(PopupMenu.prototype, 'open', open => function (...args) {
+            const result = open.call(this, ...args);
+            try {
+                glass._attach(this);
+            } catch (e) {
+                console.warn(`XeeonOS Shell: menu glass: ${e.message}`);
+            }
+            return result;
+        });
+    }
+
+    _attach(menu) {
+        const border = menu._boxPointer?._border;
+        if (!border || !menu.box)
+            return;
+        if (!this._menus.has(menu)) {
+            this._menus.add(menu);
+            const node = menu.box.get_theme_node();
+            menu._xeeonosSolid = node.get_background_color();
+            menu.box.add_style_class_name('xeeonos-glass');
+            border.connectObject('repaint', () => this._paint(menu, border), this);
+            menu.connectObject('destroy', () => this._forget(menu), this);
+        }
+        border.queue_repaint();
+    }
+
+    _forget(menu) {
+        menu._boxPointer?._border?.disconnectObject(this);
+        menu.disconnectObject(this);
+        menu.box?.remove_style_class_name('xeeonos-glass');
+        delete menu._xeeonosSolid;
+        this._menus.delete(menu);
+    }
+
+    // Position of `actor` inside `ancestor`, from the allocations only: the
+    // menu's opening animation (translation, scale) does not move the glass.
+    _offset(actor, ancestor) {
+        let x = 0, y = 0;
+        for (let a = actor; a && a !== ancestor; a = a.get_parent()) {
+            const box = a.get_allocation_box();
+            x += box.x1;
+            y += box.y1;
+        }
+        return [x, y];
+    }
+
+    // True when nothing but the wallpaper is under the rectangle.
+    _bare(x, y, w, h) {
+        if (Main.overview.visible || Main.sessionMode.isLocked || Main.sessionMode.isGreeter)
+            return false;
+        const workspace = global.workspace_manager.get_active_workspace();
+        return !workspace.list_windows().some(win => {
+            if (!win.showing_on_its_workspace() || win.minimized ||
+                win.get_window_type() === Meta.WindowType.DESKTOP)
+                return false;
+            const r = win.get_frame_rect();
+            return r.x < x + w && r.x + r.width > x && r.y < y + h && r.y + r.height > y;
+        });
+    }
+
+    _paint(menu, border) {
+        const cr = border.get_context();
+        try {
+            const box = menu.box;
+            const W = border.width, H = border.height;
+            const [width] = border.get_surface_size();
+            if (W <= 0 || H <= 0 || !box.has_allocation())
+                return;
+            // GNOME's own drawing left its translation: start over.
+            cr.identityMatrix();
+            cr.scale(width / W, width / W);
+            const boxPointer = menu._boxPointer;
+            const [bx, by] = this._offset(box, boxPointer);
+            const [ox, oy] = this._offset(border, boxPointer);
+            const [sx, sy] = this._offset(box, global.stage);
+            const x = bx - ox, y = by - oy, w = box.width, h = box.height;
+            const r = box.get_theme_node().get_border_radius(St.Corner.TOPLEFT);
+            const monitor = Main.layoutManager.monitors.find(m =>
+                sx + w / 2 >= m.x && sx + w / 2 < m.x + m.width &&
+                sy + h / 2 >= m.y && sy + h / 2 < m.y + m.height) ??
+                Main.layoutManager.primaryMonitor;
+            const bare = this._bare(sx, sy, w, h);
+            cr.save();
+            roundedPath(cr, x, y, w, h, r);
+            cr.clip();
+            let glass = false;
+            if (bare) {
+                cr.pushGroup();
+                glass = this._wallpaper.paint(cr, monitor, sx - x, sy - y);
+                cr.popGroupToSource();
+                if (glass) {
+                    cr.paint();
+                    cr.setSourceRGBA(...MENU_VEIL);
+                    cr.paint();
+                }
+            }
+            if (!glass) {
+                const c = menu._xeeonosSolid;
+                cr.setSourceRGBA(c.red / 255, c.green / 255, c.blue / 255, c.alpha / 255);
+                cr.paint();
+            }
+            cr.restore();
+            const state = glass ? 'glass' : 'solid';
+            if (menu._xeeonosState !== state) {
+                menu._xeeonosState = state;
+                console.log(`XeeonOS Shell: menu ${state} (${box.style_class})`);
+            }
+        } finally {
+            cr.$dispose();
+        }
+    }
+
+    wallpaperChanged() {
+        for (const menu of this._menus)
+            menu._boxPointer?._border?.queue_repaint();
+    }
+
+    destroy() {
+        this._injections.clear();
+        for (const menu of [...this._menus])
+            this._forget(menu);
+    }
+}
+
+// --- Overview and app grid: over the blurred, darkened wallpaper -----------
+
+// GNOME paints the overview (window picker and app grid) on a flat dark
+// grey (#overviewGroup). XeeonOS paints there the wallpaper blurred (the
+// small copy stretched over each monitor) under a dark veil, once per
+// wallpaper: the overview covers the whole screen, so nothing else would
+// show through it anyway.
+const OVERVIEW_VEIL = [0, 0, 0, 0.75];
+
+const OverviewGlass = GObject.registerClass(
+class OverviewGlass extends St.DrawingArea {
+    constructor(wallpaper) {
+        super({name: 'xeeonosOverviewGlass', reactive: false});
+        this._wallpaper = wallpaper;
+        const group = Main.layoutManager.overviewGroup;
+        group.insert_child_at_index(this, 0);
+        group.add_style_class_name('xeeonos-glass');
+        Main.layoutManager.connectObject('monitors-changed', () => this._resize(), this);
+        this._resize();
+        console.log('XeeonOS Shell: overview glass on');
+    }
+
+    _resize() {
+        this.set_position(0, 0);
+        this.set_size(global.stage.width, global.stage.height);
+        this.queue_repaint();
+    }
+
+    wallpaperChanged() {
+        this.queue_repaint();
+    }
+
+    vfunc_repaint() {
+        const cr = this.get_context();
+        const [width] = this.get_surface_size();
+        const W = this.width, H = this.height;
+        if (W <= 0 || H <= 0) {
+            cr.$dispose();
+            return;
+        }
+        cr.scale(width / W, width / W);
+        let painted = 0;
+        for (const m of Main.layoutManager.monitors) {
+            cr.save();
+            cr.rectangle(m.x, m.y, m.width, m.height);
+            cr.clip();
+            if (this._wallpaper.paint(cr, m, 0, 0)) {
+                painted++;
+                cr.setSourceRGBA(...OVERVIEW_VEIL);
+            } else {
+                // No wallpaper: GNOME's own colour.
+                cr.setSourceRGBA(0x22 / 255, 0x22 / 255, 0x26 / 255, 1);
+            }
+            cr.paint();
+            cr.restore();
+        }
+        cr.$dispose();
+        console.log(`XeeonOS Shell: overview glass painted ${W}x${H} (${painted} monitors with wallpaper)`);
+    }
+
+    destroy() {
+        Main.layoutManager.disconnectObject(this);
+        Main.layoutManager.overviewGroup.remove_style_class_name('xeeonos-glass');
+        super.destroy();
+    }
+});
+
 // --- XeeonOS updates -------------------------------------------------------
 
 const UpdateToggle = GObject.registerClass(
@@ -779,9 +1004,13 @@ export default class XeeonosShell extends Extension {
         this._wallpaper = new SmallWallpaper(cache, () => {
             this._bar?.update(true);
             this._glasses?.wallpaperChanged();
+            this._menus?.wallpaperChanged();
+            this._overview?.wallpaperChanged();
         });
         this._bar = new TopBar(this._wallpaper);
         this._glasses = new DockGlasses(this._wallpaper);
+        this._menus = new MenuGlass(this._wallpaper);
+        this._overview = new OverviewGlass(this._wallpaper);
         this._login = new LoginOverview();
         this._updates = new UpdateIndicator();
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._updates);
@@ -790,9 +1019,12 @@ export default class XeeonosShell extends Extension {
     disable() {
         this._updates?.destroy();
         this._login?.destroy();
+        this._overview?.destroy();
+        this._menus?.destroy();
         this._glasses?.destroy();
         this._bar?.destroy();
         this._wallpaper?.destroy();
-        this._updates = this._login = this._glasses = this._bar = this._wallpaper = null;
+        this._updates = this._login = this._overview = this._menus = this._glasses = this._bar =
+            this._wallpaper = null;
     }
 }

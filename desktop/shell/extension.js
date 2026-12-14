@@ -6,8 +6,8 @@
 //   light wallpaper, dark veil and white text otherwise (one threshold on
 //   the brightness of the strip under the bar); GNOME's black bar as soon
 //   as a window touches it;
-// - the dock as glass that follows the bar: the wallpaper blurred behind
-//   it under the same veil, light or dark, and a soft shadow.
+// - the dock as dark glass: the wallpaper blurred behind it under the
+//   bar's dark veil, always (also over a light wallpaper), a soft shadow.
 // - Straight to the desktop after login, also when the dock was enabled
 //   after the start.
 // - XeeonOS updates: an icon in the top bar and a tile in the quick
@@ -255,7 +255,7 @@ class SmallWallpaper {
 
 // --- Top bar: clear over the wallpaper, black under a window -------------
 
-// One rule for the bar and the dock, whatever the light/dark mode: the mean
+// One rule for the bar, whatever the light/dark mode: the mean
 // linear luminance of the (blurred) wallpaper under the bar. Above LIGHT:
 // light veil and dark text and icons; below: dark veil and white.
 const LIGHT = 0.5;
@@ -344,9 +344,8 @@ class BarVeil extends St.DrawingArea {
 // a window touches it (a maximized window, or one moved under it) and in
 // the overview, it is GNOME's own bar again, and the veil goes.
 class TopBar {
-    constructor(wallpaper, onLook) {
+    constructor(wallpaper) {
         this._wallpaper = wallpaper;
-        this._onLook = onLook;   // called with true (light) or false (dark)
         this._state = '';
         this.light = null;
         this._veil = new BarVeil(wallpaper);
@@ -412,7 +411,6 @@ class TopBar {
         if (light !== this.light) {
             this.light = light;
             console.log(`XeeonOS Shell: look ${light ? 'light' : 'dark'} (luminance ${lum.toFixed(3)})`);
-            this._onLook(light);
             again = true;
         }
         let state = 'solid';
@@ -460,14 +458,13 @@ class TopBar {
     }
 }
 
-// --- Dock: glass with a shadow, light or dark like the bar -----------------
+// --- Dock: dark glass with a shadow -----------------------------------------
 
 // Behind XeeonOS Dock (a Dash to Dock), a drawing of our own: a soft shadow
 // and, clipped to the dock's rounded corners, the small wallpaper stretched
-// (blurred) under the bar's veil, light or dark as the bar decides (dark in
-// the overview, whose background is always dark). Over the light glass the
-// app grid icon and the running dots are dark and the icons get the bar's
-// shadow, stronger (stylesheet.css, class xeeonos-glass-light). It lives in the shell's top layer just below
+// (blurred) under the bar's dark veil. Always dark, whatever the wallpaper:
+// GNOME's white app icons (Settings, Software) stay readable, and it is the
+// same in the overview. It lives in the shell's top layer just below
 // the dock and follows the dock's background, so nothing of it is clipped by
 // the dock (the shadow drawn by the dock itself was cut at its edges) and no
 // picture is drawn as a rectangle behind rounded corners (the grey square of
@@ -493,13 +490,11 @@ function gaussianTail(z) {
 
 const DockGlass = GObject.registerClass(
 class DockGlass extends St.DrawingArea {
-    constructor(wallpaper, container, light) {
+    constructor(wallpaper, container) {
         super({name: 'xeeonosDockGlass', reactive: false});
         this._wallpaper = wallpaper;
         this._container = container;
         this._background = container.dash._background;
-        this._lookLight = light;
-        this._light = null;
         Main.uiGroup.insert_child_below(this, container);
         // Clears the dock's own background (stylesheet.css): the class
         // makes our rule beat Dash to Dock's built-in theme.
@@ -516,11 +511,6 @@ class DockGlass extends St.DrawingArea {
                 this);
         }
         this._background.connectObject('destroy', () => this.destroy(), this);
-        Main.overview.connectObject(
-            'showing', () => this._applyLook(),
-            'hidden', () => this._applyLook(),
-            this);
-        this._applyLook();
         this._sync();
         console.log('XeeonOS Shell: dock glass on');
     }
@@ -567,25 +557,6 @@ class DockGlass extends St.DrawingArea {
         const below = this.get_next_sibling() === this._container;
         this._state(`shown ${Math.round(w)}x${Math.round(h)}+${Math.round(x)}+${Math.round(y)}` +
             ` opacity ${this.opacity}${below ? '' : ' NOT under the dock'}`);
-    }
-
-    // The bar's look changed (true: light).
-    setLook(light) {
-        this._lookLight = light;
-        this._applyLook();
-    }
-
-    _applyLook() {
-        const light = Boolean(this._lookLight) && !Main.overview.visible;
-        if (light === this._light)
-            return;
-        this._light = light;
-        if (light)
-            this._container.add_style_class_name('xeeonos-glass-light');
-        else
-            this._container.remove_style_class_name('xeeonos-glass-light');
-        console.log(`XeeonOS Shell: dock glass ${light ? 'light' : 'dark'}`);
-        this.queue_repaint();
     }
 
     wallpaperChanged() {
@@ -654,16 +625,12 @@ class DockGlass extends St.DrawingArea {
             ax + W / 2 >= m.x && ax + W / 2 < m.x + m.width && ay >= m.y && ay < m.y + m.height) ??
             Main.layoutManager.primaryMonitor;
         this._wallpaper.paint(cr, monitor, ax, ay);
-        cr.setSourceRGBA(...(this._light ? VEIL_LIGHT : VEIL_DARK));
+        cr.setSourceRGBA(...VEIL_DARK);
         cr.paint();
         cr.restore();
 
-        // A thin edge, like GNOME's popovers: light on the dark glass,
-        // dark on the light one.
-        if (this._light)
-            cr.setSourceRGBA(0, 0, 0, 0.06);
-        else
-            cr.setSourceRGBA(1, 1, 1, 0.06);
+        // A thin light edge, like GNOME's popovers in dark.
+        cr.setSourceRGBA(1, 1, 1, 0.06);
         cr.setLineWidth(f);
         this._rounded(cr, s + f / 2, s + f / 2, w - f, h - f, r - f / 2);
         cr.stroke();
@@ -674,9 +641,7 @@ class DockGlass extends St.DrawingArea {
         for (let a = this._background; a && a !== Main.uiGroup; a = a.get_parent())
             a.disconnectObject(this);
         this._background.disconnectObject(this);
-        Main.overview.disconnectObject(this);
         this._container.remove_style_class_name('xeeonos-glass');
-        this._container.remove_style_class_name('xeeonos-glass-light');
         super.destroy();
     }
 });
@@ -684,9 +649,8 @@ class DockGlass extends St.DrawingArea {
 // Finds XeeonOS Dock (also when it comes after us or is rebuilt) and keeps
 // one glass behind each.
 class DockGlasses {
-    constructor(wallpaper, light) {
+    constructor(wallpaper) {
         this._wallpaper = wallpaper;
-        this._light = light;
         this._glasses = new Map(); // container -> DockGlass
         Main.uiGroup.connectObject(
             'child-added', () => this._find(),
@@ -720,7 +684,7 @@ class DockGlasses {
             if (!actor.dash?._background)
                 continue;
             this._glasses.set(actor, null);
-            const glass = new DockGlass(this._wallpaper, actor, this._light);
+            const glass = new DockGlass(this._wallpaper, actor);
             this._glasses.set(actor, glass);
             actor.connectObject('destroy', () => {
                 this._glasses.get(actor)?.destroy();
@@ -732,12 +696,6 @@ class DockGlasses {
     wallpaperChanged() {
         for (const glass of this._glasses.values())
             glass?.wallpaperChanged();
-    }
-
-    setLook(light) {
-        this._light = light;
-        for (const glass of this._glasses.values())
-            glass?.setLook(light);
     }
 
     destroy() {
@@ -822,8 +780,8 @@ export default class XeeonosShell extends Extension {
             this._bar?.update(true);
             this._glasses?.wallpaperChanged();
         });
-        this._bar = new TopBar(this._wallpaper, light => this._glasses?.setLook(light));
-        this._glasses = new DockGlasses(this._wallpaper, this._bar.light);
+        this._bar = new TopBar(this._wallpaper);
+        this._glasses = new DockGlasses(this._wallpaper);
         this._login = new LoginOverview();
         this._updates = new UpdateIndicator();
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._updates);

@@ -344,8 +344,6 @@ TIMEOUT=1200 tools/boot-test.sh \
     --expect "LOOK-XeeonOS Shell: look light \(luminance 0\.[5-9]" \
     --expect "LOOK-XeeonOS Shell: look dark \(luminance 0\.[0-4]" \
     --expect "LOOK-XeeonOS Shell: bar veil painted [0-9]+x[0-9]+" \
-    --expect "LOOK-XeeonOS Shell: dock glass light" \
-    --expect "LOOK-XeeonOS Shell: dock glass dark" \
     --expect "FONT-JetBrainsMono-installed" \
     --expect "TERMINAL-ptyxis" \
     --expect "PTYXIS-PALETTE-'xeeonos'" \

@@ -78,27 +78,3 @@
   box-shadow: none;
   border: none;
 }
-
-/* Over the light glass (the bar's light look, extension.js DockGlass):
- * the app grid icon and the running dots dark, the hover fill dark, and
- * the icons with the bar's shadow, stronger (white icons such as Settings
- * and Software would fade into the glass). */
-#dashtodockContainer.xeeonos-glass-light .show-apps,
-#dashtodockContainer.xeeonos-glass-light .show-apps StIcon {
-  color: #18181b;
-}
-
-#dashtodockContainer.xeeonos-glass-light .app-grid-running-dot,
-#dashtodockContainer.xeeonos-glass-light .app-well-app-running-dot {
-  background-color: #18181b;
-}
-
-#dashtodockContainer.xeeonos-glass-light .overview-tile:hover .overview-icon,
-#dashtodockContainer.xeeonos-glass-light .overview-tile.focused .overview-icon,
-#dashtodockContainer.xeeonos-glass-light .show-apps:hover .overview-icon {
-  background-color: rgba(24, 24, 27, 0.1);
-}
-
-#dashtodockContainer.xeeonos-glass-light .overview-icon StIcon {
-  icon-shadow: 0 0 5px 2px rgba(0, 0, 0, 0.25);
-}

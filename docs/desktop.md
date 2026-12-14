@@ -78,13 +78,11 @@ the defaults are in `zz-xeeonos.gschema.override`.
       layer of GNOME's window shadow (`0 0 5px 2px` at 10%: St takes one
       shadow per element). GNOME's black bar, without veil, as soon as a
       window touches it (maximized or moved under it) and in the overview;
-    - the **dock as glass that follows the bar**: behind XeeonOS Dock, a
-      drawing of ours (GNOME's window shadow, the same three layers as
-      libadwaita's `window.csd`, and inside the dock's rounded corners the
-      wallpaper blurred under the bar's veil, light or dark as the bar;
-      always dark in the overview, whose background is dark). Over the
-      light glass the app grid icon and the running dots are dark and the
-      icons get a stronger shadow (`0 0 5px 2px` at 25%). The blur of both
+    - the **dock as dark glass**: behind XeeonOS Dock, a drawing of ours
+      (GNOME's window shadow, the same three layers as libadwaita's
+      `window.csd`, and inside the dock's rounded corners the wallpaper
+      blurred under the bar's dark veil), always dark whatever the
+      wallpaper, so GNOME's white app icons stay readable. The blur of both
       is a 64-pixel copy of the wallpaper (cached in
       `~/.cache/xeeonos-shell`) stretched, so nothing is blurred again
       while the desktop is in use. The glass is drawn outside the dock,

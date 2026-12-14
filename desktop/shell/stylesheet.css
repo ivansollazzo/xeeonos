@@ -20,6 +20,16 @@
   icon-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
 }
 
+/* St inherits text-shadow but not icon-shadow: the icons (status icons,
+ * AppIndicator icons) need it on the icon itself. */
+#panel.xeeonos-clear .panel-button StIcon {
+  icon-shadow: 0 2px 3px rgba(0, 0, 0, 0.38);
+}
+
+#panel.xeeonos-clear.xeeonos-on-dark .panel-button StIcon {
+  icon-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+}
+
 #panel.xeeonos-clear .panel-button#panelActivities .workspace-dot {
   box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
 }
@@ -69,7 +79,10 @@
 
 /* Dock: its own background clear, the glass behind it is ours
  * (extension.js DockGlass). */
-#dashtodockContainer #dash .dash-background {
+/* Dash to Dock's built-in theme sets the colour with
+ * #dashtodockContainer.dashtodock #dash .dash-background: one class more
+ * here so ours wins. */
+#dashtodockContainer.dashtodock.xeeonos-glass #dash .dash-background {
   background-color: transparent;
   box-shadow: none;
   border: none;

@@ -316,6 +316,9 @@ class DockGlass extends St.DrawingArea {
         this._surface = null;
         this._surfacePath = null;
         Main.uiGroup.insert_child_below(this, container);
+        // Clears the dock's own background (stylesheet.css): the class
+        // makes our rule beat Dash to Dock's built-in theme.
+        container.add_style_class_name('xeeonos-glass');
         // Every actor between the dock's background and the shell's top
         // layer: the dock moves by moving them (intellihide slides it).
         for (let a = this._background; a && a !== Main.uiGroup; a = a.get_parent()) {
@@ -332,24 +335,53 @@ class DockGlass extends St.DrawingArea {
         console.log('XeeonOS Shell: dock glass on');
     }
 
+    // One journal line each time the glass changes state (CI reads them).
+    _state(state) {
+        if (state === this._lastState)
+            return;
+        this._lastState = state;
+        console.log(`XeeonOS Shell: dock glass ${state}`);
+    }
+
     _sync() {
         const bg = this._background;
         if (!bg.mapped || !bg.get_stage()) {
             this.hide();
+            this._state('hidden (dock not mapped)');
             return;
         }
         const f = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const [x, y] = bg.get_transformed_position();
         const [w, h] = bg.get_transformed_size();
+        // Intellihide slides the dock out of the screen: hide the glass too,
+        // or its shadow peeks out at the screen edge.
+        const monitor = Main.layoutManager.findMonitorForActor(bg);
+        if (monitor && (y >= monitor.y + monitor.height - 1 ||
+                        y + h <= monitor.y + 1 ||
+                        x >= monitor.x + monitor.width - 1 ||
+                        x + w <= monitor.x + 1)) {
+            this.hide();
+            this._state('hidden (dock off screen)');
+            return;
+        }
+        // Always right under the dock, never over it.
+        if (this.get_parent() === Main.uiGroup &&
+            this._container.get_parent() === Main.uiGroup &&
+            this.get_next_sibling() !== this._container)
+            Main.uiGroup.set_child_below_sibling(this, this._container);
         this.set_position(Math.round(x - SHADOW * f), Math.round(y - SHADOW * f));
         this.set_size(Math.round(w + 2 * SHADOW * f), Math.round(h + (2 * SHADOW + SHADOW_Y) * f));
         this.opacity = this._container.opacity;
         this.show();
         this.queue_repaint();
+        const below = this.get_next_sibling() === this._container;
+        this._state(`shown ${Math.round(w)}x${Math.round(h)}+${Math.round(x)}+${Math.round(y)}` +
+            ` opacity ${this.opacity}${below ? '' : ' NOT under the dock'}`);
     }
 
     wallpaperChanged() {
         this._surface = null;
+        this._surfacePath = null;
         this.queue_repaint();
     }
 
@@ -370,6 +402,10 @@ class DockGlass extends St.DrawingArea {
         const f = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const [width] = this.get_surface_size();
         const W = this.width, H = this.height;
+        if (!this._painted) {
+            this._painted = true;
+            console.log(`XeeonOS Shell: dock glass painted ${W}x${H} (surface ${width})`);
+        }
         if (W <= 0 || H <= 0) {
             cr.$dispose();
             return;
@@ -439,6 +475,7 @@ class DockGlass extends St.DrawingArea {
         for (let a = this._background; a && a !== Main.uiGroup; a = a.get_parent())
             a.disconnectObject(this);
         this._background.disconnectObject(this);
+        this._container.remove_style_class_name('xeeonos-glass');
         super.destroy();
     }
 });
@@ -457,11 +494,30 @@ class DockGlasses {
     }
 
     _find() {
+        // Adding a glass adds a child to uiGroup, which calls us again: the
+        // glass must be known before it is created (26.12 PR #96 stacked
+        // ~200 glasses over the dock and hid its icons).
+        if (this._finding)
+            return;
+        this._finding = true;
+        try {
+            this._findDocks();
+        } finally {
+            this._finding = false;
+        }
+        if (this._glasses.size !== this._logged) {
+            this._logged = this._glasses.size;
+            console.log(`XeeonOS Shell: dock glasses ${this._glasses.size}`);
+        }
+    }
+
+    _findDocks() {
         for (const actor of Main.uiGroup.get_children()) {
             if (actor.name !== 'dashtodockContainer' || this._glasses.has(actor))
                 continue;
             if (!actor.dash?._background)
                 continue;
+            this._glasses.set(actor, null);
             const glass = new DockGlass(this._wallpaper, actor);
             this._glasses.set(actor, glass);
             actor.connectObject('destroy', () => {
@@ -473,14 +529,14 @@ class DockGlasses {
 
     wallpaperChanged() {
         for (const glass of this._glasses.values())
-            glass.wallpaperChanged();
+            glass?.wallpaperChanged();
     }
 
     destroy() {
         Main.uiGroup.disconnectObject(this);
         for (const [actor, glass] of this._glasses) {
             actor.disconnectObject(this);
-            glass.destroy();
+            glass?.destroy();
         }
         this._glasses.clear();
     }

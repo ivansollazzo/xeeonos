@@ -14,18 +14,18 @@ vars=(--efivars out/vars.fd)
 # xctl, which picks suspend-then-hibernate after 3 hours by default, and
 # only suspend when the delay is 0. (QEMU cannot suspend: the choice is
 # checked, the hibernation itself below.) Before hibernating, memory is kept
-# free for the drivers (xeeonos-hibernate-memory; the VM has no video memory
-# of its own, so 256 MiB), and nothing is done for the suspend step.
+# free for the drivers (xeeonos-hibernate-memory: 1/16 of the RAM, at least
+# 256 MiB, as the VM has no video memory), nothing for the suspend step.
 tools/boot-test.sh "${vars[@]}" \
-    --run "/bin/sh -c 'xctl power | sed s,^,POWER-,; systemctl cat systemd-suspend.service | grep -q xctl.power && echo SUSPEND-VIA-XCTL; xctl power --suspend --dry-run | sed s,^,DEFAULT-,; xctl power --set-hibernate-delay 5; systemd-analyze cat-config systemd/sleep.conf | grep HibernateDelaySec | tail -n1 | sed s,^,DELAY-,; xctl power --set-hibernate-delay 0; xctl power --suspend --dry-run | sed s,^,OFF-,; xctl power --set-hibernate-delay 3; xctl power | sed s,^,BACK-,; SYSTEMD_SLEEP_ACTION=suspend /usr/lib/systemd/system-sleep/xeeonos-hibernate-memory pre suspend-then-hibernate; SYSTEMD_SLEEP_ACTION=hibernate /usr/lib/systemd/system-sleep/xeeonos-hibernate-memory pre suspend-then-hibernate | sed s,^,RESERVE-,; sed s,^,RESERVED-, /sys/power/reserved_size'" \
+    --run "/bin/sh -c 'xctl power | sed s,^,POWER-,; systemctl cat systemd-suspend.service | grep -q xctl.power && echo SUSPEND-VIA-XCTL; xctl power --suspend --dry-run | sed s,^,DEFAULT-,; xctl power --set-hibernate-delay 5; systemd-analyze cat-config systemd/sleep.conf | grep HibernateDelaySec | tail -n1 | sed s,^,DELAY-,; xctl power --set-hibernate-delay 0; xctl power --suspend --dry-run | sed s,^,OFF-,; xctl power --set-hibernate-delay 3; xctl power | sed s,^,BACK-,; SYSTEMD_SLEEP_ACTION=suspend /usr/lib/systemd/system-sleep/xeeonos-hibernate-memory pre suspend-then-hibernate; SYSTEMD_SLEEP_ACTION=hibernate /usr/lib/systemd/system-sleep/xeeonos-hibernate-memory pre suspend-then-hibernate | sed s,^,RESERVE-,; [ \$(cat /sys/power/reserved_size) -ge 268435456 ] && echo RESERVED-OK'" \
     --expect "POWER-Suspend: suspend, then hibernate after 3 hours" \
     --expect "SUSPEND-VIA-XCTL" \
     --expect "DEFAULT-suspend-then-hibernate" \
     --expect "DELAY-HibernateDelaySec=5h" \
     --expect "OFF-suspend" \
     --expect "BACK-Suspend: suspend, then hibernate after 3 hours" \
-    --expect "RESERVE-Hibernation: 256 MiB kept free for the drivers" \
-    --expect "RESERVED-268435456" \
+    --expect "RESERVE-Hibernation: " \
+    --expect "RESERVED-OK" \
     out/disk.raw out/serial-hibernate-0-power.log
 
 tools/boot-test.sh "${vars[@]}" \

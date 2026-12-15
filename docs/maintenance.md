@@ -46,12 +46,14 @@ The image is in the encrypted data partition, protected like the rest of the
 data.
 
 The image is made at the last moment, after the drivers have stopped the
-devices, and stopping an AMD graphics card moves its video memory into the
-RAM. The kernel keeps only 1 MiB free for that, so with a busy desktop the
-image would not fit ("Error -12 creating image") and the computer would go
-back to sleep instead. `/usr/lib/systemd/system-sleep/xeeonos-hibernate-memory`
-first sets `/sys/power/reserved_size` to the video memory in use, plus a
-quarter, plus 256 MiB (at most half of the RAM).
+devices, and stopping a device can take memory (a graphics card with its own
+video memory moves it into the RAM). The kernel keeps only 1 MiB free for
+that, so with a busy desktop the image would not fit ("Error -12 creating
+image") and the computer would go back to sleep instead.
+`/usr/lib/systemd/system-sleep/xeeonos-hibernate-memory` first sets
+`/sys/power/reserved_size`, for any hardware, to the video memory in use
+(where the driver tells it, e.g. amdgpu) plus a quarter, plus 1/16 of the
+RAM (at least 256 MiB), at most half of the RAM.
 
 ## Crashes
 

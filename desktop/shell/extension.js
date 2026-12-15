@@ -840,8 +840,11 @@ class MenuGlass {
             const [width] = border.get_surface_size();
             if (W <= 0 || H <= 0 || !box.has_allocation())
                 return;
-            // GNOME's own drawing left its translation: start over.
+            // GNOME's own drawing left its translation and its path (the
+            // box outline, square in GNOME's theme): start over, or the
+            // clip below would be their union and the glass square.
             cr.identityMatrix();
+            cr.newPath();
             cr.scale(width / W, width / W);
             const boxPointer = menu._boxPointer;
             const [bx, by] = this._offset(box, boxPointer);

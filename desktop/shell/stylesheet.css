@@ -110,22 +110,42 @@
   background-color: rgba(255, 255, 255, 0.06);
 }
 
+/* Flat buttons: GNOME paints them with the menu's own grey (#36363a), so
+ * over the glass they must be clear (the calendar's days showed as grey
+ * circles in the first CI run of #100). */
 .popup-menu-content.xeeonos-glass .button.flat,
 .popup-menu-content.xeeonos-glass .icon-button.flat,
-.popup-menu-content.xeeonos-glass .calendar .pager-button {
+.popup-menu-content.xeeonos-glass .flat,
+.popup-menu-content.xeeonos-glass .calendar .pager-button,
+.popup-menu-content.xeeonos-glass .calendar .calendar-month-header .calendar-month-label,
+.popup-menu-content.xeeonos-glass .calendar .calendar-day-heading,
+.popup-menu-content.xeeonos-glass .calendar .calendar-day {
   background-color: transparent;
 }
 
 .popup-menu-content.xeeonos-glass .button.flat:hover,
 .popup-menu-content.xeeonos-glass .icon-button.flat:hover,
-.popup-menu-content.xeeonos-glass .calendar .pager-button:hover {
+.popup-menu-content.xeeonos-glass .calendar .pager-button:hover,
+.popup-menu-content.xeeonos-glass .calendar .calendar-month-header .calendar-month-label:hover,
+.popup-menu-content.xeeonos-glass .calendar .calendar-day:hover {
   background-color: rgba(255, 255, 255, 0.09);
 }
 
 .popup-menu-content.xeeonos-glass .button.flat:active,
 .popup-menu-content.xeeonos-glass .icon-button.flat:active,
-.popup-menu-content.xeeonos-glass .calendar .pager-button:active {
+.popup-menu-content.xeeonos-glass .calendar .pager-button:active,
+.popup-menu-content.xeeonos-glass .calendar .calendar-month-header .calendar-month-label:active,
+.popup-menu-content.xeeonos-glass .calendar .calendar-day:active {
   background-color: rgba(255, 255, 255, 0.13);
+}
+
+/* Today keeps the accent colour. */
+.popup-menu-content.xeeonos-glass .calendar .calendar-day.calendar-today {
+  background-color: -st-accent-color;
+}
+
+.popup-menu-content.xeeonos-glass .calendar .calendar-day.calendar-today:hover {
+  background-color: st-lighten(-st-accent-color, 4%);
 }
 
 .popup-menu-content.xeeonos-glass .quick-toggle:checked {

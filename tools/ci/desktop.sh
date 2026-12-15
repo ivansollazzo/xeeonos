@@ -158,7 +158,7 @@ for scheme in light dark; do
 done
 as_test gsettings set org.gnome.desktop.interface color-scheme default
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
-journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|DIAG)' \
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small)' \
     | uniq | sed s,^,LOOK-,
 echo "LOOK-GLASSES-$glasses"
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'JS ERROR|JS WARNING|Gjs-WARNING|Exception' \

@@ -146,6 +146,31 @@ class OncePerFrame {
     }
 }
 
+// Runs `callback` once, when the main loop is idle, however many times it
+// is asked meanwhile.
+class IdleOnce {
+    constructor(callback) {
+        this._callback = callback;
+        this._id = 0;
+    }
+
+    queue() {
+        if (this._id)
+            return;
+        this._id = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._id = 0;
+            this._callback();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    cancel() {
+        if (this._id)
+            GLib.source_remove(this._id);
+        this._id = 0;
+    }
+}
+
 // --- The wallpaper, small ----------------------------------------------------
 
 // A 64-pixel-wide copy of the wallpaper of the current scheme, made once per
@@ -997,12 +1022,14 @@ class MenuGlass {
         glass.add_child(blur);
         border.add_child(glass);
         glass.hide();
-        menu._xeeonosLive = {glass, mask, blur, copy, place: new OncePerFrame(() => this._placeLive(menu))};
+        menu._xeeonosLive = {glass, mask, blur, copy, place: new IdleOnce(() => this._placeLive(menu))};
     }
 
     // Where the menu is now (from the allocations, as the static glass):
-    // called once per frame at most, after the border area was drawn
-    // (moving actors while drawing is not allowed).
+    // run when idle, after the border area was drawn (moving actors while
+    // drawing is not allowed; a later for the next frame would wait for a
+    // frame that a still menu never asks for: the quick settings stayed
+    // without glass in CI).
     _placeLive(menu) {
         const live = menu._xeeonosLive;
         const box = menu.box;
@@ -1031,8 +1058,6 @@ class MenuGlass {
         if (!menu._xeeonosLiveLogged) {
             menu._xeeonosLiveLogged = true;
             console.log(`XeeonOS Shell: menu live blur (${box.style_class})`);
-            console.log(`XeeonOS Shell: DIAG live ${bx - ox},${by - oy} ${w}x${h} r${r} stage ${sx},${sy} stage ${global.stage.width}x${global.stage.height} alloc ${live.glass.has_allocation()} ` +
-                `glass mapped ${live.glass.mapped} border ${boxPointer._border.width}x${boxPointer._border.height} mapped ${boxPointer._border.mapped}`);
         }
     }
 
@@ -1138,7 +1163,6 @@ class MenuGlass {
                 menu._xeeonosState = state;
                 console.log(`XeeonOS Shell: menu ${state} (${box.style_class})`);
             }
-            console.log(`XeeonOS Shell: DIAG paint ${state} ${box.style_class} ${W}x${H} surface ${width} at ${x},${y} ${w}x${h} r${r}`);
             menu._xeeonosLive?.place.queue();
         } finally {
             cr.$dispose();

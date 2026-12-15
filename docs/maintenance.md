@@ -45,6 +45,14 @@ use the running version once; the new version starts at the restart after.
 The image is in the encrypted data partition, protected like the rest of the
 data.
 
+The image is made at the last moment, after the drivers have stopped the
+devices, and stopping an AMD graphics card moves its video memory into the
+RAM. The kernel keeps only 1 MiB free for that, so with a busy desktop the
+image would not fit ("Error -12 creating image") and the computer would go
+back to sleep instead. `/usr/lib/systemd/system-sleep/xeeonos-hibernate-memory`
+first sets `/sys/power/reserved_size` to the video memory in use, plus a
+quarter, plus 256 MiB (at most half of the RAM).
+
 ## Crashes
 
 When the kernel crashes, its last messages are kept by the firmware and

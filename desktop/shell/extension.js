@@ -985,11 +985,14 @@ class MenuGlass {
             name: 'xeeonosMenuGlass', reactive: false, clip_to_allocation: true,
         });
         const mask = new GlassMask();
-        glass.add_effect(mask);
+        const diag = menu.box.style_class ?? '';
+        if (!diag.includes('datemenu'))
+            glass.add_effect(mask); // DIAG
         const blur = new Clutter.Actor({reactive: false, clip_to_allocation: true});
-        blur.add_effect(new Shell.BlurEffect({
-            mode: Shell.BlurMode.ACTOR, radius: MENU_BLUR, brightness: 1,
-        }));
+        if (!diag.includes('quick-settings'))
+            blur.add_effect(new Shell.BlurEffect({
+                mode: Shell.BlurMode.ACTOR, radius: MENU_BLUR, brightness: 1,
+            })); // DIAG
         const copy = new Clutter.Clone({source: global.window_group});
         blur.add_child(copy);
         glass.add_child(blur);
@@ -1026,6 +1029,8 @@ class MenuGlass {
         if (!menu._xeeonosLiveLogged) {
             menu._xeeonosLiveLogged = true;
             console.log(`XeeonOS Shell: menu live blur (${box.style_class})`);
+            console.log(`XeeonOS Shell: DIAG live ${bx - ox},${by - oy} ${w}x${h} r${r} stage ${sx},${sy} group ${group.width}x${group.height} ` +
+                `glass mapped ${live.glass.mapped} border ${boxPointer._border.width}x${boxPointer._border.height} mapped ${boxPointer._border.mapped}`);
         }
     }
 
@@ -1131,6 +1136,7 @@ class MenuGlass {
                 menu._xeeonosState = state;
                 console.log(`XeeonOS Shell: menu ${state} (${box.style_class})`);
             }
+            console.log(`XeeonOS Shell: DIAG paint ${state} ${box.style_class} ${W}x${H} surface ${width} at ${x},${y} ${w}x${h} r${r}`);
             menu._xeeonosLive?.place.queue();
         } finally {
             cr.$dispose();

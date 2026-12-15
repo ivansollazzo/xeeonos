@@ -121,6 +121,9 @@ sleep 35
 # with its workspace (journal line checked below).
 echo SHOW-SWITCH
 sleep 20
+# One glass per dock, created once (PR #96 stacked ~200 over the dock):
+# counted before the scale changes below, which make the docks again.
+glasses=$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass on')
 # The same at 125% (Ivan's ThinkPad: fractional scale, where the quick
 # settings were see-through).
 gdctl() { runuser -u test -- env $session_vars gdctl "$@"; }
@@ -155,10 +158,8 @@ for scheme in light dark; do
 done
 as_test gsettings set org.gnome.desktop.interface color-scheme default
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
-journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small)' \
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|DIAG)' \
     | uniq | sed s,^,LOOK-,
-# One glass per dock, created once (PR #96 stacked ~200 over the dock).
-glasses=$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass on')
 echo "LOOK-GLASSES-$glasses"
 as_test gsettings get org.gnome.desktop.interface font-name | sed s,^,FONT-,
 as_test gsettings get org.gnome.desktop.interface monospace-font-name | sed s,^,MONOFONT-,

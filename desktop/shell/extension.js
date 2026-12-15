@@ -1,9 +1,13 @@
 // XeeonOS Shell: the look of the XeeonOS desktop (docs/desktop.md).
 //
 // GNOME's own shell, with two touches (stylesheet.css only styles them):
-// - the top bar clear over the wallpaper, dark or white text by its
-//   brightness, GNOME's black bar as soon as a window touches it;
-// - the dock as dark glass: the wallpaper blurred behind it, a soft shadow.
+// - the top bar clear over the wallpaper: under it the wallpaper blurred
+//   and veiled, both fading out downwards; light veil and dark text over a
+//   light wallpaper, dark veil and white text otherwise (one threshold on
+//   the brightness of the strip under the bar); GNOME's black bar as soon
+//   as a window touches it;
+// - the dock as dark glass: the wallpaper blurred behind it under the
+//   bar's dark veil, always (also over a light wallpaper), a soft shadow.
 // - Straight to the desktop after login, also when the dock was enabled
 //   after the start.
 // - XeeonOS updates: an icon in the top bar and a tile in the quick
@@ -167,23 +171,80 @@ class SmallWallpaper {
         this._onChanged();
     }
 
-    // Mean brightness (0-1) of the top `fraction` of the wallpaper.
-    topBrightness(fraction) {
-        const p = this.pixbuf;
-        if (!p)
+    // Where the wallpaper lies on a monitor ("zoom": it covers the
+    // monitor): its top-left corner and the size of one small pixel, in
+    // stage pixels. Null without a wallpaper.
+    placement(monitor) {
+        if (!this.pixbuf || !monitor || !this.width)
+            return null;
+        const zoom = Math.max(monitor.width / this.width, monitor.height / this.height);
+        return {
+            left: monitor.x + (monitor.width - this.width * zoom) / 2,
+            top: monitor.y + (monitor.height - this.height * zoom) / 2,
+            pixel: this.width * zoom / this.pixbuf.get_width(),
+        };
+    }
+
+    // Mean linear luminance (0-1, WCAG's) of the wallpaper under a rectangle
+    // of the screen (stage pixels), read from the small copy: stretched
+    // that much it is the blurred wallpaper the bar and the dock show.
+    luminance(monitor, x, y, w, h) {
+        const at = this.placement(monitor);
+        if (!at)
             return 0;
-        const rows = Math.max(1, Math.ceil(p.get_height() * fraction));
+        const p = this.pixbuf;
+        const pw = p.get_width(), ph = p.get_height();
+        const clamp = (v, max) => Math.min(max - 1, Math.max(0, v));
+        const x0 = clamp(Math.floor((x - at.left) / at.pixel), pw);
+        const x1 = clamp(Math.ceil((x + w - at.left) / at.pixel) - 1, pw);
+        const y0 = clamp(Math.floor((y - at.top) / at.pixel), ph);
+        const y1 = clamp(Math.ceil((y + h - at.top) / at.pixel) - 1, ph);
         const pixels = p.get_pixels();
         const stride = p.get_rowstride();
         const n = p.get_n_channels();
-        let sum = 0;
-        for (let y = 0; y < rows; y++) {
-            for (let x = 0; x < p.get_width(); x++) {
-                const i = y * stride + x * n;
-                sum += 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+        const lin = c => {
+            c /= 255;
+            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        };
+        let sum = 0, count = 0;
+        for (let py = y0; py <= y1; py++) {
+            for (let px = x0; px <= x1; px++) {
+                const i = py * stride + px * n;
+                sum += 0.2126 * lin(pixels[i]) + 0.7152 * lin(pixels[i + 1]) +
+                    0.0722 * lin(pixels[i + 2]);
+                count++;
             }
         }
-        return sum / (rows * p.get_width() * 255);
+        return count ? sum / count : 0;
+    }
+
+    // Paints the stretched small wallpaper, as it lies on `monitor`, into a
+    // Cairo context whose origin is at stage position (ax, ay).
+    paint(cr, monitor, ax, ay) {
+        const at = this.placement(monitor);
+        if (!at || !this.path)
+            return false;
+        if (this.path !== this._surfacePath) {
+            try {
+                this._surface = Cairo.ImageSurface.createFromPNG(this.path);
+                this._surfacePath = this.path;
+            } catch {
+                this._surface = null;
+                this._surfacePath = null;
+            }
+        }
+        if (!this._surface)
+            return false;
+        cr.save();
+        cr.translate(at.left - ax, at.top - ay);
+        cr.scale(at.pixel, at.pixel);
+        cr.setSourceSurface(this._surface, 0, 0);
+        const pattern = cr.getSource();
+        pattern.setFilter(Cairo.Filter.BILINEAR);
+        pattern.setExtend(Cairo.Extend.PAD);
+        cr.paint();
+        cr.restore();
+        return true;
     }
 
     destroy() {
@@ -194,15 +255,100 @@ class SmallWallpaper {
 
 // --- Top bar: clear over the wallpaper, black under a window -------------
 
-// Over the wallpaper the bar is clear, its text and icons dark or white by
-// the brightness of the wallpaper under it, with a soft shadow like the
-// dock's (stylesheet.css: classes xeeonos-clear + xeeonos-on-light or
-// xeeonos-on-dark). As soon as a window touches it (a maximized window, or
-// one moved under it) and in the overview, it is GNOME's own bar again.
+// One rule for the bar, whatever the light/dark mode: the mean
+// linear luminance of the (blurred) wallpaper under the bar. Above LIGHT:
+// light veil and dark text and icons; below: dark veil and white.
+const LIGHT = 0.5;
+// The veils, as [r, g, b, alpha at their strongest].
+const VEIL_LIGHT = [250 / 255, 250 / 255, 250 / 255, 0.62];
+const VEIL_DARK = [0, 0, 0, 0.50];
+
+// Under the clear bar, in the background layer (above the wallpaper, below
+// every window): the wallpaper blurred and veiled, both fading out over
+// twice the bar's height. The blur is the small wallpaper stretched, whole
+// up to 60% of the bar and then fading as (1 - t)^1.3; the veil fades as
+// (1 - y / height)^1.8 (the "E3" mockups).
+const BAR_FADE = 2;
+
+const BarVeil = GObject.registerClass(
+class BarVeil extends St.DrawingArea {
+    constructor(wallpaper) {
+        super({name: 'xeeonosBarVeil', reactive: false, visible: false});
+        this._wallpaper = wallpaper;
+        this._light = false;
+        Main.layoutManager._backgroundGroup.add_child(this);
+    }
+
+    // Placed over the top of `monitor`, light or dark veil.
+    place(monitor, light) {
+        // Above the wallpaper, also when GNOME made a new background actor
+        // (it puts them at the bottom, but stay sure).
+        const group = Main.layoutManager._backgroundGroup;
+        if (group.get_last_child() !== this)
+            group.set_child_above_sibling(this, null);
+        const height = Math.round(Main.panel.height * BAR_FADE);
+        this.set_position(monitor.x, monitor.y);
+        this.set_size(monitor.width, height);
+        this._monitor = monitor;
+        this._light = light;
+        this.show();
+        this.queue_repaint();
+    }
+
+    vfunc_repaint() {
+        const cr = this.get_context();
+        const [width] = this.get_surface_size();
+        const W = this.width, H = this.height;
+        if (W <= 0 || H <= 0 || !this._monitor) {
+            cr.$dispose();
+            return;
+        }
+        cr.scale(width / W, width / W);
+        const bar = Main.panel.height;
+        const steps = 12;
+        // The blurred wallpaper, through a mask that fades it out.
+        cr.pushGroup();
+        const [ax, ay] = this.get_transformed_position();
+        const painted = this._wallpaper.paint(cr, this._monitor, ax, ay);
+        cr.popGroupToSource();
+        if (painted) {
+            const mask = new Cairo.LinearGradient(0, 0, 0, H);
+            const sharp = Math.min(0.99, 0.6 * bar / H);
+            mask.addColorStopRGBA(0, 0, 0, 0, 1);
+            for (let i = 0; i <= steps; i++) {
+                const t = i / steps;
+                mask.addColorStopRGBA(sharp + (1 - sharp) * t, 0, 0, 0, (1 - t) ** 1.3);
+            }
+            cr.mask(mask);
+        }
+        // The veil.
+        const [r, g, b, alpha] = this._light ? VEIL_LIGHT : VEIL_DARK;
+        const veil = new Cairo.LinearGradient(0, 0, 0, H);
+        for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            veil.addColorStopRGBA(t, r, g, b, alpha * (1 - t) ** 1.8);
+        }
+        cr.setSource(veil);
+        cr.paint();
+        cr.$dispose();
+        if (!this._painted) {
+            this._painted = true;
+            console.log(`XeeonOS Shell: bar veil painted ${W}x${H}`);
+        }
+    }
+});
+
+// Over the wallpaper the bar is clear, over the veil above, its text and
+// icons dark or white, with a soft shadow like the dock's (stylesheet.css:
+// classes xeeonos-clear + xeeonos-on-light or xeeonos-on-dark). As soon as
+// a window touches it (a maximized window, or one moved under it) and in
+// the overview, it is GNOME's own bar again, and the veil goes.
 class TopBar {
     constructor(wallpaper) {
         this._wallpaper = wallpaper;
         this._state = '';
+        this.light = null;
+        this._veil = new BarVeil(wallpaper);
         this._windows = new Set();
         global.display.connectObject(
             'window-created', (_d, w) => this._watch(w),
@@ -213,7 +359,8 @@ class TopBar {
             'showing', () => this.update(),
             'hidden', () => this.update(),
             this);
-        Main.layoutManager.connectObject('monitors-changed', () => this.update(), this);
+        Main.layoutManager.connectObject('monitors-changed', () => this.update(true), this);
+        Main.panel.connectObject('notify::height', () => this.update(true), this);
         for (const actor of global.get_window_actors())
             this._watch(actor.meta_window);
         this.update();
@@ -251,18 +398,36 @@ class TopBar {
             w.get_frame_rect().y <= bottom);
     }
 
-    update() {
+    // `again`: the wallpaper, the monitors or the bar changed, draw again.
+    update(again = false) {
+        const monitor = Main.layoutManager.primaryMonitor;
+        let light = false;
+        let lum = 0;
+        if (monitor) {
+            lum = this._wallpaper.luminance(monitor, monitor.x, monitor.y,
+                monitor.width, Math.max(1, Main.panel.height));
+            light = lum > LIGHT;
+        }
+        if (light !== this.light) {
+            this.light = light;
+            console.log(`XeeonOS Shell: look ${light ? 'light' : 'dark'} (luminance ${lum.toFixed(3)})`);
+            again = true;
+        }
         let state = 'solid';
         if (Main.overview.visible)
             state = 'overview';
-        else if (!this._covered()) {
-            const monitor = Main.layoutManager.primaryMonitor;
-            const fraction = monitor ? Main.panel.height / monitor.height : 0.03;
-            state = this._wallpaper.topBrightness(fraction) > 0.55 ? 'on light' : 'on dark';
-        }
-        if (state === this._state)
+        else if (monitor && !this._covered())
+            state = light ? 'on light' : 'on dark';
+        if (state === this._state && !again)
             return;
+        const changed = state !== this._state;
         this._state = state;
+        if (state.startsWith('on ') && monitor)
+            this._veil.place(monitor, light);
+        else
+            this._veil.hide();
+        if (!changed)
+            return;
         console.log(`XeeonOS Shell: top bar ${state === 'on light' || state === 'on dark' ? `clear (${state})` : state}`);
         const panel = Main.panel;
         const clear = state.startsWith('on ');
@@ -286,6 +451,8 @@ class TopBar {
         global.window_manager.disconnectObject(this);
         Main.overview.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
+        Main.panel.disconnectObject(this);
+        this._veil.destroy();
         for (const name of ['xeeonos-clear', 'xeeonos-on-light', 'xeeonos-on-dark'])
             Main.panel.remove_style_class_name(name);
     }
@@ -295,7 +462,9 @@ class TopBar {
 
 // Behind XeeonOS Dock (a Dash to Dock), a drawing of our own: a soft shadow
 // and, clipped to the dock's rounded corners, the small wallpaper stretched
-// (blurred) under a dark tint. It lives in the shell's top layer just below
+// (blurred) under the bar's dark veil. Always dark, whatever the wallpaper:
+// GNOME's white app icons (Settings, Software) stay readable, and it is the
+// same in the overview. It lives in the shell's top layer just below
 // the dock and follows the dock's background, so nothing of it is clipped by
 // the dock (the shadow drawn by the dock itself was cut at its edges) and no
 // picture is drawn as a rectangle behind rounded corners (the grey square of
@@ -309,7 +478,6 @@ class TopBar {
 const SHADOW_LAYERS = [[14, 5, 0.15], [5, 2, 0.10], [0, 1, 0.05]];
 const SHADOW = 27;             // room around the dock: 5 + 1.5 * 14, rounded up
 const SHADOW_Y = 0;            // centred, like the windows' shadow
-const TINT = [36 / 255, 36 / 255, 40 / 255, 0.62];
 
 // P(X > z) for a standard normal X (Abramowitz-Stegun 7.1.26 erf).
 function gaussianTail(z) {
@@ -327,8 +495,6 @@ class DockGlass extends St.DrawingArea {
         this._wallpaper = wallpaper;
         this._container = container;
         this._background = container.dash._background;
-        this._surface = null;
-        this._surfacePath = null;
         Main.uiGroup.insert_child_below(this, container);
         // Clears the dock's own background (stylesheet.css): the class
         // makes our rule beat Dash to Dock's built-in theme.
@@ -394,8 +560,6 @@ class DockGlass extends St.DrawingArea {
     }
 
     wallpaperChanged() {
-        this._surface = null;
-        this._surfacePath = null;
         this.queue_repaint();
     }
 
@@ -456,37 +620,12 @@ class DockGlass extends St.DrawingArea {
         cr.save();
         this._rounded(cr, s, s, w, h, r);
         cr.clip();
-        const wp = this._wallpaper;
-        if (wp.path && wp.path !== this._surfacePath) {
-            try {
-                this._surface = Cairo.ImageSurface.createFromPNG(wp.path);
-                this._surfacePath = wp.path;
-            } catch {
-                this._surface = null;
-            }
-        }
         const [ax, ay] = this.get_transformed_position();
         const monitor = Main.layoutManager.monitors.find(m =>
             ax + W / 2 >= m.x && ax + W / 2 < m.x + m.width && ay >= m.y && ay < m.y + m.height) ??
             Main.layoutManager.primaryMonitor;
-        if (this._surface && monitor && wp.width) {
-            // "zoom": the wallpaper covers the monitor.
-            const zoom = Math.max(monitor.width / wp.width, monitor.height / wp.height);
-            const shown = wp.width * zoom;   // wallpaper width on screen
-            const left = monitor.x + (monitor.width - wp.width * zoom) / 2;
-            const top = monitor.y + (monitor.height - wp.height * zoom) / 2;
-            cr.save();
-            cr.translate(left - ax, top - ay);
-            const k = shown / SMALL_WIDTH;
-            cr.scale(k, k);
-            cr.setSourceSurface(this._surface, 0, 0);
-            const pattern = cr.getSource();
-            pattern.setFilter(Cairo.Filter.BILINEAR);
-            pattern.setExtend(Cairo.Extend.PAD);
-            cr.paint();
-            cr.restore();
-        }
-        cr.setSourceRGBA(...TINT);
+        this._wallpaper.paint(cr, monitor, ax, ay);
+        cr.setSourceRGBA(...VEIL_DARK);
         cr.paint();
         cr.restore();
 
@@ -638,7 +777,7 @@ export default class XeeonosShell extends Extension {
     enable() {
         const cache = GLib.build_filenamev([GLib.get_user_cache_dir(), 'xeeonos-shell']);
         this._wallpaper = new SmallWallpaper(cache, () => {
-            this._bar?.update();
+            this._bar?.update(true);
             this._glasses?.wallpaperChanged();
         });
         this._bar = new TopBar(this._wallpaper);

@@ -68,21 +68,27 @@ the defaults are in `zz-xeeonos.gschema.override`.
   - **XeeonOS Shell** (`desktop/shell`, ours): GNOME's own shell theme
     (dark, also in light mode, as in GNOME) with two touches, the only
     things its `stylesheet.css` styles:
-    - the **top bar clear** over the wallpaper, text and icons dark or
-      white by the brightness of the wallpaper under it, with the inner
+    - the **top bar clear** over the wallpaper. Under it, in the
+      background layer (above the wallpaper, below every window), the
+      wallpaper blurred and a veil, both fading out over twice the bar's
+      height. One rule, whatever the light/dark mode: the mean linear
+      luminance of the blurred wallpaper under the bar; above 0.5 a light
+      veil (white 62%) and dark text and icons, otherwise a dark veil
+      (black 50%) and white text and icons. Text and icons keep the inner
       layer of GNOME's window shadow (`0 0 5px 2px` at 10%: St takes one
-      shadow per element);
-      GNOME's black bar as soon as a window touches it (maximized or moved
-      under it) and in the overview;
+      shadow per element). GNOME's black bar, without veil, as soon as a
+      window touches it (maximized or moved under it) and in the overview;
     - the **dock as dark glass**: behind XeeonOS Dock, a drawing of ours
       (GNOME's window shadow, the same three layers as libadwaita's
       `window.csd`, and inside the dock's rounded corners the wallpaper
-      blurred under a dark tint). The blur is a 64-pixel copy of the
-      wallpaper (cached in `~/.cache/xeeonos-shell`) stretched, so nothing
-      is blurred again while the desktop is in use. It is drawn outside
-      the dock, which would clip a shadow of its own, and clipped with
-      Cairo, because St draws a background picture as a rectangle even
-      under rounded corners.
+      blurred under the bar's dark veil), always dark whatever the
+      wallpaper, so GNOME's white app icons stay readable. The blur of both
+      is a 64-pixel copy of the wallpaper (cached in
+      `~/.cache/xeeonos-shell`) stretched, so nothing is blurred again
+      while the desktop is in use. The glass is drawn outside the dock,
+      which would clip a shadow of its own, and clipped with Cairo,
+      because St draws a background picture as a rectangle even under
+      rounded corners.
 
     It also closes the login overview when XeeonOS Dock was enabled after
     the start (GNOME loads extensions asynchronously), and shows an

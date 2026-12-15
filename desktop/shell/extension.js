@@ -762,6 +762,7 @@ class MenuGlass {
             this._menus.add(menu);
             const node = menu.box.get_theme_node();
             menu._xeeonosSolid = node.get_background_color();
+            menu._xeeonosEdge = node.get_border_color(St.Side.TOP);
             menu.box.add_style_class_name('xeeonos-glass');
             border.connectObject('repaint', () => this._paint(menu, border), this);
             menu.connectObject('destroy', () => this._forget(menu), this);
@@ -876,6 +877,20 @@ class MenuGlass {
                 cr.paint();
             }
             cr.restore();
+            // The 1-pixel edge, ours too: St fills the corners of a
+            // transparent box with its border colour (light squares in the
+            // calendar's corners in CI), so the box's border is clear
+            // (stylesheet.css). Over the glass a faint light edge like the
+            // dock's, over GNOME's colour GNOME's own.
+            const f = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+            const e = menu._xeeonosEdge;
+            if (glass)
+                cr.setSourceRGBA(1, 1, 1, 0.08);
+            else
+                cr.setSourceRGBA(e.red / 255, e.green / 255, e.blue / 255, e.alpha / 255);
+            cr.setLineWidth(f);
+            roundedPath(cr, x + f / 2, y + f / 2, w - f, h - f, r - f / 2);
+            cr.stroke();
             const state = glass ? 'glass' : 'solid';
             if (menu._xeeonosState !== state) {
                 menu._xeeonosState = state;

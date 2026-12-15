@@ -88,6 +88,7 @@
  * clear and checked toggles keep the accent colour. */
 .popup-menu-content.xeeonos-glass {
   background-color: transparent;
+  border-color: transparent;
 }
 
 .popup-menu-content.xeeonos-glass .button,

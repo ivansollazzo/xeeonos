@@ -129,7 +129,7 @@ for scheme in light dark; do
 done
 as_test gsettings set org.gnome.desktop.interface color-scheme default
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
-journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|no small)' \
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small)' \
     | uniq | sed s,^,LOOK-,
 # One glass per dock, created once (PR #96 stacked ~200 over the dock).
 glasses=$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass on')
@@ -344,6 +344,9 @@ TIMEOUT=1200 tools/boot-test.sh \
     --expect "LOOK-XeeonOS Shell: look light \(luminance 0\.[5-9]" \
     --expect "LOOK-XeeonOS Shell: look dark \(luminance 0\.[0-4]" \
     --expect "LOOK-XeeonOS Shell: bar veil painted [0-9]+x[0-9]+" \
+    --expect "LOOK-XeeonOS Shell: menu glass \(.*quick-settings" \
+    --expect "LOOK-XeeonOS Shell: menu glass \(.*datemenu-popover" \
+    --expect "LOOK-XeeonOS Shell: overview glass on 1 monitors([^0-9]|$)" \
     --expect "FONT-JetBrainsMono-installed" \
     --expect "TERMINAL-ptyxis" \
     --expect "PTYXIS-PALETTE-'xeeonos'" \

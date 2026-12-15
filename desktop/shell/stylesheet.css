@@ -80,7 +80,7 @@
 }
 
 /* Menus as dark glass (extension.js MenuGlass): the content clear, the
- * glass (or GNOME's own colour, over a window) is painted behind it. GNOME
+ * live blur of what is under the menu is painted behind it. GNOME
  * gives the cards and buttons inside a menu opaque colours mixed with the
  * menu's grey (st-mix(#fff, #36363a, 9%) and the like); here they are the
  * same amount of white, translucent, so over GNOME's grey they look exactly

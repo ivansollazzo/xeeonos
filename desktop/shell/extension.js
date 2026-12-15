@@ -1023,6 +1023,8 @@ class MenuGlass {
         border.add_child(glass);
         glass.hide();
         menu._xeeonosLive = {glass, mask, blur, copy, place: new IdleOnce(() => this._placeLive(menu))};
+        // Placed again whenever the menu's content gets a new place or size.
+        menu.box.connectObject('notify::allocation', () => menu._xeeonosLive?.place.queue(), this);
     }
 
     // Where the menu is now (from the allocations, as the static glass):
@@ -1034,14 +1036,20 @@ class MenuGlass {
         const live = menu._xeeonosLive;
         const box = menu.box;
         const boxPointer = menu._boxPointer;
-        if (!live || !box?.has_allocation() || !boxPointer)
+        if (!live || !boxPointer)
             return;
+        if (!box?.has_allocation()) {
+            this._notPlaced(menu, 'content not allocated');
+            return;
+        }
         const [bx, by] = this._offset(box, boxPointer);
         const [ox, oy] = this._offset(boxPointer._border, boxPointer);
         const [sx, sy] = this._offset(box, global.stage);
         const w = box.width, h = box.height;
-        if (w <= 0 || h <= 0)
+        if (w <= 0 || h <= 0) {
+            this._notPlaced(menu, `content ${w}x${h}`);
             return;
+        }
         const r = box.get_theme_node().get_border_radius(St.Corner.TOPLEFT);
         const x = bx - ox, y = by - oy;
         live.glass.set_position(x, y);
@@ -1061,7 +1069,16 @@ class MenuGlass {
         }
     }
 
+    // Once per menu and reason, for the journal.
+    _notPlaced(menu, reason) {
+        if (menu._xeeonosNotPlaced === reason)
+            return;
+        menu._xeeonosNotPlaced = reason;
+        console.log(`XeeonOS Shell: menu live blur not placed yet (${menu.box?.style_class}): ${reason}`);
+    }
+
     _forget(menu) {
+        menu.box?.disconnectObject(this);
         if (menu._xeeonosLive) {
             menu._xeeonosLive.place.cancel();
             menu._xeeonosLive.glass.destroy();

@@ -110,6 +110,13 @@ the defaults are in `zz-xeeonos.gschema.override`.
     under a menu is looked at once per opening; the journal gets a line
     only when something changes.
 
+    Light on the CPU: what moves is checked once per frame (not once per
+    signal), the wallpaper's brightness is read once per wallpaper, the
+    dock's drawing is made again only when the dock changes size (moving
+    it, as intellihide does, only moves the drawing; the wallpaper under it
+    is drawn again 150 ms after it stops), and the journal gets a line only
+    when something changes state, never one per frame.
+
     It also closes the login overview when XeeonOS Dock was enabled after
     the start (GNOME loads extensions asynchronously), and shows an
     **update** icon in the top bar and a tile in the quick settings when

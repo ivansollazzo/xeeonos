@@ -113,6 +113,35 @@ class LoginOverview {
     }
 }
 
+// --- Once per frame ---------------------------------------------------------
+
+// Runs `callback` once, just before the next frame is drawn, however many
+// times it is asked meanwhile: dragging a window or sliding the dock
+// changes things on every frame, and checking them more often than the
+// screen is drawn is wasted (the lag Ivan saw on 26.12 testing).
+class OncePerFrame {
+    constructor(callback) {
+        this._callback = callback;
+        this._id = 0;
+    }
+
+    queue() {
+        if (this._id)
+            return;
+        this._id = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            this._id = 0;
+            this._callback();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    cancel() {
+        if (this._id)
+            global.compositor.get_laters().remove(this._id);
+        this._id = 0;
+    }
+}
+
 // --- The wallpaper, small ----------------------------------------------------
 
 // A 64-pixel-wide copy of the wallpaper of the current scheme, made once per
@@ -196,6 +225,10 @@ class SmallWallpaper {
         const at = this.placement(monitor);
         if (!at)
             return 0;
+        // The same rectangle of the same wallpaper: the same answer.
+        const key = `${this.path} ${monitor.x},${monitor.y},${monitor.width},${monitor.height} ${x},${y},${w},${h}`;
+        if (key === this._luminanceKey)
+            return this._luminance;
         const p = this.pixbuf;
         const pw = p.get_width(), ph = p.get_height();
         const clamp = (v, max) => Math.min(max - 1, Math.max(0, v));
@@ -219,7 +252,9 @@ class SmallWallpaper {
                 count++;
             }
         }
-        return count ? sum / count : 0;
+        this._luminanceKey = key;
+        this._luminance = count ? sum / count : 0;
+        return this._luminance;
     }
 
     // Paints the stretched small wallpaper, as it lies on `monitor`, into a
@@ -354,11 +389,13 @@ class TopBar {
         this.light = null;
         this._veil = new BarVeil(wallpaper);
         this._windows = new Set();
+        // Windows moving or resizing: one check per frame, not per signal.
+        this._frame = new OncePerFrame(() => this.update());
         global.display.connectObject(
             'window-created', (_d, w) => this._watch(w),
-            'restacked', () => this.update(),
+            'restacked', () => this._frame.queue(),
             this);
-        global.window_manager.connectObject('switch-workspace', () => this.update(), this);
+        global.window_manager.connectObject('switch-workspace', () => this._frame.queue(), this);
         Main.overview.connectObject(
             'showing', () => this.update(),
             'hidden', () => this.update(),
@@ -375,13 +412,13 @@ class TopBar {
             return;
         this._windows.add(win);
         win.connectObject(
-            'position-changed', () => this.update(),
-            'size-changed', () => this.update(),
-            'notify::minimized', () => this.update(),
+            'position-changed', () => this._frame.queue(),
+            'size-changed', () => this._frame.queue(),
+            'notify::minimized', () => this._frame.queue(),
             'unmanaged', () => {
                 win.disconnectObject(this);
                 this._windows.delete(win);
-                this.update();
+                this._frame.queue();
             },
             this);
     }
@@ -448,6 +485,7 @@ class TopBar {
     }
 
     destroy() {
+        this._frame.cancel();
         for (const win of this._windows)
             win.disconnectObject(this);
         this._windows.clear();
@@ -516,13 +554,18 @@ class DockGlass extends St.DrawingArea {
         container.add_style_class_name('xeeonos-glass');
         // Every actor between the dock's background and the shell's top
         // layer: the dock moves by moving them (intellihide slides it).
+        // Many of them change on the same frame: one sync per frame.
+        this._frame = new OncePerFrame(() => this._sync());
+        this._settle = 0;
+        this._size = '';
+        this._place = '';
         for (let a = this._background; a && a !== Main.uiGroup; a = a.get_parent()) {
             a.connectObject(
-                'notify::allocation', () => this._sync(),
-                'notify::translation-x', () => this._sync(),
-                'notify::translation-y', () => this._sync(),
-                'notify::mapped', () => this._sync(),
-                'notify::opacity', () => this._sync(),
+                'notify::allocation', () => this._frame.queue(),
+                'notify::translation-x', () => this._frame.queue(),
+                'notify::translation-y', () => this._frame.queue(),
+                'notify::mapped', () => this._frame.queue(),
+                'notify::opacity', () => this._frame.queue(),
                 this);
         }
         this._background.connectObject('destroy', () => this.destroy(), this);
@@ -530,11 +573,13 @@ class DockGlass extends St.DrawingArea {
         console.log('XeeonOS Shell: dock glass on');
     }
 
-    // One journal line each time the glass changes state (CI reads them).
-    _state(state) {
-        if (state === this._lastState)
+    // One journal line each time the glass changes state (CI reads them):
+    // `kind` is the state without the position, so a dock that only moves
+    // (sliding in and out) writes nothing.
+    _state(state, kind = state) {
+        if (kind === this._lastState)
             return;
-        this._lastState = state;
+        this._lastState = kind;
         console.log(`XeeonOS Shell: dock glass ${state}`);
     }
 
@@ -548,6 +593,12 @@ class DockGlass extends St.DrawingArea {
         const f = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const [x, y] = bg.get_transformed_position();
         const [w, h] = bg.get_transformed_size();
+        // Not allocated yet (the first sync, seen as "shown NaNxNaN").
+        if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
+            this.hide();
+            this._state('hidden (dock not allocated)');
+            return;
+        }
         // Intellihide slides the dock out of the screen: hide the glass too,
         // or its shadow peeks out at the screen edge.
         const monitor = Main.layoutManager.findMonitorForActor(bg);
@@ -564,14 +615,41 @@ class DockGlass extends St.DrawingArea {
             this._container.get_parent() === Main.uiGroup &&
             this.get_next_sibling() !== this._container)
             Main.uiGroup.set_child_below_sibling(this, this._container);
-        this.set_position(Math.round(x - SHADOW * f), Math.round(y - SHADOW * f));
-        this.set_size(Math.round(w + 2 * SHADOW * f), Math.round(h + (2 * SHADOW + SHADOW_Y) * f));
+        // Moving costs nothing: the drawing already made goes along. It is
+        // drawn again (shadow and glass, on the CPU) only when the dock
+        // changes size, and once the dock stops somewhere else, for the
+        // wallpaper under it.
+        const px = Math.round(x - SHADOW * f), py = Math.round(y - SHADOW * f);
+        const size = `${Math.round(w + 2 * SHADOW * f)}x${Math.round(h + (2 * SHADOW + SHADOW_Y) * f)}`;
+        const place = `${px},${py}`;
+        this.set_position(px, py);
+        if (size !== this._size) {
+            this._size = size;
+            this._place = place;
+            const [sw, sh] = size.split('x').map(Number);
+            this.set_size(sw, sh);
+            this.queue_repaint();
+        } else if (place !== this._place) {
+            this._place = place;
+            this._repaintLater();
+        }
         this.opacity = this._container.opacity;
         this.show();
-        this.queue_repaint();
         const below = this.get_next_sibling() === this._container;
+        const kind = `shown ${Math.round(w)}x${Math.round(h)} opacity ${this.opacity}${below ? '' : ' NOT under the dock'}`;
         this._state(`shown ${Math.round(w)}x${Math.round(h)}+${Math.round(x)}+${Math.round(y)}` +
-            ` opacity ${this.opacity}${below ? '' : ' NOT under the dock'}`);
+            ` opacity ${this.opacity}${below ? '' : ' NOT under the dock'}`, kind);
+    }
+
+    // Draws again 150 ms after the last move.
+    _repaintLater() {
+        if (this._settle)
+            GLib.source_remove(this._settle);
+        this._settle = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => {
+            this._settle = 0;
+            this.queue_repaint();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     wallpaperChanged() {
@@ -647,6 +725,10 @@ class DockGlass extends St.DrawingArea {
     }
 
     destroy() {
+        this._frame.cancel();
+        if (this._settle)
+            GLib.source_remove(this._settle);
+        this._settle = 0;
         for (let a = this._background; a && a !== Main.uiGroup; a = a.get_parent())
             a.disconnectObject(this);
         this._background.disconnectObject(this);

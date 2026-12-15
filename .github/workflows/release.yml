@@ -97,7 +97,11 @@ jobs:
             echo "STOP=1" >> "$GITHUB_ENV"
             exit 0
           fi
-          days=$(( ($(date -u -d "$(date -u +%F)" +%s) - $(date -u -d "$STABLE_FIRST_MONDAY" +%s)) / 86400 ))
+          # GitHub may start a schedule many hours late (Monday's runs
+          # have started on Tuesday afternoon): count from the Monday of
+          # this week, not from today.
+          monday=$(date -u -d "$(date -u +%F) -$(( $(date -u +%u) - 1 )) days" +%F)
+          days=$(( ($(date -u -d "$monday" +%s) - $(date -u -d "$STABLE_FIRST_MONDAY" +%s)) / 86400 ))
           if (( days < 0 || days % 14 != 0 )); then
             echo "Not a stable Monday (every 2 weeks from $STABLE_FIRST_MONDAY)." >> "$GITHUB_STEP_SUMMARY"
             echo "STOP=1" >> "$GITHUB_ENV"

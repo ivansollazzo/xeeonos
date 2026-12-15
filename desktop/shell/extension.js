@@ -977,7 +977,9 @@ class MenuGlass {
     }
 
     // The live blur of `menu`, inside the border area (above GNOME's and
-    // our drawing on it, below the menu's content): `glass` (clipped to
+    // our drawing on it, below the menu's content). The border area (an
+    // St.DrawingArea) does not allocate children: `glass` is allocated
+    // here, its own children by its fixed layout. `glass` (clipped to
     // the menu, GlassMask) holds `blur` (the menu and MENU_BLUR around it,
     // Shell.BlurEffect), which holds the copy of the windows' layer.
     _makeLive(menu, border) {
@@ -985,14 +987,11 @@ class MenuGlass {
             name: 'xeeonosMenuGlass', reactive: false, clip_to_allocation: true,
         });
         const mask = new GlassMask();
-        const diag = menu.box.style_class ?? '';
-        if (!diag.includes('datemenu'))
-            glass.add_effect(mask); // DIAG
+        glass.add_effect(mask);
         const blur = new Clutter.Actor({reactive: false, clip_to_allocation: true});
-        if (!diag.includes('quick-settings'))
-            blur.add_effect(new Shell.BlurEffect({
-                mode: Shell.BlurMode.ACTOR, radius: MENU_BLUR, brightness: 1,
-            })); // DIAG
+        blur.add_effect(new Shell.BlurEffect({
+            mode: Shell.BlurMode.ACTOR, radius: MENU_BLUR, brightness: 1,
+        }));
         const copy = new Clutter.Clone({source: global.window_group});
         blur.add_child(copy);
         glass.add_child(blur);
@@ -1017,19 +1016,22 @@ class MenuGlass {
         if (w <= 0 || h <= 0)
             return;
         const r = box.get_theme_node().get_border_radius(St.Corner.TOPLEFT);
-        live.glass.set_position(bx - ox, by - oy);
+        const x = bx - ox, y = by - oy;
+        live.glass.set_position(x, y);
         live.glass.set_size(w, h);
         live.mask.shape(w, h, r);
         live.blur.set_position(-MENU_BLUR, -MENU_BLUR);
         live.blur.set_size(w + 2 * MENU_BLUR, h + 2 * MENU_BLUR);
-        const group = global.window_group;
+        // global.window_group has no size of its own (its children paint
+        // where they are): the copy is as big as the stage, at scale 1.
         live.copy.set_position(-(sx - MENU_BLUR), -(sy - MENU_BLUR));
-        live.copy.set_size(group.width, group.height);
+        live.copy.set_size(global.stage.width, global.stage.height);
         live.glass.show();
+        live.glass.allocate(Clutter.ActorBox.new(x, y, x + w, y + h));
         if (!menu._xeeonosLiveLogged) {
             menu._xeeonosLiveLogged = true;
             console.log(`XeeonOS Shell: menu live blur (${box.style_class})`);
-            console.log(`XeeonOS Shell: DIAG live ${bx - ox},${by - oy} ${w}x${h} r${r} stage ${sx},${sy} group ${group.width}x${group.height} ` +
+            console.log(`XeeonOS Shell: DIAG live ${bx - ox},${by - oy} ${w}x${h} r${r} stage ${sx},${sy} stage ${global.stage.width}x${global.stage.height} alloc ${live.glass.has_allocation()} ` +
                 `glass mapped ${live.glass.mapped} border ${boxPointer._border.width}x${boxPointer._border.height} mapped ${boxPointer._border.mapped}`);
         }
     }

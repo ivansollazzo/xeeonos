@@ -161,6 +161,8 @@ as_test gsettings set org.gnome.desktop.interface color-scheme default
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|DIAG)' \
     | uniq | sed s,^,LOOK-,
 echo "LOOK-GLASSES-$glasses"
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'JS ERROR|JS WARNING|Gjs-WARNING|Exception' \
+    | tail -30 | cut -c1-300 | sed s,^,JSERR-,
 as_test gsettings get org.gnome.desktop.interface font-name | sed s,^,FONT-,
 as_test gsettings get org.gnome.desktop.interface monospace-font-name | sed s,^,MONOFONT-,
 fc-list : family | grep -qx 'IBM Plex Sans' && echo FONT-IBMPlexSans-installed

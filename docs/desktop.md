@@ -88,7 +88,27 @@ the defaults are in `zz-xeeonos.gschema.override`.
       while the desktop is in use. The glass is drawn outside the dock,
       which would clip a shadow of its own, and clipped with Cairo,
       because St draws a background picture as a rectangle even under
-      rounded corners.
+      rounded corners;
+    - the **menus as dark glass** (quick settings, calendar, the menus of
+      the bar and of the dock, the desktop's right-click menu): when only
+      the wallpaper is under a menu, the same blurred wallpaper under a
+      black 70% veil, clipped to the menu's rounded corners; over a window
+      or in the overview GNOME's own menu colour (a glass there would show
+      the wallpaper through the window). It is painted on the menu's own
+      BoxPointer border area, so it follows the menu's animations. The
+      menu's cards and buttons, opaque in GNOME's theme, are the same
+      amount of white made translucent: over GNOME's grey they look as
+      before;
+    - the **overview and app grid** over the blurred wallpaper under a
+      black 75% veil, instead of GNOME's flat grey: the 64-pixel copy as
+      an St background picture that the GPU stretches, the veil a plain
+      colour over it, so the CPU draws nothing.
+
+    Performance: the menu glass of a monitor (stretched wallpaper and
+    veil) is made once per wallpaper, at half size, and a menu only copies
+    its piece of it, also while it grows (quick settings submenus); what is
+    under a menu is looked at once per opening; the journal gets a line
+    only when something changes.
 
     It also closes the login overview when XeeonOS Dock was enabled after
     the start (GNOME loads extensions asynchronously), and shows an

@@ -740,6 +740,7 @@ class MenuGlass {
     constructor(wallpaper) {
         this._wallpaper = wallpaper;
         this._menus = new Set();
+        this._cache = new Map(); // monitor index -> {key, surface}
         this._injections = new InjectionManager();
         const glass = this;
         this._injections.overrideMethod(PopupMenu.prototype, 'open', open => function (...args) {
@@ -765,7 +766,36 @@ class MenuGlass {
             border.connectObject('repaint', () => this._paint(menu, border), this);
             menu.connectObject('destroy', () => this._forget(menu), this);
         }
+        // What is under the menu is looked at once per opening, at its
+        // first paint (the menu has its place only then).
+        menu._xeeonosBare = null;
         border.queue_repaint();
+    }
+
+    // The glass of a whole monitor, made once per wallpaper and monitor:
+    // the stretched wallpaper with the veil already on it, at half size (it
+    // is a strong blur, half size loses nothing). Painting a menu is then one
+    // copy of a piece of it, also while a menu grows (quick settings
+    // submenus), never the wallpaper and the veil again.
+    _glassFor(monitor) {
+        const key = `${this._wallpaper.path}|${monitor.x},${monitor.y},${monitor.width}x${monitor.height}`;
+        let entry = this._cache.get(monitor.index);
+        if (entry?.key === key)
+            return entry.surface;
+        entry?.surface?.finish();
+        const surface = new Cairo.ImageSurface(Cairo.Format.RGB24,
+            Math.ceil(monitor.width / 2), Math.ceil(monitor.height / 2));
+        const cr = new Cairo.Context(surface);
+        cr.scale(0.5, 0.5);
+        const painted = this._wallpaper.paint(cr, monitor, monitor.x, monitor.y);
+        cr.setSourceRGBA(...MENU_VEIL);
+        cr.paint();
+        cr.$dispose();
+        entry = {key, surface: painted ? surface : null};
+        this._cache.set(monitor.index, entry);
+        console.log(`XeeonOS Shell: menu glass made for monitor ${monitor.index}` +
+            ` (${monitor.width}x${monitor.height}${painted ? '' : ', no wallpaper'})`);
+        return entry.surface;
     }
 
     _forget(menu) {
@@ -823,22 +853,21 @@ class MenuGlass {
                 sx + w / 2 >= m.x && sx + w / 2 < m.x + m.width &&
                 sy + h / 2 >= m.y && sy + h / 2 < m.y + m.height) ??
                 Main.layoutManager.primaryMonitor;
-            const bare = this._bare(sx, sy, w, h);
+            if (menu._xeeonosBare === null)
+                menu._xeeonosBare = this._bare(sx, sy, w, h);
+            const surface = menu._xeeonosBare && monitor ? this._glassFor(monitor) : null;
             cr.save();
             roundedPath(cr, x, y, w, h, r);
             cr.clip();
-            let glass = false;
-            if (bare) {
-                cr.pushGroup();
-                glass = this._wallpaper.paint(cr, monitor, sx - x, sy - y);
-                cr.popGroupToSource();
-                if (glass) {
-                    cr.paint();
-                    cr.setSourceRGBA(...MENU_VEIL);
-                    cr.paint();
-                }
-            }
-            if (!glass) {
+            const glass = Boolean(surface);
+            if (glass) {
+                // The border area's origin is at stage (sx - x, sy - y).
+                cr.translate(monitor.x - (sx - x), monitor.y - (sy - y));
+                cr.scale(2, 2);
+                cr.setSourceSurface(surface, 0, 0);
+                cr.getSource().setFilter(Cairo.Filter.BILINEAR);
+                cr.paint();
+            } else {
                 const c = menu._xeeonosSolid;
                 cr.setSourceRGBA(c.red / 255, c.green / 255, c.blue / 255, c.alpha / 255);
                 cr.paint();
@@ -855,11 +884,19 @@ class MenuGlass {
     }
 
     wallpaperChanged() {
+        this._dropCache();
         for (const menu of this._menus)
             menu._boxPointer?._border?.queue_repaint();
     }
 
+    _dropCache() {
+        for (const entry of this._cache.values())
+            entry.surface?.finish();
+        this._cache.clear();
+    }
+
     destroy() {
+        this._dropCache();
         this._injections.clear();
         for (const menu of [...this._menus])
             this._forget(menu);
@@ -869,69 +906,62 @@ class MenuGlass {
 // --- Overview and app grid: over the blurred, darkened wallpaper -----------
 
 // GNOME paints the overview (window picker and app grid) on a flat dark
-// grey (#overviewGroup). XeeonOS paints there the wallpaper blurred (the
-// small copy stretched over each monitor) under a dark veil, once per
-// wallpaper: the overview covers the whole screen, so nothing else would
-// show through it anyway.
-const OVERVIEW_VEIL = [0, 0, 0, 0.75];
+// grey (#overviewGroup). XeeonOS shows there the wallpaper blurred under a
+// dark veil: on each monitor the 64-pixel copy of the wallpaper as an St
+// background picture ("cover", like the wallpaper), which the GPU stretches
+// (the same blur the bar and the dock draw), and over it the veil as a
+// plain colour. Nothing is drawn by the CPU, and nothing again while the
+// overview is in use. The overview covers the whole screen, so nothing
+// else would show through it anyway, and it has no rounded corners (St
+// draws a background picture as a rectangle).
+const OVERVIEW_VEIL = 'rgba(0, 0, 0, 0.75)';
 
-const OverviewGlass = GObject.registerClass(
-class OverviewGlass extends St.DrawingArea {
+class OverviewGlass {
     constructor(wallpaper) {
-        super({name: 'xeeonosOverviewGlass', reactive: false});
         this._wallpaper = wallpaper;
+        this._actor = new St.Widget({name: 'xeeonosOverviewGlass', reactive: false});
         const group = Main.layoutManager.overviewGroup;
-        group.insert_child_at_index(this, 0);
+        group.insert_child_at_index(this._actor, 0);
         group.add_style_class_name('xeeonos-glass');
-        Main.layoutManager.connectObject('monitors-changed', () => this._resize(), this);
-        this._resize();
-        console.log('XeeonOS Shell: overview glass on');
+        Main.layoutManager.connectObject('monitors-changed', () => this._build(), this);
+        this._build();
     }
 
-    _resize() {
-        this.set_position(0, 0);
-        this.set_size(global.stage.width, global.stage.height);
-        this.queue_repaint();
+    _build() {
+        this._actor.destroy_all_children();
+        const path = this._wallpaper.path;
+        const file = path ? Gio.File.new_for_path(path).get_uri() : null;
+        for (const m of Main.layoutManager.monitors) {
+            const monitor = new St.Widget({
+                x: m.x, y: m.y, width: m.width, height: m.height,
+                clip_to_allocation: true,
+                // No wallpaper: GNOME's own colour.
+                style: file
+                    ? `background-image: url("${file}"); background-size: cover; background-position: center;`
+                    : 'background-color: #222226;',
+            });
+            if (file) {
+                monitor.add_child(new St.Widget({
+                    width: m.width, height: m.height,
+                    style: `background-color: ${OVERVIEW_VEIL};`,
+                }));
+            }
+            this._actor.add_child(monitor);
+        }
+        console.log(`XeeonOS Shell: overview glass on ${Main.layoutManager.monitors.length} monitors` +
+            `${file ? '' : ' (no wallpaper)'}`);
     }
 
     wallpaperChanged() {
-        this.queue_repaint();
-    }
-
-    vfunc_repaint() {
-        const cr = this.get_context();
-        const [width] = this.get_surface_size();
-        const W = this.width, H = this.height;
-        if (W <= 0 || H <= 0) {
-            cr.$dispose();
-            return;
-        }
-        cr.scale(width / W, width / W);
-        let painted = 0;
-        for (const m of Main.layoutManager.monitors) {
-            cr.save();
-            cr.rectangle(m.x, m.y, m.width, m.height);
-            cr.clip();
-            if (this._wallpaper.paint(cr, m, 0, 0)) {
-                painted++;
-                cr.setSourceRGBA(...OVERVIEW_VEIL);
-            } else {
-                // No wallpaper: GNOME's own colour.
-                cr.setSourceRGBA(0x22 / 255, 0x22 / 255, 0x26 / 255, 1);
-            }
-            cr.paint();
-            cr.restore();
-        }
-        cr.$dispose();
-        console.log(`XeeonOS Shell: overview glass painted ${W}x${H} (${painted} monitors with wallpaper)`);
+        this._build();
     }
 
     destroy() {
         Main.layoutManager.disconnectObject(this);
         Main.layoutManager.overviewGroup.remove_style_class_name('xeeonos-glass');
-        super.destroy();
+        this._actor.destroy();
     }
-});
+}
 
 // --- XeeonOS updates -------------------------------------------------------
 

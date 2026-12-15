@@ -346,7 +346,7 @@ TIMEOUT=1200 tools/boot-test.sh \
     --expect "LOOK-XeeonOS Shell: bar veil painted [0-9]+x[0-9]+" \
     --expect "LOOK-XeeonOS Shell: menu glass \(.*quick-settings" \
     --expect "LOOK-XeeonOS Shell: menu glass \(.*datemenu-popover" \
-    --expect "LOOK-XeeonOS Shell: overview glass painted [0-9]+x[0-9]+ \(1 monitors with wallpaper\)" \
+    --expect "LOOK-XeeonOS Shell: overview glass on 1 monitors$" \
     --expect "FONT-JetBrainsMono-installed" \
     --expect "TERMINAL-ptyxis" \
     --expect "PTYXIS-PALETTE-'xeeonos'" \

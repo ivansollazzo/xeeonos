@@ -1,0 +1,11 @@
+
+/* XeeonOS login screen (desktop/build.sh adds this to GNOME Shell's
+ * theme; docs/desktop.md): the blurred dark X of the wallpaper behind the
+ * user list and the password field. The accent (slate) comes from the
+ * GSettings defaults; the logo at the bottom from org.gnome.login-screen. */
+#lockDialogGroup {
+  background-color: #0b0b0d;
+  background-image: url("file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark-blur.png");
+  background-size: cover;
+  background-position: center;
+}

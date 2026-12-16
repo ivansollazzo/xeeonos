@@ -1,0 +1,32 @@
+#!/bin/sh
+# Hibernation and the drivers: the image of the memory is made at the very
+# last moment, after the drivers have stopped the devices, and stopping a
+# device can take memory (a graphics card with its own video memory moves it
+# into the RAM). The kernel keeps only 1 MiB free for that
+# (/sys/power/reserved_size): with a busy desktop the image no longer fits
+# ("Error -12 creating image") and the computer goes back to sleep instead
+# of hibernating. So before hibernating the kernel is told to keep free,
+# for any hardware: the video memory in use (where the driver tells it,
+# e.g. amdgpu) plus a quarter, plus 1/16 of the RAM (at least 256 MiB); at
+# most half of the RAM. (The kernel frees caches to make room; the session
+# itself is saved as before.)
+# (systemd-sleep runs this with "pre"/"post" and the sleep operation, and the
+# step it is doing in $SYSTEMD_SLEEP_ACTION.)
+[ "$1" = pre ] || exit 0
+case ${SYSTEMD_SLEEP_ACTION:-$2} in
+    hibernate|hybrid-sleep) ;;
+    *) exit 0 ;;
+esac
+vram=0
+for used in /sys/class/drm/card*/device/mem_info_vram_used; do
+    [ -r "$used" ] && vram=$(( vram + $(cat "$used") ))
+done
+mib=1048576
+ram=$(awk '/^MemTotal:/ { print $2 * 1024 }' /proc/meminfo)
+spare=$(( ram / 16 ))
+[ "$spare" -ge $(( 256 * mib )) ] || spare=$(( 256 * mib ))
+reserve=$(( vram + vram / 4 + spare ))
+[ "$reserve" -le $(( ram / 2 )) ] || reserve=$(( ram / 2 ))
+echo "$reserve" > /sys/power/reserved_size
+echo "Hibernation: $(( reserve / mib )) MiB kept free for the drivers (video memory in use: $(( vram / mib )) MiB)"
+exit 0

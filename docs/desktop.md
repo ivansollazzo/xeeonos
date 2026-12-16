@@ -11,12 +11,13 @@ The published XeeonOS images have the GNOME desktop (module
   the module `audio`, Bluetooth is part of the core system, printers come
   with the extension `printing` (see [printing.md](printing.md)), scanners
   with the extension `scanner` (see [scanner.md](scanner.md));
-- the applications that must be part of the system: **Console** (terminal),
-  **Files** (Nautilus, which also opens archives) and **System Monitor**
-  (processes and resources), and **Disks** (format USB sticks, disk
-  health, disk images). Screenshots are part of GNOME Shell. Every
-  other application comes from Flathub, with **GNOME Software** as the app
-  store (extension `flatpak`, see [flatpak.md](flatpak.md));
+- the applications that must be part of the system: **Ptyxis** (terminal,
+  aware of distrobox containers), **Files** (Nautilus, which also opens
+  archives) and **Disks** (format USB sticks, disk health, disk images).
+  Screenshots are part of GNOME Shell. Every other application comes from
+  Flathub, with **GNOME Software** as the app store (extension `flatpak`,
+  see [flatpak.md](flatpak.md)); among them **Resources** (processes and
+  system resources), **Clocks** and **Weather**;
 - the services GNOME uses by itself and shows in Settings: the
   **fingerprint reader** (fprintd: login and unlock), **Thunderbolt and
   USB4** devices (bolt), automatic **rotation and brightness**
@@ -27,12 +28,132 @@ The published XeeonOS images have the GNOME desktop (module
   of Windows, NAS and NFS;
 - graphics with Mesa for Intel, AMD and Nouveau (OpenGL, Vulkan, video
   decoding); `glxinfo` and `vulkaninfo` tell which GPU draws;
-- the interface font is Adwaita Sans (part of GNOME); Noto fonts cover every
-  other language, emoji included.
+- the interface font is IBM Plex Sans and the monospace font JetBrains Mono
+  (both SIL Open Font License 1.1, Arch packages `ttf-ibm-plex` and
+  `ttf-jetbrains-mono`); Noto fonts cover every other language, emoji
+  included.
 
 The keyboard chosen at setup is also the layout of the login screen
 (`/etc/X11/xorg.conf.d/00-keyboard.conf`, read by systemd-localed), and
 GNOME makes it the first user's input source at their first login.
+
+## The XeeonOS look
+
+Everything is in `desktop/` and built into the image by
+`desktop/build.sh` (called by `mkosi.profiles/gnome/mkosi.build.chroot`);
+the defaults are in `zz-xeeonos.gschema.override`.
+
+- **Colours**: the zinc greys of the XeeonOS logo (`#18181b`, `#fafafa`)
+  with GNOME's own **slate** accent (`org.gnome.desktop.interface
+  accent-color`; the user can pick another in Settings > Appearance). Icons
+  (Adwaita) stay GNOME's; fonts: IBM Plex Sans (interface, documents,
+  login screen) and JetBrains Mono (terminal, code).
+- **Wallpaper**: the cut X of the logo with a slate glow, light and dark
+  (`desktop/wallpaper/*.svg`, drawn at 3840x2160 into
+  `/usr/share/backgrounds/xeeonos/*.jxl`, listed in Settings >
+  Appearance).
+- **Applications** (libadwaita): `~/.config/gtk-4.0/gtk.css` imports
+  `xeeonos.css`, libadwaita's colour variables in the zinc greys. Both are
+  copied at every login (user unit `xeeonos-desktop-files.service`):
+  `xeeonos.css` is always replaced by the one in `/usr`, `gtk.css` is
+  copied only if missing (delete its `@import` line for plain Adwaita).
+  Flatpak applications see the same folder (global override
+  `filesystems=xdg-config/gtk-4.0:ro` in `/var/lib/flatpak/overrides/global`,
+  written once), so native and Flatpak applications look the same.
+  Applications with GTK 3 or Qt keep their own look.
+- **Terminal**: Ptyxis with the XeeonOS palette (`xeeonos.palette`, copied
+  to `~/.local/share/org.gnome.Ptyxis/palettes`, default of new profiles).
+- **GNOME Shell extensions** (system ones, in
+  `/usr/share/gnome-shell/extensions`, on for every user):
+  - **XeeonOS Shell** (`desktop/shell`, ours): GNOME's own shell theme
+    (dark, also in light mode, as in GNOME) with two touches, the only
+    things its `stylesheet.css` styles:
+    - the **top bar clear** over the wallpaper. Under it, in the
+      background layer (above the wallpaper, below every window), the
+      wallpaper blurred and a veil, both fading out over twice the bar's
+      height. One rule, whatever the light/dark mode: the mean linear
+      luminance of the blurred wallpaper under the bar; above 0.5 a light
+      veil (white 62%) and dark text and icons, otherwise a dark veil
+      (black 50%) and white text and icons. Text and icons keep the inner
+      layer of GNOME's window shadow (`0 0 5px 2px` at 10%: St takes one
+      shadow per element). GNOME's black bar, without veil, as soon as a
+      window touches it (maximized or moved under it) and in the overview.
+      While workspaces slide, GNOME shows a picture of each workspace above
+      every window: each picture whose workspace has a clear bar gets its
+      own veil, which slides with it (the veil no longer disappears while
+      switching workspace);
+    - the **dock as dark glass**: behind XeeonOS Dock, a drawing of ours
+      (GNOME's window shadow, the same three layers as libadwaita's
+      `window.csd`, and inside the dock's rounded corners the wallpaper
+      blurred under the bar's dark veil), always dark whatever the
+      wallpaper, so GNOME's white app icons stay readable. The blur of both
+      is a 64-pixel copy of the wallpaper (cached in
+      `~/.cache/xeeonos-shell`) stretched, so nothing is blurred again
+      while the desktop is in use. The glass is drawn outside the dock,
+      which would clip a shadow of its own, and clipped with Cairo,
+      because St draws a background picture as a rectangle even under
+      rounded corners;
+    - the **menus as dark glass** (quick settings, calendar, the menus of
+      the bar and of the dock, the desktop's right-click menu): what is
+      under the menu, windows or wallpaper, blurred live (GNOME's own
+      `Shell.BlurEffect` on a copy of the windows' layer placed where the
+      menu is) under a black 70% veil, clipped to the menu's rounded
+      corners by a small shader. It lives in the menu's own BoxPointer
+      border area, so it follows the menu's animations, and it is drawn
+      only while the menu is open. Under it, as a fallback and for the
+      first frame, the static glass (the blurred wallpaper, or GNOME's own
+      colour over a window), drawn once per opening. The
+      menu's cards and buttons, opaque in GNOME's theme, are the same
+      amount of white made translucent: over GNOME's grey they look as
+      before;
+    - the **overview and app grid** over the blurred wallpaper under a
+      black 75% veil, instead of GNOME's flat grey: the 64-pixel copy as
+      an St background picture that the GPU stretches, the veil a plain
+      colour over it, so the CPU draws nothing.
+
+    Performance: the live blur of a menu costs GPU only while the menu is
+    open; the static glass under it (stretched wallpaper and veil) is made
+    once per wallpaper, at half size, and a menu only copies its piece of
+    it; the journal gets a line only when something changes.
+
+    Light on the CPU: what moves is checked once per frame (not once per
+    signal), the wallpaper's brightness is read once per wallpaper, the
+    dock's drawing is made again only when the dock changes size (moving
+    it, as intellihide does, only moves the drawing; the wallpaper under it
+    is drawn again 150 ms after it stops), and the journal gets a line only
+    when something changes state, never one per frame.
+
+    It also closes the login overview when XeeonOS Dock was enabled after
+    the start (GNOME loads extensions asynchronously), and shows an
+    **update** icon in the top bar and a tile in the quick settings when
+    XeeonOS Updates has an update ready (the tile opens it).
+  - **XeeonOS Dock** (`desktop/dock`): Dash to Dock with its own name, UUID
+    (`xeeonos-dock@xeeonos.github.io`) and settings schema
+    (`org.gnome.shell.extensions.xeeonos-dock`), made by `fork.sh` from the
+    upstream commit pinned in `upstream.conf`, like Ubuntu's dock. A
+    floating dock at the bottom with the look of GNOME's own dash (built-in
+    theme), that moves out of the way of windows, with
+    Files, Firefox, Ptyxis, Calendar, Clocks, Weather, Software and
+    Settings, dots for running applications, the count of unread
+    notifications on the icons and the app grid button at the end (nine
+    dots about half as wide as an app icon: `view-app-grid-user-symbolic`).
+  - **Dynamic Calendar, Clocks and Weather Icons [Reborn]**
+    (`desktop/live-icons`, pinned, unchanged): today's date on Calendar,
+    the time on Clocks, the weather on Weather.
+  - **AppIndicator** (Arch package): icons of background applications in the
+    top bar.
+- **Login screen**: GDM runs GNOME Shell without extensions, so
+  `desktop/build.sh` adds `desktop/gdm/xeeonos-gdm.css` (the blurred dark
+  X as background) to the shell theme
+  (`/usr/share/gnome-shell/gnome-shell-theme.gresource`, rebuilt from the
+  installed one). The greeter is always dark with the slate accent
+  (`/usr/share/gdm/dconf/50-xeeonos`, compiled by `mkosi.postinst`), like
+  the boot screen; the small logo at the bottom is
+  `org.gnome.login-screen logo`.
+
+To move XeeonOS Dock or the live icons to a newer upstream version, change
+`COMMIT` in their `upstream.conf` and look at the screenshots of "Test
+desktop".
 
 ## Settings
 
@@ -55,5 +176,8 @@ module next to it. Recovery and the installer stay text-based.
 
 `tools/ci/desktop.sh` starts an image after an unattended setup and checks
 the login screen and the keyboard layout, then an automatic login into
-GNOME with that keyboard as input source and with sound. The virtual
+GNOME with that keyboard as input source and with sound, and checks that
+the four extensions are active, the wallpaper, accent and dock defaults are
+set and the colour files are in the user's home (screenshots of the login
+screen and of the desktop are in the job log). The virtual
 machine has no GPU: GNOME Shell draws with Mesa's software renderer.

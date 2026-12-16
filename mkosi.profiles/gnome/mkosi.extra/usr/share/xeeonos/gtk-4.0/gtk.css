@@ -1,0 +1,4 @@
+/* Copied once to ~/.config/gtk-4.0/gtk.css (yours to change). It loads the
+ * XeeonOS colours, kept up to date by every login. Delete the line below
+ * to go back to plain Adwaita. */
+@import url("xeeonos.css");

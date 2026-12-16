@@ -61,6 +61,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
   issues: write
   pull-requests: read
 
@@ -108,9 +109,16 @@ jobs:
               exit 1
             fi
           else
-            # Yesterday's snapshot (on Tuesday: Monday's): today's may still
-            # be being written.
-            for days in 1 2 3 4 5 6 7; do
+            # Scheduled: Monday's snapshot, also when GitHub starts the
+            # Tuesday schedule late (even on Wednesday). By hand: yesterday's.
+            # Today's may still be being written.
+            if [[ $GITHUB_EVENT_NAME == schedule ]]; then
+              start=$(( $(date -u +%u) - 1 ))
+              (( start == 0 )) && start=7
+            else
+              start=1
+            fi
+            for days in $(seq "$start" $(( start + 6 ))); do
               date=$(date -u -d "$days days ago" +%Y/%m/%d)
               exists "$date" && break
               date=""
@@ -309,3 +317,18 @@ jobs:
               *) tools/issues.sh comment "$number" "Could not check whether $where fixes it: look by hand." ;;
             esac
           done
+          # The last accepted bug is fixed on testing: a stable that waited
+          # for it goes now. (Issues closed with the workflow's own token
+          # start no workflow, so release.yml is started here.)
+          if [[ -z $(tools/issues.sh numbers accepted-bug open) ]]; then
+            waits=$(tools/issues.sh numbers stable-waits open)
+            if [[ -n $waits ]]; then
+              gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/dispatches" \
+                -f ref=testing -f "inputs[candidate]=green" \
+                -f "inputs[reason]=The accepted Arch bugs are fixed on testing (stable waited for them)." \
+                -f "inputs[auto_merge]=true" --silent
+              for n in $waits; do
+                tools/issues.sh close "$n" "The accepted bugs are fixed on testing: Create new stable started by itself."
+              done
+            fi
+          fi

@@ -66,6 +66,107 @@ pgrep -u test -l -x gnome-shell | sed s,^,DESKTOP-,
 pgrep -u test -x gnome-shell >/dev/null || diag test
 sleep 15
 uid=$(id -u test)
+# The XeeonOS look (docs/desktop.md): the four extensions are active, the
+# defaults are set, the colour files are in the home, the login screen theme
+# has the XeeonOS background; screenshots of the empty desktop and of a
+# maximized Ptyxis (bar solid, XeeonOS palette) for the log.
+as_test() {
+    runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+        XDG_RUNTIME_DIR="/run/user/$uid" "$@"
+}
+for uuid in xeeonos-shell@xeeonos.github.io xeeonos-dock@xeeonos.github.io \
+    appindicatorsupport@rgcjonas.gmail.com \
+    dynamic-calendar-and-clocks-icons-reborn@thecalamityjoe87.github.com; do
+    info=$(as_test env LC_ALL=C.UTF-8 LANGUAGE=C gnome-extensions info "$uuid" 2>&1)
+    echo "$info" | sed s,^,EXTENSION-INFO-,
+    state=$(echo "$info" | sed -n 's/^ *State: *//p')
+    echo "EXTENSION-$uuid-${state:-missing}"
+done
+as_test gsettings get org.gnome.desktop.interface accent-color | sed s,^,ACCENT-,
+as_test gsettings get org.gnome.desktop.background picture-uri-dark | sed s,^,WALLPAPER-,
+test -s /usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl && echo WALLPAPER-FILE-OK
+as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-trash | sed s,^,DOCK-trash-,
+as_test gsettings get org.gnome.shell favorite-apps | sed s,^,FAVORITES-,
+test "$(sha256sum < /home/test/.config/gtk-4.0/xeeonos.css)" = "$(sha256sum < /usr/share/xeeonos/gtk-4.0/xeeonos.css)" &&
+    echo GTKCSS-copied
+grep -q '^@import url("xeeonos.css");' /home/test/.config/gtk-4.0/gtk.css && echo GTKCSS-imported
+test -s /home/test/.local/share/org.gnome.Ptyxis/palettes/xeeonos.palette && echo PALETTE-copied
+grep -q '^filesystems=xdg-config/gtk-4.0:ro;' /var/lib/flatpak/overrides/global && echo FLATPAK-override
+grep -aq xeeonos-x-dark-blur /usr/share/gnome-shell/gnome-shell-theme.gresource && echo GDM-THEME-xeeonos
+test -x /usr/bin/ptyxis && echo TERMINAL-ptyxis
+# For the log: what the shell said about the extensions, and the palette
+# folders Ptyxis knows (its palette key is not documented).
+journalctl -b --no-pager -o cat _UID="$uid" | grep -iE 'xeeonos|extension|dash|appindicator|dynamic' \
+    | tail -40 | cut -c1-300 | sed s,^,SHELL-LOG-,
+journalctl -b --no-pager -o short-monotonic _UID="$uid" | grep -E 'XeeonOS Shell|gnome-shell.*(JS|rror)' \
+    | tail -40 | cut -c1-300 | sed s,^,XSHELL-LOG-,
+as_test gsettings list-keys org.gnome.Ptyxis.Profile | tr '\n' ' ' | sed s,^,PTYXIS-KEYS-,; echo
+as_test gsettings get org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/ci/ palette | sed s,^,PTYXIS-PALETTE-,
+as_test gsettings get org.gnome.Ptyxis interface-style | sed s,^,PTYXIS-STYLE-,
+echo SHOW-DESKTOP
+sleep 30
+session_vars=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user show-environment \
+    | grep -E '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|XDG_DATA_DIRS)=')
+runuser -u test -- env $session_vars ptyxis --maximize -- sh -c 'xctl status; sleep 400' >/tmp/ptyxis.log 2>&1 &
+sleep 20
+echo SHOW-WINDOW
+sleep 30
+# The menus over a window: blurred live, never see-through (Ivan's quick
+# settings on 26.12 testing showed the window sharp through them).
+echo SHOW-QS-window
+sleep 35
+echo SHOW-CAL-window
+sleep 35
+# Switching workspace (to the empty one and back): the bar's veil slides
+# with its workspace (journal line checked below).
+echo SHOW-SWITCH
+sleep 20
+# One glass per dock, created once (PR #96 stacked ~200 over the dock):
+# counted before the scale changes below, which make the docks again.
+glasses=$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass on')
+# The same at 125% (Ivan's ThinkPad: fractional scale, where the quick
+# settings were see-through).
+gdctl() { runuser -u test -- env $session_vars gdctl "$@"; }
+as_test gsettings set org.gnome.mutter experimental-features "['scale-monitor-framebuffer']"
+connector=$(gdctl show 2>/dev/null | sed -n 's/^.*Monitor \([A-Za-z0-9-]*\).*$/\1/p' | head -1)
+connector=${connector:-Virtual-1}
+echo "SCALE-connector $connector"
+gdctl set --logical-monitor --primary --monitor "$connector" --scale 1.25 2>&1 | sed s,^,SCALE-,
+sleep 10
+gdctl show 2>&1 | grep -i scale | sed s,^,SCALE-,
+echo SHOW-QS-window125
+sleep 35
+echo SHOW-CAL-window125
+sleep 35
+gdctl set --logical-monitor --primary --monitor "$connector" --scale 1 2>&1 | sed s,^,SCALE-,
+sleep 10
+sed s,^,PTYXIS-LOG-, /tmp/ptyxis.log | head -20
+pkill -u test -x ptyxis || true
+sleep 5
+# The shell up close, in light and in dark: quick settings (Super+S), the
+# calendar (Super+V), the app grid (Super+A) and a search. The keys are
+# pressed from outside (boot-test.sh steps), on each SHOW- line.
+for scheme in light dark; do
+    if [[ $scheme = dark ]]; then
+        as_test gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+        sleep 15
+    fi
+    for part in QS CAL GRID SEARCH; do
+        echo "SHOW-$part-$scheme"
+        sleep 35
+    done
+done
+as_test gsettings set org.gnome.desktop.interface color-scheme default
+# What XeeonOS Shell did with the top bar and the dock meanwhile.
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small)' \
+    | uniq | sed s,^,LOOK-,
+echo "LOOK-GLASSES-$glasses"
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'JS ERROR|JS WARNING|Gjs-WARNING|Exception' \
+    | tail -30 | cut -c1-300 | sed s,^,JSERR-,
+as_test gsettings get org.gnome.desktop.interface font-name | sed s,^,FONT-,
+as_test gsettings get org.gnome.desktop.interface monospace-font-name | sed s,^,MONOFONT-,
+fc-list : family | grep -qx 'IBM Plex Sans' && echo FONT-IBMPlexSans-installed
+fc-list : family | grep -qx 'JetBrains Mono' && echo FONT-JetBrainsMono-installed
 runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
     gsettings get org.gnome.desktop.input-sources sources | sed s,^,SOURCES-,
 if test -S "/run/user/$uid/pipewire-0"; then echo SOUND-ready; fi
@@ -181,11 +282,44 @@ test -s /usr/share/pixmaps/xeeonos-logo-light.svg && echo LOGO-FILE-OK
 runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
     gsettings get org.gnome.shell always-show-log-out | sed s,^,LOGOUT-,
 SCRIPT
-rm -f out/screen-greeter.ppm
-TIMEOUT=900 tools/boot-test.sh \
+rm -f out/screen-*.ppm
+rc=0
+TIMEOUT=1500 tools/boot-test.sh \
     --setup out/setup.txt \
     --wait "SHOW-GREETER" 20 \
     --shot "SHOW-GREETER" out/screen-greeter.ppm \
+    --wait "SHOW-DESKTOP" 20 \
+    --shot "SHOW-DESKTOP" out/screen-desktop.ppm \
+    --wait "SHOW-WINDOW" 15 \
+    --shot "SHOW-WINDOW" out/screen-window.ppm \
+    --keys "SHOW-QS-window" "meta_l-s" --wait "SHOW-QS-window" 8 \
+    --shot "SHOW-QS-window" out/screen-qs-window.ppm --keys "SHOW-QS-window" "esc" \
+    --keys "SHOW-CAL-window" "meta_l-v" --wait "SHOW-CAL-window" 8 \
+    --shot "SHOW-CAL-window" out/screen-cal-window.ppm --keys "SHOW-CAL-window" "esc" \
+    --keys "SHOW-SWITCH" "meta_l-pgdn" --wait "SHOW-SWITCH" 5 \
+    --keys "SHOW-SWITCH" "meta_l-pgup" \
+    --keys "SHOW-QS-window125" "meta_l-s" --wait "SHOW-QS-window125" 8 \
+    --shot "SHOW-QS-window125" out/screen-qs-window125.ppm --keys "SHOW-QS-window125" "esc" \
+    --keys "SHOW-CAL-window125" "meta_l-v" --wait "SHOW-CAL-window125" 8 \
+    --shot "SHOW-CAL-window125" out/screen-cal-window125.ppm --keys "SHOW-CAL-window125" "esc" \
+    --keys "SHOW-QS-light" "meta_l-s" --wait "SHOW-QS-light" 8 \
+    --shot "SHOW-QS-light" out/screen-qs-light.ppm --keys "SHOW-QS-light" "esc" \
+    --keys "SHOW-CAL-light" "meta_l-v" --wait "SHOW-CAL-light" 8 \
+    --shot "SHOW-CAL-light" out/screen-cal-light.ppm --keys "SHOW-CAL-light" "esc" \
+    --keys "SHOW-GRID-light" "meta_l-a" --wait "SHOW-GRID-light" 10 \
+    --shot "SHOW-GRID-light" out/screen-grid-light.ppm --keys "SHOW-GRID-light" "esc esc" \
+    --keys "SHOW-SEARCH-light" "meta_l" --wait "SHOW-SEARCH-light" 5 \
+    --keys "SHOW-SEARCH-light" "f i" --wait "SHOW-SEARCH-light" 8 \
+    --shot "SHOW-SEARCH-light" out/screen-search-light.ppm --keys "SHOW-SEARCH-light" "esc esc esc" \
+    --keys "SHOW-QS-dark" "meta_l-s" --wait "SHOW-QS-dark" 8 \
+    --shot "SHOW-QS-dark" out/screen-qs-dark.ppm --keys "SHOW-QS-dark" "esc" \
+    --keys "SHOW-CAL-dark" "meta_l-v" --wait "SHOW-CAL-dark" 8 \
+    --shot "SHOW-CAL-dark" out/screen-cal-dark.ppm --keys "SHOW-CAL-dark" "esc" \
+    --keys "SHOW-GRID-dark" "meta_l-a" --wait "SHOW-GRID-dark" 10 \
+    --shot "SHOW-GRID-dark" out/screen-grid-dark.ppm --keys "SHOW-GRID-dark" "esc esc" \
+    --keys "SHOW-SEARCH-dark" "meta_l" --wait "SHOW-SEARCH-dark" 5 \
+    --keys "SHOW-SEARCH-dark" "f i" --wait "SHOW-SEARCH-dark" 8 \
+    --shot "SHOW-SEARCH-dark" out/screen-search-dark.ppm --keys "SHOW-SEARCH-dark" "esc esc esc" \
     --credential desktop-test=out/desktop-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \
@@ -223,5 +357,47 @@ TIMEOUT=900 tools/boot-test.sh \
     --expect "LOGO-'/usr/share/pixmaps/xeeonos-logo-light.svg'" \
     --expect "LOGO-FILE-OK" \
     --expect "LOGOUT-true" \
-    out/disk.raw out/serial-desktop.log
+    --expect "EXTENSION-xeeonos-shell@xeeonos.github.io-ACTIVE" \
+    --expect "EXTENSION-xeeonos-dock@xeeonos.github.io-ACTIVE" \
+    --expect "EXTENSION-appindicatorsupport@rgcjonas.gmail.com-ACTIVE" \
+    --expect "EXTENSION-dynamic-calendar-and-clocks-icons-reborn@thecalamityjoe87.github.com-ACTIVE" \
+    --expect "ACCENT-'slate'" \
+    --expect "WALLPAPER-'file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'" \
+    --expect "WALLPAPER-FILE-OK" \
+    --expect "DOCK-trash-false" \
+    --expect "FAVORITES-\['org.gnome.Nautilus.desktop', 'org.mozilla.firefox.desktop', 'org.gnome.Ptyxis.desktop'" \
+    --expect "GTKCSS-copied" \
+    --expect "GTKCSS-imported" \
+    --expect "PALETTE-copied" \
+    --expect "FLATPAK-override" \
+    --expect "GDM-THEME-xeeonos" \
+    --expect "FONT-'IBM Plex Sans 11'" \
+    --expect "MONOFONT-'JetBrains Mono 10'" \
+    --expect "FONT-IBMPlexSans-installed" \
+    --expect "LOOK-GLASSES-1([^0-9]|$)" \
+    --expect "LOOK-XeeonOS Shell: dock glass shown [0-9]+x[0-9]+\+[0-9]+\+[0-9]+ opacity 255([^ ]|$)" \
+    --expect "LOOK-XeeonOS Shell: dock glass painted" \
+    --expect "LOOK-XeeonOS Shell: top bar clear \(on light\)" \
+    --expect "LOOK-XeeonOS Shell: top bar solid" \
+    --expect "LOOK-XeeonOS Shell: top bar clear \(on dark\)" \
+    --expect "LOOK-XeeonOS Shell: look light \(luminance 0\.[5-9]" \
+    --expect "LOOK-XeeonOS Shell: look dark \(luminance 0\.[0-4]" \
+    --expect "LOOK-XeeonOS Shell: bar veil painted [0-9]+x[0-9]+" \
+    --expect "LOOK-XeeonOS Shell: menu live blur \(.*quick-settings" \
+    --expect "LOOK-XeeonOS Shell: menu live blur \(.*datemenu-popover" \
+    --expect "LOOK-XeeonOS Shell: bar veil while switching workspace" \
+    --expect "LOOK-XeeonOS Shell: overview glass on 1 monitors([^0-9]|$)" \
+    --expect "FONT-JetBrainsMono-installed" \
+    --expect "TERMINAL-ptyxis" \
+    --expect "PTYXIS-PALETTE-'xeeonos'" \
+    --expect "PTYXIS-STYLE-'system'" \
+    --expect "XeeonOS Shell: login overview done \(overview visible: false\)" \
+    out/disk.raw out/serial-desktop.log || rc=$?
+# The screenshots in the log, also when something above failed.
+for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark; do
+    if [[ -e out/screen-$shot.ppm ]]; then
+        python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
+    fi
+done
+(( rc == 0 )) || exit "$rc"
 python3 tools/ci/check-screen.py out/screen-greeter.ppm gdm-logo

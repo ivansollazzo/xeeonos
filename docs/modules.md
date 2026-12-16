@@ -25,7 +25,7 @@ snapshot, output, tools tree) stay in the top-level `mkosi.conf`.
 | `xctl` | core | The `xctl` system tool (Rust, source in `xctl/`): status, update, rollback, channel, packages, setup, install-system |
 | `live` | optional | Live ISO: UKI running from RAM, root autologin, installer tools; replaces `system` |
 | `audio` | optional | Sound for every desktop: PipeWire (PulseAudio, ALSA and JACK interfaces) |
-| `gnome` | optional | GNOME desktop, minimal: GNOME Shell on Wayland, GDM login screen, Settings (network, Bluetooth, screens, power, sound, printers), Console, Files, System Monitor, Disks, laptop services (fingerprints, Thunderbolt, sensors, two GPUs), phones, shared folders, OpenVPN (see [desktop.md](desktop.md)) |
+| `gnome` | optional | GNOME desktop, minimal: GNOME Shell on Wayland, GDM login screen, Settings (network, Bluetooth, screens, power, sound, printers), the XeeonOS look (wallpaper, XeeonOS Shell and Dock, see [desktop.md](desktop.md)), Ptyxis, Files, Disks, laptop services (fingerprints, Thunderbolt, sensors, two GPUs), phones, shared folders, OpenVPN (see [desktop.md](desktop.md)) |
 
 The initrd built into every kernel image is configured in the top-level
 `mkosi.initrd.conf/` (mkosi only reads it there): it restarts instead of

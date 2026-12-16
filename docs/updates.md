@@ -176,6 +176,19 @@ with `SHA256SUMS` signed by the update signing key (`SHA256SUMS.gpg`):
 | `testing` | pre-release `v26.12-testing.7`, never "Latest" | only the newest (older testing pre-releases and their tags are deleted) |
 | `stable` | release `v26.12.2`, marked "Latest" | all |
 
+**Every release has a changelog**, against the previous version of the
+same channel (testing against the previous testing build, stable against
+the previous stable version), made at publication by
+`tools/changelog.py`: the pull requests merged since then (each with the
+items under the `## Changelog` heading of its description, see
+`.github/pull_request_template.md`), the packages and Flatpak applications
+added to or removed from the image, the Arch
+snapshot (old → new) with the security advisories it fixes (any
+severity), the Arch news in between, the important packages and new major
+versions, every package that changes (folded), and the known issues (open
+`accepted-bug` issues). It is the text of the GitHub release, and it is in
+the summary of the publishing run.
+
 GitHub takes files up to 2 GiB: a bigger network ISO would not be published
 (the run shows a warning); it stays in the run's artifact `xeeonos-iso-net`.
 
@@ -249,7 +262,10 @@ comments on it otherwise.
 `accepted-bug` issue is open, neither the calendar nor the security check
 moves stable: they open an issue labelled `stable-waits` instead. Closing
 it is the OK (Create new stable runs at once, with the newest green testing
-build); running Create new stable by hand is an OK too.
+build); running Create new stable by hand is an OK too. If you leave it
+open, the Update Arch snapshot run that closes the last `accepted-bug`
+issue (its fix is on testing) closes it and starts Create new stable by
+itself.
 
 **Notifications.** The issues are opened by the workflows' own token, so
 they notify the owner of the repository (who is assigned to them): only

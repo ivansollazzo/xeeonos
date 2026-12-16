@@ -659,7 +659,8 @@ async fn ask_password(ctx: &Rcx, heading: &str, text: &str, twice: bool) -> Opti
     }
 }
 
-/// A terminal (GNOME Console) with `su` for an administrator: su itself
+/// A terminal (Ptyxis; a command after `--` runs in a new instance of its
+/// own, so this waits until it is closed) with `su` for an administrator: su itself
 /// asks for the password, without root rights, so it cannot be skipped.
 fn terminal_action(ctx: &Rcx, admins: &Value, unlocked: Option<&str>) {
     // Recovery was unlocked by an administrator: their terminal, with no
@@ -668,7 +669,7 @@ fn terminal_action(ctx: &Rcx, admins: &Value, unlocked: Option<&str>) {
         let ctx = ctx.clone();
         let user = user.to_string();
         glib::spawn_future_local(async move {
-            let (ok, _, errors) = ui::run(&["kgx", "--", "su", "--login", &user]).await;
+            let (ok, _, errors) = ui::run(&["ptyxis", "--", "su", "--login", &user]).await;
             if !ok && !errors.trim().is_empty() {
                 ui::message(&ctx, &tr("Terminal"), errors.trim());
             }
@@ -714,7 +715,7 @@ fn terminal_action(ctx: &Rcx, admins: &Value, unlocked: Option<&str>) {
         }
         let user = names[row.selected() as usize % names.len()].clone();
         let (ok, _, errors) = ui::run(&[
-            "kgx",
+            "ptyxis",
             "--",
             "setpriv",
             "--reuid=nobody",

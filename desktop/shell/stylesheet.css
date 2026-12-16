@@ -1,0 +1,228 @@
+/* XeeonOS Shell (docs/desktop.md): only its two touches, over GNOME's own
+ * theme. The hover and press fills repeat GNOME's panel_button() (its
+ * _drawing.scss) with the text colour of each state, so a button keeps one
+ * fill: the clock keeps it on its inner .clock, as in GNOME. */
+
+/* Top bar clear over the wallpaper (extension.js TopBar). */
+#panel.xeeonos-clear {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* Text and icons: the inner layer of GNOME's window shadow (libadwaita
+ * window.csd: 0 0 5px 2px rgba(0,0,0,.10)); St takes one shadow only. */
+#panel.xeeonos-clear .panel-button {
+  text-shadow: 0 0 5px 2px rgba(0, 0, 0, 0.1);
+}
+
+/* St inherits text-shadow but not icon-shadow: the icons (status icons,
+ * AppIndicator icons) need it on the icon itself. */
+#panel.xeeonos-clear .panel-button StIcon {
+  icon-shadow: 0 0 5px 2px rgba(0, 0, 0, 0.1);
+}
+
+#panel.xeeonos-clear .panel-button#panelActivities .workspace-dot {
+  box-shadow: 0 0 5px 2px rgba(0, 0, 0, 0.1);
+}
+
+/* Over a light wallpaper: dark text and icons, dark fills. */
+#panel.xeeonos-on-light .panel-button {
+  color: #18181b;
+}
+
+#panel.xeeonos-on-light .panel-button:focus,
+#panel.xeeonos-on-light .panel-button:hover {
+  box-shadow: inset 0 0 0 100px rgba(24, 24, 27, 0.17);
+}
+
+#panel.xeeonos-on-light .panel-button:active,
+#panel.xeeonos-on-light .panel-button:checked {
+  box-shadow: inset 0 0 0 100px rgba(24, 24, 27, 0.28);
+}
+
+#panel.xeeonos-on-light .panel-button:active:hover,
+#panel.xeeonos-on-light .panel-button:checked:hover {
+  box-shadow: inset 0 0 0 100px rgba(24, 24, 27, 0.32);
+}
+
+#panel.xeeonos-on-light .panel-button#panelActivities .workspace-dot {
+  background-color: #18181b;
+}
+
+/* The clock: no fill on the button itself, only on .clock (as GNOME). */
+#panel.xeeonos-on-light .panel-button.clock-display,
+#panel.xeeonos-on-light .panel-button.clock-display:focus,
+#panel.xeeonos-on-light .panel-button.clock-display:hover,
+#panel.xeeonos-on-light .panel-button.clock-display:active,
+#panel.xeeonos-on-light .panel-button.clock-display:checked {
+  box-shadow: none;
+}
+
+#panel.xeeonos-on-light .panel-button.clock-display:focus .clock,
+#panel.xeeonos-on-light .panel-button.clock-display:hover .clock {
+  box-shadow: inset 0 0 0 100px rgba(24, 24, 27, 0.17);
+}
+
+#panel.xeeonos-on-light .panel-button.clock-display:active .clock,
+#panel.xeeonos-on-light .panel-button.clock-display:checked .clock {
+  box-shadow: inset 0 0 0 100px rgba(24, 24, 27, 0.28);
+}
+
+/* Dock: its own background clear, the glass behind it is ours
+ * (extension.js DockGlass). */
+/* Dash to Dock's built-in theme sets the colour with
+ * #dashtodockContainer.dashtodock #dash .dash-background: one class more
+ * here so ours wins. */
+#dashtodockContainer.dashtodock.xeeonos-glass #dash .dash-background {
+  background-color: transparent;
+  box-shadow: none;
+  border: none;
+}
+
+/* Menus as dark glass (extension.js MenuGlass): the content clear, the
+ * live blur of what is under the menu is painted behind it. GNOME
+ * gives the cards and buttons inside a menu opaque colours mixed with the
+ * menu's grey (st-mix(#fff, #36363a, 9%) and the like); here they are the
+ * same amount of white, translucent, so over GNOME's grey they look exactly
+ * as before and over the glass they let it through. Flat buttons stay
+ * clear and checked toggles keep the accent colour. */
+.popup-menu-content.xeeonos-glass {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.popup-menu-content.xeeonos-glass .button,
+.popup-menu-content.xeeonos-glass .icon-button {
+  background-color: rgba(255, 255, 255, 0.09);
+}
+
+.popup-menu-content.xeeonos-glass .button:hover,
+.popup-menu-content.xeeonos-glass .icon-button:hover {
+  background-color: rgba(255, 255, 255, 0.13);
+}
+
+.popup-menu-content.xeeonos-glass .button:active,
+.popup-menu-content.xeeonos-glass .icon-button:active,
+.popup-menu-content.xeeonos-glass .icon-button:checked {
+  background-color: rgba(255, 255, 255, 0.17);
+}
+
+.popup-menu-content.xeeonos-glass .button:insensitive {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* Flat buttons: GNOME paints them with the menu's own grey (#36363a), so
+ * over the glass they must be clear (the calendar's days showed as grey
+ * circles in the first CI run of #100). */
+.popup-menu-content.xeeonos-glass .button.flat,
+.popup-menu-content.xeeonos-glass .icon-button.flat,
+.popup-menu-content.xeeonos-glass .flat,
+.popup-menu-content.xeeonos-glass .calendar .pager-button,
+.popup-menu-content.xeeonos-glass .calendar .calendar-month-header .calendar-month-label,
+.popup-menu-content.xeeonos-glass .calendar .calendar-day-heading,
+.popup-menu-content.xeeonos-glass .calendar .calendar-day {
+  background-color: transparent;
+}
+
+.popup-menu-content.xeeonos-glass .button.flat:hover,
+.popup-menu-content.xeeonos-glass .icon-button.flat:hover,
+.popup-menu-content.xeeonos-glass .calendar .pager-button:hover,
+.popup-menu-content.xeeonos-glass .calendar .calendar-month-header .calendar-month-label:hover,
+.popup-menu-content.xeeonos-glass .calendar .calendar-day:hover {
+  background-color: rgba(255, 255, 255, 0.09);
+}
+
+.popup-menu-content.xeeonos-glass .button.flat:active,
+.popup-menu-content.xeeonos-glass .icon-button.flat:active,
+.popup-menu-content.xeeonos-glass .calendar .pager-button:active,
+.popup-menu-content.xeeonos-glass .calendar .calendar-month-header .calendar-month-label:active,
+.popup-menu-content.xeeonos-glass .calendar .calendar-day:active {
+  background-color: rgba(255, 255, 255, 0.13);
+}
+
+/* Today keeps the accent colour. */
+.popup-menu-content.xeeonos-glass .calendar .calendar-day.calendar-today {
+  background-color: -st-accent-color;
+}
+
+.popup-menu-content.xeeonos-glass .calendar .calendar-day.calendar-today:hover {
+  background-color: st-lighten(-st-accent-color, 4%);
+}
+
+.popup-menu-content.xeeonos-glass .quick-toggle:checked {
+  background-color: -st-accent-color;
+}
+
+.popup-menu-content.xeeonos-glass .quick-toggle:checked:hover {
+  background-color: st-lighten(-st-accent-color, 4%);
+}
+
+.popup-menu-content.xeeonos-glass .quick-toggle:checked:active {
+  background-color: st-lighten(-st-accent-color, 9%);
+}
+
+.popup-menu-content.xeeonos-glass .quick-toggle-has-menu .quick-toggle-menu-button:checked {
+  background-color: st-mix(-st-accent-color, #ffffff, 85%);
+}
+
+.popup-menu-content.xeeonos-glass .quick-toggle-has-menu .quick-toggle-menu-button:checked:hover {
+  background-color: st-lighten(st-mix(-st-accent-color, #ffffff, 85%), 4%);
+}
+
+/* Cards: GNOME's #47474c (and lighter when hovered or pressed). */
+.popup-menu-content.xeeonos-glass .quick-toggle-menu,
+.popup-menu-content.xeeonos-glass .events-button,
+.popup-menu-content.xeeonos-glass .world-clocks-button,
+.popup-menu-content.xeeonos-glass .weather-button {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.popup-menu-content.xeeonos-glass .events-button:hover,
+.popup-menu-content.xeeonos-glass .world-clocks-button:hover,
+.popup-menu-content.xeeonos-glass .weather-button:hover {
+  background-color: rgba(255, 255, 255, 0.11);
+}
+
+.popup-menu-content.xeeonos-glass .events-button:active,
+.popup-menu-content.xeeonos-glass .world-clocks-button:active,
+.popup-menu-content.xeeonos-glass .weather-button:active {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+/* Notifications: GNOME's #54545a, the stacked ones darker. */
+.popup-menu-content.xeeonos-glass .message {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.popup-menu-content.xeeonos-glass .message:hover {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+.popup-menu-content.xeeonos-glass .message:second-in-stack {
+  background-color: rgba(255, 255, 255, 0.07);
+}
+
+.popup-menu-content.xeeonos-glass .message:lower-in-stack {
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+/* Menu items and submenus: GNOME's lighten(#424247) and #56565c. */
+.popup-menu-content.xeeonos-glass .popup-menu-item:hover,
+.popup-menu-content.xeeonos-glass .popup-menu-item:selected,
+.popup-menu-content.xeeonos-glass .popup-menu-item:checked {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.popup-menu-content.xeeonos-glass .popup-menu-item:active {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.popup-menu-content.xeeonos-glass .popup-sub-menu {
+  background-color: rgba(255, 255, 255, 0.13);
+}
+
+/* Overview and app grid over the blurred, darkened wallpaper (extension.js
+ * OverviewGlass) instead of GNOME's flat grey. */
+#overviewGroup.xeeonos-glass {
+  background-color: transparent;
+}

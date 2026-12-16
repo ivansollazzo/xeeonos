@@ -11,7 +11,7 @@
 
 # The system itself, its build, the boot, the test machinery.
 * mkosi.conf mkosi.initrd.conf mkosi.version mkosi.conf.d/base/
-* mkosi.conf.d/system/ mkosi.conf.d/drivers/ mkosi.conf.d/xctl/ mkosi.profiles/gnome/ mkosi.profiles/audio/
+* mkosi.conf.d/system/ mkosi.conf.d/drivers/ mkosi.conf.d/xctl/ mkosi.profiles/gnome/ mkosi.profiles/audio/ desktop/
 * secureboot/ .github/workflows/build.yml .github/actions/ tools/boot-test.sh tools/ci/common.sh
 * tools/ci/affects.txt tools/ci/affected.sh tools/image-key.sh tools/version.sh
 * xctl/Cargo.toml xctl/Cargo.lock xctl/crates/xctl-core/Cargo.toml xctl/crates/xctl-core/src/lib.rs xctl/crates/xctl-extensions/Cargo.toml xctl/crates/xctl-extensions/src/lib.rs xctl/crates/xctl-fetch/Cargo.toml xctl/crates/xctl-fetch/src/lib.rs xctl/crates/xctl-system/Cargo.toml xctl/crates/xctl-system/src/lib.rs xctl/crates/xctl-update/Cargo.toml xctl/crates/xctl-update/src/lib.rs xctl/crates/xctl/Cargo.toml xctl/crates/xctl-core/src/config.rs xctl/crates/xctl/src/main.rs xctl/crates/xctl-core/src/util.rs xctl/crates/xctl-core/src/ui.rs
@@ -26,7 +26,7 @@ network tools/ci/network.sh xctl/crates/xctl-system/src/network.rs xctl/crates/x
 encryption tools/ci/encryption.sh xctl/crates/xctl-system/src/encryption.rs xctl/crates/xctl-system/src/setup.rs
 base tools/ci/base.sh xctl/crates/xctl-system/src/bootmenu.rs xctl/crates/xctl-system/src/firewall.rs xctl/crates/xctl-system/src/report.rs xctl/crates/xctl-system/src/packages.rs
 snapshots tools/ci/snapshots.sh xctl/crates/xctl-core/src/snapshots.rs xctl/crates/xctl-update/src/update.rs
-hibernate tools/ci/hibernate.sh xctl/crates/xctl-system/src/power.rs mkosi.conf.d/system/mkosi.extra/usr/lib/systemd/sleep.conf.d/
+hibernate tools/ci/hibernate.sh xctl/crates/xctl-system/src/power.rs mkosi.conf.d/system/mkosi.extra/usr/lib/systemd/sleep.conf.d/ mkosi.conf.d/system/mkosi.extra/usr/lib/systemd/system-sleep/
 branding tools/ci/branding.sh tools/ci/check-screen.py branding/
 desktop tools/ci/desktop.sh xctl/crates/xctl-system/src/graphics.rs tools/ci/check-screen.py branding/system/ xctl/crates/xctl-update/src/interval.rs xctl/crates/xctl-extensions/src/ apps/update/ xctl/crates/xctl-fetch/src/progress.rs xctl/crates/xctl-extensions/src/ extensions/flatpak/ extensions/scanner/ xctl/crates/xctl-extensions/src/
 tools tools/ci/tools.sh mkosi.conf.d/tools/ xctl/crates/xctl-system/src/ssh.rs xctl/crates/xctl-system/src/firewall.rs
@@ -45,4 +45,4 @@ iso-install tools/ci/iso-install.sh xctl/crates/xctl-system/src/install/medium.r
 iso-alongside tools/ci/iso-alongside.sh tools/mkiso.sh mkosi.profiles/live/ xctl/crates/xctl-system/src/install.rs
 
 # Known files that no test depends on (the Arch snapshot calendar).
-no-test .github/workflows/snapshot.yml .github/workflows/release.yml .github/workflows/security.yml tools/arch-snapshot.py tools/stable-candidate.sh tools/rome-time.sh tools/issues.sh
+no-test .github/workflows/snapshot.yml .github/workflows/release.yml .github/workflows/security.yml tools/arch-snapshot.py tools/stable-candidate.sh tools/rome-time.sh tools/issues.sh tools/changelog.py .github/pull_request_template.md

@@ -42,6 +42,9 @@ With GNOME (`mkosi.profiles/gnome`):
 | Camera (Snapshot) | `org.gnome.Snapshot` |
 | Calendar | `org.gnome.Calendar` |
 | Contacts | `org.gnome.Contacts` |
+| Clocks | `org.gnome.clocks` |
+| Weather | `org.gnome.Weather` |
+| Resources (processes, system resources) | `net.nokyan.Resources` |
 | Disk Usage Analyzer | `org.gnome.baobab` |
 | Characters | `org.gnome.Characters` |
 | Fonts | `org.gnome.font-viewer` |

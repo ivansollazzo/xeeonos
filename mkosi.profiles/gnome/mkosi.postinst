@@ -11,3 +11,9 @@ mkosi-chroot glib-compile-schemas /usr/share/glib-2.0/schemas
 # and show a generic icon). Without it they read the theme's folders, which
 # hold the extensions' icons and the XeeonOS logo (branding/system).
 rm -f "$BUILDROOT/usr/share/icons/hicolor/icon-theme.cache"
+
+# The login screen (GDM) is always dark, like the boot screen: its greeter
+# reads its own GSettings database, compiled from /usr/share/gdm/dconf
+# (gdm package) plus the XeeonOS file (usr/share/gdm/dconf/50-xeeonos).
+test -f "$BUILDROOT/usr/share/gdm/dconf/50-xeeonos"
+mkosi-chroot dconf compile /usr/share/gdm/greeter-dconf-defaults /usr/share/gdm/dconf

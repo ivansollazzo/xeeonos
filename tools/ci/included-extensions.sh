@@ -84,7 +84,7 @@ tools/boot-test.sh \
     --expect "BACKEND-.*flatpak" \
     --expect "NO-ICON-INDEX" \
     --expect "ICON-software-/usr/share/icons/hicolor/" \
-    --expect "LIST-15" \
+    --expect "LIST-18" \
     --expect "TIMER-link" \
     --expect "PREINSTALL-supported" \
     --expect "OFF-chosen" \

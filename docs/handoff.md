@@ -97,7 +97,8 @@ failed).
   testing is on a snapshot with the fix, and comments otherwise.
 - `stable-waits`: testing has accepted bugs, so stable does not move by
   itself. Try testing on your PC, then **close the issue**: stable starts
-  at once. Or leave it: stable waits until the bugs are fixed.
+  at once. Or leave it: once the bugs are fixed on testing, stable goes
+  by itself.
 
 **By hand**, when you want: Actions → **Update Arch snapshot** → "Run
 workflow" (a date `YYYY/MM/DD`, or empty for the newest); Actions → **Create

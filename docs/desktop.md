@@ -77,7 +77,11 @@ the defaults are in `zz-xeeonos.gschema.override`.
       (black 50%) and white text and icons. Text and icons keep the inner
       layer of GNOME's window shadow (`0 0 5px 2px` at 10%: St takes one
       shadow per element). GNOME's black bar, without veil, as soon as a
-      window touches it (maximized or moved under it) and in the overview;
+      window touches it (maximized or moved under it) and in the overview.
+      While workspaces slide, GNOME shows a picture of each workspace above
+      every window: each picture whose workspace has a clear bar gets its
+      own veil, which slides with it (the veil no longer disappears while
+      switching workspace);
     - the **dock as dark glass**: behind XeeonOS Dock, a drawing of ours
       (GNOME's window shadow, the same three layers as libadwaita's
       `window.csd`, and inside the dock's rounded corners the wallpaper
@@ -90,12 +94,15 @@ the defaults are in `zz-xeeonos.gschema.override`.
       because St draws a background picture as a rectangle even under
       rounded corners;
     - the **menus as dark glass** (quick settings, calendar, the menus of
-      the bar and of the dock, the desktop's right-click menu): when only
-      the wallpaper is under a menu, the same blurred wallpaper under a
-      black 70% veil, clipped to the menu's rounded corners; over a window
-      or in the overview GNOME's own menu colour (a glass there would show
-      the wallpaper through the window). It is painted on the menu's own
-      BoxPointer border area, so it follows the menu's animations. The
+      the bar and of the dock, the desktop's right-click menu): what is
+      under the menu, windows or wallpaper, blurred live (GNOME's own
+      `Shell.BlurEffect` on a copy of the windows' layer placed where the
+      menu is) under a black 70% veil, clipped to the menu's rounded
+      corners by a small shader. It lives in the menu's own BoxPointer
+      border area, so it follows the menu's animations, and it is drawn
+      only while the menu is open. Under it, as a fallback and for the
+      first frame, the static glass (the blurred wallpaper, or GNOME's own
+      colour over a window), drawn once per opening. The
       menu's cards and buttons, opaque in GNOME's theme, are the same
       amount of white made translucent: over GNOME's grey they look as
       before;
@@ -104,11 +111,10 @@ the defaults are in `zz-xeeonos.gschema.override`.
       an St background picture that the GPU stretches, the veil a plain
       colour over it, so the CPU draws nothing.
 
-    Performance: the menu glass of a monitor (stretched wallpaper and
-    veil) is made once per wallpaper, at half size, and a menu only copies
-    its piece of it, also while it grows (quick settings submenus); what is
-    under a menu is looked at once per opening; the journal gets a line
-    only when something changes.
+    Performance: the live blur of a menu costs GPU only while the menu is
+    open; the static glass under it (stretched wallpaper and veil) is made
+    once per wallpaper, at half size, and a menu only copies its piece of
+    it; the journal gets a line only when something changes.
 
     Light on the CPU: what moves is checked once per frame (not once per
     signal), the wallpaper's brightness is read once per wallpaper, the

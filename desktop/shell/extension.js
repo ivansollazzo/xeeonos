@@ -8,8 +8,8 @@
 //   as a window touches it;
 // - the dock as dark glass: the wallpaper blurred behind it under the
 //   bar's dark veil, always (also over a light wallpaper), a soft shadow.
-// - the menus (quick settings, calendar, every popup menu) as dark glass
-//   when only the wallpaper is under them, GNOME's own menu over a window;
+// - the menus (quick settings, calendar, every popup menu) as dark glass:
+//   what is under them (windows or wallpaper) blurred live, under a veil;
 // - the overview and the app grid over the blurred, darkened wallpaper.
 // - Straight to the desktop after login, also when the dock was enabled
 //   after the start.
@@ -18,16 +18,20 @@
 //   and xctl, see docs/update-app.md); the tile opens XeeonOS Updates.
 
 import Cairo from 'cairo';
+import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {PopupMenu} from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as WorkspaceAnimation from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 import {QuickToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
 const STATE_DIR = '/var/lib/xeeonos';
@@ -138,6 +142,31 @@ class OncePerFrame {
     cancel() {
         if (this._id)
             global.compositor.get_laters().remove(this._id);
+        this._id = 0;
+    }
+}
+
+// Runs `callback` once, when the main loop is idle, however many times it
+// is asked meanwhile.
+class IdleOnce {
+    constructor(callback) {
+        this._callback = callback;
+        this._id = 0;
+    }
+
+    queue() {
+        if (this._id)
+            return;
+        this._id = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._id = 0;
+            this._callback();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    cancel() {
+        if (this._id)
+            GLib.source_remove(this._id);
         this._id = 0;
     }
 }
@@ -311,22 +340,26 @@ const BAR_FADE = 2;
 
 const BarVeil = GObject.registerClass(
 class BarVeil extends St.DrawingArea {
-    constructor(wallpaper) {
+    // In the background layer, or (`parent`) on top of one of the pictures
+    // of a workspace that GNOME slides while switching workspaces.
+    constructor(wallpaper, parent = null) {
         super({name: 'xeeonosBarVeil', reactive: false, visible: false});
         this._wallpaper = wallpaper;
         this._light = false;
-        Main.layoutManager._backgroundGroup.add_child(this);
+        this._main = !parent;
+        (parent ?? Main.layoutManager._backgroundGroup).add_child(this);
     }
 
-    // Placed over the top of `monitor`, light or dark veil.
-    place(monitor, light) {
+    // Placed over the top of `monitor`, light or dark veil, at (x, y) in
+    // its parent (the monitor's origin in the background layer).
+    place(monitor, light, x = monitor.x, y = monitor.y) {
         // Above the wallpaper, also when GNOME made a new background actor
         // (it puts them at the bottom, but stay sure).
-        const group = Main.layoutManager._backgroundGroup;
-        if (group.get_last_child() !== this)
+        const group = this.get_parent();
+        if (this._main && group.get_last_child() !== this)
             group.set_child_above_sibling(this, null);
         const height = Math.round(Main.panel.height * BAR_FADE);
-        this.set_position(monitor.x, monitor.y);
+        this.set_position(x, y);
         this.set_size(monitor.width, height);
         this._monitor = monitor;
         this._light = light;
@@ -347,8 +380,11 @@ class BarVeil extends St.DrawingArea {
         const steps = 12;
         // The blurred wallpaper, through a mask that fades it out.
         cr.pushGroup();
-        const [ax, ay] = this.get_transformed_position();
-        const painted = this._wallpaper.paint(cr, this._monitor, ax, ay);
+        // The wallpaper as it lies on the monitor, from the monitor's top
+        // left corner: also while a workspace slides, the blur slides with
+        // the wallpaper under it.
+        const painted = this._wallpaper.paint(cr, this._monitor,
+            this._monitor.x, this._monitor.y);
         cr.popGroupToSource();
         if (painted) {
             const mask = new Cairo.LinearGradient(0, 0, 0, H);
@@ -370,7 +406,7 @@ class BarVeil extends St.DrawingArea {
         cr.setSource(veil);
         cr.paint();
         cr.$dispose();
-        if (!this._painted) {
+        if (!this._painted && this._main) {
             this._painted = true;
             console.log(`XeeonOS Shell: bar veil painted ${W}x${H}`);
         }
@@ -382,6 +418,11 @@ class BarVeil extends St.DrawingArea {
 // classes xeeonos-clear + xeeonos-on-light or xeeonos-on-dark). As soon as
 // a window touches it (a maximized window, or one moved under it) and in
 // the overview, it is GNOME's own bar again, and the veil goes.
+//
+// While workspaces slide (switching workspace), GNOME shows above every
+// window a picture of each workspace with its own copy of the wallpaper,
+// which hid the veil for the whole slide: each picture whose workspace has
+// a clear bar gets a veil of its own, which slides with it.
 class TopBar {
     constructor(wallpaper) {
         this._wallpaper = wallpaper;
@@ -404,7 +445,35 @@ class TopBar {
         Main.panel.connectObject('notify::height', () => this.update(true), this);
         for (const actor of global.get_window_actors())
             this._watch(actor.meta_window);
+        this._injections = new InjectionManager();
+        const bar = this;
+        this._injections.overrideMethod(WorkspaceAnimation.WorkspaceBackground.prototype,
+            '_createBackground', create => function (...args) {
+                const result = create.call(this, ...args);
+                try {
+                    bar._veilSwitch(this, this._workspace, this._monitor);
+                } catch (e) {
+                    console.warn(`XeeonOS Shell: veil while switching: ${e.message}`);
+                }
+                return result;
+            });
         this.update();
+    }
+
+    // A veil on the picture of `workspace` that GNOME slides, if the bar
+    // is clear on that workspace (positions inside the picture are from the
+    // monitor's top left corner).
+    _veilSwitch(picture, workspace, monitor) {
+        const primary = Main.layoutManager.primaryMonitor;
+        if (!workspace || !primary || monitor?.index !== primary.index ||
+            this.light === null || this._covered(workspace))
+            return;
+        const veil = new BarVeil(this._wallpaper, picture);
+        veil.place(primary, this.light, 0, 0);
+        if (!this._switchLogged) {
+            this._switchLogged = true;
+            console.log('XeeonOS Shell: bar veil while switching workspace');
+        }
     }
 
     _watch(win) {
@@ -423,14 +492,14 @@ class TopBar {
             this);
     }
 
-    _covered() {
+    // True when a window of `workspace` touches the bar.
+    _covered(workspace = global.workspace_manager.get_active_workspace()) {
         const panel = Main.panel;
         const monitor = Main.layoutManager.primaryMonitor;
         if (!monitor)
             return false;
         const [, panelY] = panel.get_transformed_position();
         const bottom = panelY + panel.height;
-        const workspace = global.workspace_manager.get_active_workspace();
         return workspace.list_windows().some(w =>
             w.showing_on_its_workspace() &&
             !w.minimized &&
@@ -485,6 +554,7 @@ class TopBar {
     }
 
     destroy() {
+        this._injections.clear();
         this._frame.cancel();
         for (const win of this._windows)
             win.disconnectObject(this);
@@ -799,14 +869,21 @@ class DockGlasses {
     }
 }
 
-// --- Menus: dark glass over the bare desktop ----------------------------
+// --- Menus: dark glass, blurred live -------------------------------------
 
 // Every popup menu of the shell (quick settings, calendar, the bar's and the
 // dock's menus, the desktop's right-click menu) gets, behind its content,
-// the wallpaper blurred under a dark veil, but only when nothing but the
-// wallpaper is under it: over a window or in the overview a glass would
-// show the wallpaper through the window, so there the menu keeps GNOME's
-// own colour (as the bar turns black under a window).
+// what is under it (windows or wallpaper) blurred live under a dark veil,
+// clipped to its rounded corners: a copy of the windows' layer
+// (Clutter.Clone of global.window_group, so the menu itself is not in it)
+// placed where the menu is, blurred by GNOME's own Shell.BlurEffect, and a
+// small shader of ours (GlassMask) for the veil, the rounded corners and
+// the faint light edge. The copy is drawn only while the menu is open.
+//
+// Under it, drawn once per opening, the static glass of the earlier
+// versions: the wallpaper blurred under the same veil when only the
+// wallpaper is under the menu, GNOME's own colour otherwise. It is what
+// shows if the live blur cannot be made, and in the first frame of a menu.
 //
 // The glass is drawn on the menu's BoxPointer border area (an
 // St.DrawingArea that GNOME puts under the content and draws nothing on in
@@ -817,6 +894,43 @@ class DockGlasses {
 // and buttons translucent; behind them we paint either the glass or
 // GNOME's own colour, read from the theme before our class is added.
 const MENU_VEIL = [0, 0, 0, 0.70];
+// The live blur: GNOME's blur radius, in logical pixels; the copy reaches
+// this far beyond the menu, so its edges blur what is around the menu and
+// not the transparent outside.
+const MENU_BLUR = 30;
+
+// Veil, rounded corners and edge on what the live blur made (premultiplied
+// colours): `size` and `radius` in logical pixels, the texture's
+// coordinates span the menu.
+const GLASS_DECLARATIONS = `
+uniform vec2 size;
+uniform float radius;
+uniform float veil;
+`;
+const GLASS_CODE = `
+vec2 p = cogl_tex_coord_in[0].xy * size;
+vec2 half_size = size * 0.5;
+vec2 d = abs(p - half_size) - (half_size - vec2(radius));
+float sdf = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - radius;
+float inside = clamp(0.5 - sdf, 0.0, 1.0);
+float edge = clamp(1.0 - abs(sdf + 0.5), 0.0, 1.0);
+cogl_color_out.rgb = cogl_color_out.rgb * (1.0 - veil) + vec3(0.08 * edge);
+cogl_color_out *= inside;
+`;
+
+const GlassMask = GObject.registerClass(
+class GlassMask extends Clutter.ShaderEffect {
+    vfunc_get_static_snippet() {
+        return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT,
+            GLASS_DECLARATIONS, GLASS_CODE);
+    }
+
+    shape(width, height, radius) {
+        this.set_uniform_float('size', 2, [width, height]);
+        this.set_uniform_float('radius', 1, [radius]);
+        this.set_uniform_float('veil', 1, [MENU_VEIL[3]]);
+    }
+});
 
 class MenuGlass {
     constructor(wallpaper) {
@@ -848,11 +962,17 @@ class MenuGlass {
             menu.box.add_style_class_name('xeeonos-glass');
             border.connectObject('repaint', () => this._paint(menu, border), this);
             menu.connectObject('destroy', () => this._forget(menu), this);
+            try {
+                this._makeLive(menu, border);
+            } catch (e) {
+                console.warn(`XeeonOS Shell: menu live blur: ${e.message}`);
+            }
         }
         // What is under the menu is looked at once per opening, at its
         // first paint (the menu has its place only then).
         menu._xeeonosBare = null;
         border.queue_repaint();
+        menu._xeeonosLive?.place.queue();
     }
 
     // The glass of a whole monitor, made once per wallpaper and monitor:
@@ -881,7 +1001,92 @@ class MenuGlass {
         return entry.surface;
     }
 
+    // The live blur of `menu`, inside the border area (above GNOME's and
+    // our drawing on it, below the menu's content). The border area (an
+    // St.DrawingArea) does not allocate children: `glass` is allocated
+    // here, its own children by its fixed layout. `glass` (clipped to
+    // the menu, GlassMask) holds `blur` (the menu and MENU_BLUR around it,
+    // Shell.BlurEffect), which holds the copy of the windows' layer.
+    _makeLive(menu, border) {
+        const glass = new Clutter.Actor({
+            name: 'xeeonosMenuGlass', reactive: false, clip_to_allocation: true,
+        });
+        const mask = new GlassMask();
+        glass.add_effect(mask);
+        const blur = new Clutter.Actor({reactive: false, clip_to_allocation: true});
+        blur.add_effect(new Shell.BlurEffect({
+            mode: Shell.BlurMode.ACTOR, radius: MENU_BLUR, brightness: 1,
+        }));
+        const copy = new Clutter.Clone({source: global.window_group});
+        blur.add_child(copy);
+        glass.add_child(blur);
+        border.add_child(glass);
+        glass.hide();
+        menu._xeeonosLive = {glass, mask, blur, copy, place: new IdleOnce(() => this._placeLive(menu))};
+        // Placed again whenever the menu's content gets a new place or size.
+        menu.box.connectObject('notify::allocation', () => menu._xeeonosLive?.place.queue(), this);
+    }
+
+    // Where the menu is now (from the allocations, as the static glass):
+    // run when idle, after the border area was drawn (moving actors while
+    // drawing is not allowed; a later for the next frame would wait for a
+    // frame that a still menu never asks for: the quick settings stayed
+    // without glass in CI).
+    _placeLive(menu) {
+        const live = menu._xeeonosLive;
+        const box = menu.box;
+        const boxPointer = menu._boxPointer;
+        if (!live || !boxPointer)
+            return;
+        // Its last allocation: between frames the quick settings' content
+        // is often waiting for a new one (has_allocation() false), and the
+        // glass never got placed.
+        if (!box?.get_parent()) {
+            this._notPlaced(menu, 'content not in the menu');
+            return;
+        }
+        const [bx, by] = this._offset(box, boxPointer);
+        const [ox, oy] = this._offset(boxPointer._border, boxPointer);
+        const [sx, sy] = this._offset(box, global.stage);
+        const [w, h] = box.get_allocation_box().get_size();
+        if (w <= 0 || h <= 0) {
+            this._notPlaced(menu, `content ${w}x${h}`);
+            return;
+        }
+        const r = box.get_theme_node().get_border_radius(St.Corner.TOPLEFT);
+        const x = bx - ox, y = by - oy;
+        live.glass.set_position(x, y);
+        live.glass.set_size(w, h);
+        live.mask.shape(w, h, r);
+        live.blur.set_position(-MENU_BLUR, -MENU_BLUR);
+        live.blur.set_size(w + 2 * MENU_BLUR, h + 2 * MENU_BLUR);
+        // global.window_group has no size of its own (its children paint
+        // where they are): the copy is as big as the stage, at scale 1.
+        live.copy.set_position(-(sx - MENU_BLUR), -(sy - MENU_BLUR));
+        live.copy.set_size(global.stage.width, global.stage.height);
+        live.glass.show();
+        live.glass.allocate(Clutter.ActorBox.new(x, y, x + w, y + h));
+        if (!menu._xeeonosLiveLogged) {
+            menu._xeeonosLiveLogged = true;
+            console.log(`XeeonOS Shell: menu live blur (${box.style_class})`);
+        }
+    }
+
+    // Once per menu and reason, for the journal.
+    _notPlaced(menu, reason) {
+        if (menu._xeeonosNotPlaced === reason)
+            return;
+        menu._xeeonosNotPlaced = reason;
+        console.log(`XeeonOS Shell: menu live blur not placed yet (${menu.box?.style_class}): ${reason}`);
+    }
+
     _forget(menu) {
+        menu.box?.disconnectObject(this);
+        if (menu._xeeonosLive) {
+            menu._xeeonosLive.place.cancel();
+            menu._xeeonosLive.glass.destroy();
+            delete menu._xeeonosLive;
+        }
         menu._boxPointer?._border?.disconnectObject(this);
         menu.disconnectObject(this);
         menu.box?.remove_style_class_name('xeeonos-glass');
@@ -978,6 +1183,7 @@ class MenuGlass {
                 menu._xeeonosState = state;
                 console.log(`XeeonOS Shell: menu ${state} (${box.style_class})`);
             }
+            menu._xeeonosLive?.place.queue();
         } finally {
             cr.$dispose();
         }

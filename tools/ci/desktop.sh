@@ -107,10 +107,39 @@ echo SHOW-DESKTOP
 sleep 30
 session_vars=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user show-environment \
     | grep -E '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|XDG_DATA_DIRS)=')
-runuser -u test -- env $session_vars ptyxis --maximize -- sh -c 'xctl status; sleep 90' >/tmp/ptyxis.log 2>&1 &
+runuser -u test -- env $session_vars ptyxis --maximize -- sh -c 'xctl status; sleep 400' >/tmp/ptyxis.log 2>&1 &
 sleep 20
 echo SHOW-WINDOW
 sleep 30
+# The menus over a window: blurred live, never see-through (Ivan's quick
+# settings on 26.12 testing showed the window sharp through them).
+echo SHOW-QS-window
+sleep 35
+echo SHOW-CAL-window
+sleep 35
+# Switching workspace (to the empty one and back): the bar's veil slides
+# with its workspace (journal line checked below).
+echo SHOW-SWITCH
+sleep 20
+# One glass per dock, created once (PR #96 stacked ~200 over the dock):
+# counted before the scale changes below, which make the docks again.
+glasses=$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass on')
+# The same at 125% (Ivan's ThinkPad: fractional scale, where the quick
+# settings were see-through).
+gdctl() { runuser -u test -- env $session_vars gdctl "$@"; }
+as_test gsettings set org.gnome.mutter experimental-features "['scale-monitor-framebuffer']"
+connector=$(gdctl show 2>/dev/null | sed -n 's/^.*Monitor \([A-Za-z0-9-]*\).*$/\1/p' | head -1)
+connector=${connector:-Virtual-1}
+echo "SCALE-connector $connector"
+gdctl set --logical-monitor --primary --monitor "$connector" --scale 1.25 2>&1 | sed s,^,SCALE-,
+sleep 10
+gdctl show 2>&1 | grep -i scale | sed s,^,SCALE-,
+echo SHOW-QS-window125
+sleep 35
+echo SHOW-CAL-window125
+sleep 35
+gdctl set --logical-monitor --primary --monitor "$connector" --scale 1 2>&1 | sed s,^,SCALE-,
+sleep 10
 sed s,^,PTYXIS-LOG-, /tmp/ptyxis.log | head -20
 pkill -u test -x ptyxis || true
 sleep 5
@@ -131,9 +160,9 @@ as_test gsettings set org.gnome.desktop.interface color-scheme default
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small)' \
     | uniq | sed s,^,LOOK-,
-# One glass per dock, created once (PR #96 stacked ~200 over the dock).
-glasses=$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass on')
 echo "LOOK-GLASSES-$glasses"
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'JS ERROR|JS WARNING|Gjs-WARNING|Exception' \
+    | tail -30 | cut -c1-300 | sed s,^,JSERR-,
 as_test gsettings get org.gnome.desktop.interface font-name | sed s,^,FONT-,
 as_test gsettings get org.gnome.desktop.interface monospace-font-name | sed s,^,MONOFONT-,
 fc-list : family | grep -qx 'IBM Plex Sans' && echo FONT-IBMPlexSans-installed
@@ -255,7 +284,7 @@ runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
 SCRIPT
 rm -f out/screen-*.ppm
 rc=0
-TIMEOUT=1200 tools/boot-test.sh \
+TIMEOUT=1500 tools/boot-test.sh \
     --setup out/setup.txt \
     --wait "SHOW-GREETER" 20 \
     --shot "SHOW-GREETER" out/screen-greeter.ppm \
@@ -263,6 +292,16 @@ TIMEOUT=1200 tools/boot-test.sh \
     --shot "SHOW-DESKTOP" out/screen-desktop.ppm \
     --wait "SHOW-WINDOW" 15 \
     --shot "SHOW-WINDOW" out/screen-window.ppm \
+    --keys "SHOW-QS-window" "meta_l-s" --wait "SHOW-QS-window" 8 \
+    --shot "SHOW-QS-window" out/screen-qs-window.ppm --keys "SHOW-QS-window" "esc" \
+    --keys "SHOW-CAL-window" "meta_l-v" --wait "SHOW-CAL-window" 8 \
+    --shot "SHOW-CAL-window" out/screen-cal-window.ppm --keys "SHOW-CAL-window" "esc" \
+    --keys "SHOW-SWITCH" "meta_l-pgdn" --wait "SHOW-SWITCH" 5 \
+    --keys "SHOW-SWITCH" "meta_l-pgup" \
+    --keys "SHOW-QS-window125" "meta_l-s" --wait "SHOW-QS-window125" 8 \
+    --shot "SHOW-QS-window125" out/screen-qs-window125.ppm --keys "SHOW-QS-window125" "esc" \
+    --keys "SHOW-CAL-window125" "meta_l-v" --wait "SHOW-CAL-window125" 8 \
+    --shot "SHOW-CAL-window125" out/screen-cal-window125.ppm --keys "SHOW-CAL-window125" "esc" \
     --keys "SHOW-QS-light" "meta_l-s" --wait "SHOW-QS-light" 8 \
     --shot "SHOW-QS-light" out/screen-qs-light.ppm --keys "SHOW-QS-light" "esc" \
     --keys "SHOW-CAL-light" "meta_l-v" --wait "SHOW-CAL-light" 8 \
@@ -344,8 +383,9 @@ TIMEOUT=1200 tools/boot-test.sh \
     --expect "LOOK-XeeonOS Shell: look light \(luminance 0\.[5-9]" \
     --expect "LOOK-XeeonOS Shell: look dark \(luminance 0\.[0-4]" \
     --expect "LOOK-XeeonOS Shell: bar veil painted [0-9]+x[0-9]+" \
-    --expect "LOOK-XeeonOS Shell: menu glass \(.*quick-settings" \
-    --expect "LOOK-XeeonOS Shell: menu glass \(.*datemenu-popover" \
+    --expect "LOOK-XeeonOS Shell: menu live blur \(.*quick-settings" \
+    --expect "LOOK-XeeonOS Shell: menu live blur \(.*datemenu-popover" \
+    --expect "LOOK-XeeonOS Shell: bar veil while switching workspace" \
     --expect "LOOK-XeeonOS Shell: overview glass on 1 monitors([^0-9]|$)" \
     --expect "FONT-JetBrainsMono-installed" \
     --expect "TERMINAL-ptyxis" \
@@ -354,7 +394,7 @@ TIMEOUT=1200 tools/boot-test.sh \
     --expect "XeeonOS Shell: login overview done \(overview visible: false\)" \
     out/disk.raw out/serial-desktop.log || rc=$?
 # The screenshots in the log, also when something above failed.
-for shot in greeter desktop window qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark; do
+for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi

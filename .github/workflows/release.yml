@@ -20,8 +20,12 @@ name: Create new stable
 # security fix shipped by hand), the schedule and security.yml do not move stable
 # by themselves: they open a "stable-waits" issue, and closing it is the OK
 # (this workflow then runs at once). Running it by hand is an OK too.
-# The pull request gets auto-merge: a green CI merges and publishes it; a
-# red one publishes nothing, and stable stays on its version. If a pull
+# The pull request gets the label stable-auto-merge: once its own Build
+# (pull_request) ends green, stable-merge.yml merges it, and the merge
+# publishes it; a red one publishes nothing, and stable stays on its version.
+# Not GitHub's auto-merge: the branch is a commit of testing that already has
+# green checks from its testing build, so auto-merge would merge it at once,
+# before the pull request's own build (every test + Test stable-update). If a pull
 # request to stable from this workflow is still open, nothing new is opened.
 #
 # The branch and the pull request are made with XEEONOS_BOT_TOKEN: what the
@@ -171,7 +175,7 @@ jobs:
             fi
             if [[ $AUTO_MERGE == true ]]; then
               echo
-              echo "Merged by itself when the CI is green (auto-merge)."
+              echo "Merged by itself once the Build of this pull request is green (label stable-auto-merge; remove it to merge by hand)."
             fi
             echo
             echo "**Merging publishes it** as XeeonOS $next (the number is worked out at the merge: the month of that day, one more than the last stable version of the month)."
@@ -190,5 +194,6 @@ jobs:
             -F body=@"$RUNNER_TEMP/body.md" --jq .html_url)
           echo "Pull request: $url" >> "$GITHUB_STEP_SUMMARY"
           if [[ $AUTO_MERGE == true ]]; then
-            gh pr merge "$url" --auto --merge
+            gh api "repos/$GITHUB_REPOSITORY/issues/${url##*/}/labels" \
+              -f 'labels[]=stable-auto-merge' --silent
           fi

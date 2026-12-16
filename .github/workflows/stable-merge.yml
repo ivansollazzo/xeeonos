@@ -1,0 +1,69 @@
+name: Merge new stable
+
+# Merges a pull request from "Create new stable" (release.yml) only after
+# its own Build has ended green. The branch new-stable-<run> is a commit of
+# testing that already has green checks from its testing build: GitHub's
+# auto-merge would merge it at once, before the pull request's build (every
+# test + Test stable-update) has run. So the pull request gets the label
+# stable-auto-merge instead, and this workflow merges it when a Build of that
+# pull request ends green, on its current head commit ("Re-run failed jobs"
+# that ends green merges it too). Without the label (removed by hand, or
+# auto_merge off) nothing is merged here.
+#
+# The merge uses XEEONOS_BOT_TOKEN: a push made with the workflow's own token
+# starts no workflow, and stable.yml must publish the merge.
+#
+# workflow_run workflows run from the default branch (stable): this one works
+# once it is on stable.
+
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stable-merge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: Merge the pull request testing -> stable
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'new-stable-')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Merge it
+        env:
+          GH_TOKEN: ${{ secrets.XEEONOS_BOT_TOKEN }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          if [[ -z $GH_TOKEN ]]; then
+            echo "::error::XEEONOS_BOT_TOKEN is not configured"
+            exit 1
+          fi
+          read -r number head labels < <(gh api \
+            "repos/$GITHUB_REPOSITORY/pulls?base=stable&state=open&head=${GITHUB_REPOSITORY_OWNER}:$BRANCH" \
+            --jq '.[0] | select(.) | "\(.number) \(.head.sha) \([.labels[].name] | join(","))"') || true
+          if [[ -z ${number:-} ]]; then
+            echo "No open pull request to stable from $BRANCH: nothing to merge." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [[ ,$labels, != *,stable-auto-merge,* ]]; then
+            echo "#$number has no label stable-auto-merge: merge it by hand." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # A green build of an older head commit is not enough.
+          if [[ $head != "$SHA" ]]; then
+            echo "#$number is now at ${head:0:7}, the green build was ${SHA:0:7}: waiting for its build." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$number/merge" \
+            -f merge_method=merge -f sha="$SHA" --silent
+          echo "Merged #$number (${SHA:0:7}) after its green Build: $RUN_URL" >> "$GITHUB_STEP_SUMMARY"

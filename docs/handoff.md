@@ -72,9 +72,10 @@ has the details). Times are in Rome:
 | Every other Monday 19:00, from 2026-12-21 | **Create new stable** | stable gets the newest green testing commit whose snapshot has been on testing for at least 5 days |
 | Every day, and whenever a testing build turns green | **Security check** | Critical and High security fixes: testing at once, then stable as an extra version |
 
-Each one opens a pull request with auto-merge: green CI merges it and
-publishes; red CI publishes nothing (and GitHub tells you the run
-failed).
+Each one opens a pull request that merges itself when its CI is green
+and publishes; red CI publishes nothing (and GitHub tells you the run
+failed). The pull request to stable is merged only after its own Build
+has finished green (stable-merge.yml), not by GitHub's auto-merge.
 
 **What you get, as GitHub issues** (they notify you, and you are assigned):
 

@@ -122,8 +122,11 @@ published.** There are two ways in:
   snapshot; every other Monday **Create new stable**
   (`.github/workflows/release.yml`) freezes a green commit of testing in a
   branch `new-stable-<run>` and opens a pull request from it to `stable`.
-  Both pull requests merge themselves when green (auto-merge). Create new
-  stable can also be run by hand (Run workflow, on `testing`).
+  Both pull requests merge themselves when green. The one to stable waits
+  for its own Build (`.github/workflows/stable-merge.yml`, label
+  `stable-auto-merge`), never just for the checks its commit already has
+  from testing. Create new stable can also be run by hand (Run workflow, on
+  `testing`).
 - **Everything else, by hand**: a pull request to `stable` made for the
   purpose: a fix of xctl or of the configuration taken from testing
   (cherry-pick, same Arch snapshot), or an urgent security update, which

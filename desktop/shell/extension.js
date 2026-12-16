@@ -1038,14 +1038,17 @@ class MenuGlass {
         const boxPointer = menu._boxPointer;
         if (!live || !boxPointer)
             return;
-        if (!box?.has_allocation()) {
-            this._notPlaced(menu, 'content not allocated');
+        // Its last allocation: between frames the quick settings' content
+        // is often waiting for a new one (has_allocation() false), and the
+        // glass never got placed.
+        if (!box?.get_parent()) {
+            this._notPlaced(menu, 'content not in the menu');
             return;
         }
         const [bx, by] = this._offset(box, boxPointer);
         const [ox, oy] = this._offset(boxPointer._border, boxPointer);
         const [sx, sy] = this._offset(box, global.stage);
-        const w = box.width, h = box.height;
+        const [w, h] = box.get_allocation_box().get_size();
         if (w <= 0 || h <= 0) {
             this._notPlaced(menu, `content ${w}x${h}`);
             return;

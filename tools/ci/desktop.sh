@@ -119,11 +119,13 @@ geom() {
 }
 # Two notifications of one app: GNOME stacks them, one behind the other,
 # in the calendar's list (the one behind showed through on 26.12 testing).
+# Sent as Settings, which is not running (as Ptyxis, the window in front,
+# they did not stay in the list).
 notify() {
     as_test gdbus call --session --dest org.freedesktop.Notifications \
         --object-path /org/freedesktop/Notifications \
         --method org.freedesktop.Notifications.Notify \
-        "'XeeonOS CI'" 0 "''" "'$1'" "'$2'" "@as []" "{'desktop-entry': <'org.gnome.Ptyxis'>}" -- -1 2>&1 \
+        "'XeeonOS CI'" 0 "''" "'$1'" "'$2'" "@as []" "{'desktop-entry': <'org.gnome.Settings'>}" -- -1 2>&1 \
         | sed s,^,NOTIFY-SENT-,
 }
 notify "First notification" "Behind the second one"

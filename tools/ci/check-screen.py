@@ -239,6 +239,17 @@ def corners(path, width, height, pixels, args):
             continue
         corner, outside, inside = (lum(pixels, width, height, x, y)
                                    for x, y in ((px, py), (ox, oy), (ix, iy)))
+        # What is outside must be the same all around the corner (not the
+        # top bar on one side and a window on the other): next to both
+        # edges, near the corner, and out on the diagonal.
+        around = [lum(pixels, width, height, x, y) for x, y in (
+            (int(cx + dx * 4), int(cy - dy * rk * 0.6)),
+            (int(cx - dx * rk * 0.6), int(cy + dy * 4)),
+            (int(cx + dx * 4), int(cy + dy * 4)), (ox, oy))]
+        if None in around or max(around) - min(around) > 30:
+            print(f"CORNERS {name} {label}: not the same all around the corner "
+                  f"({', '.join('-' if v is None else f'{v:.0f}' for v in around)}), not checked")
+            continue
         contrast = outside - inside
         if abs(contrast) < 40:
             print(f"CORNERS {name} {label}: too little contrast "
@@ -253,7 +264,7 @@ def corners(path, width, height, pixels, args):
     # The four corners side by side, zoomed 4 times, for the log.
     zoom = 4
     tw = side * zoom
-    out = bytearray(3 * (4 * tw + 3 * 8) * tw)
+    out = bytearray(b"\xff" * (3 * (4 * tw + 3 * 8) * tw))
     ow = 4 * tw + 3 * 8
     for i, (tx, ty) in enumerate(tiles):
         for y in range(tw):

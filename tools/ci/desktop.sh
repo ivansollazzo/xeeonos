@@ -123,7 +123,8 @@ notify() {
     as_test gdbus call --session --dest org.freedesktop.Notifications \
         --object-path /org/freedesktop/Notifications \
         --method org.freedesktop.Notifications.Notify \
-        "XeeonOS CI" 0 "" "$1" "$2" "[]" "{'desktop-entry': <'org.gnome.Ptyxis'>}" 5000 >/dev/null
+        "'XeeonOS CI'" 0 "''" "'$1'" "'$2'" "@as []" "{'desktop-entry': <'org.gnome.Ptyxis'>}" -- -1 2>&1 \
+        | sed s,^,NOTIFY-SENT-,
 }
 notify "First notification" "Behind the second one"
 sleep 2
@@ -159,30 +160,31 @@ geom qs-window125 quick-settings
 echo SHOW-CAL-window125
 sleep 35
 geom cal-window125 datemenu
-# And at 150% and 200% (Ivan: the corners at every scale). At 200% the
-# screen must be at least 1600x960 (GNOME wants 800x480 logical pixels):
-# the largest mode up to 1920x1200 (the VM's card has 16 MiB).
-gdctl set --logical-monitor --primary --monitor "$connector" --scale 1.5 2>&1 | sed s,^,SCALE-,
-sleep 10
-gdctl show 2>&1 | grep -i scale | sed s,^,SCALE-,
-echo SHOW-QS-window150
-sleep 35
-geom qs-window150 quick-settings
-echo SHOW-CAL-window150
-sleep 35
-geom cal-window150 datemenu
+# And at 150% and 200% (Ivan: the corners at every scale), on a larger
+# mode: 1280x800 has no 150% (GNOME wants whole logical pixels), and 200%
+# needs at least 1600x960 (800x480 logical pixels). 1920x1200 has both
+# (the VM's card has 16 MiB: nothing larger).
 modes=$(gdctl show --modes 2>&1)
 echo "$modes" | grep -oE '[0-9]+x[0-9]+@[0-9.]+' | sort -u | tr '\n' ' ' | sed s,^,SCALE-modes\ ,; echo
-big=$(echo "$modes" | grep -oE '[0-9]+x[0-9]+@[0-9.]+' | sort -u | awk -Fx '
-    { w = $1; split($2, r, "@"); h = r[1] }
-    w >= 1600 && h >= 960 && w <= 1920 && h <= 1200 && w * h > best { best = w * h; mode = $0 }
-    END { print mode }')
-echo "SCALE-200-mode ${big:-none}"
-if [[ -n $big ]]; then
-    gdctl set --logical-monitor --primary --monitor "$connector" --mode "$big" --scale 2 2>&1 | sed s,^,SCALE-,
+big=$(echo "$modes" | grep -oE '1920x1200@[0-9.]+' | head -1)
+echo "SCALE-big-mode ${big:-none}"
+scale() { # <scale>
+    if [[ -n $big ]]; then
+        gdctl set --logical-monitor --primary --monitor "$connector" --mode "$big" --scale "$1" 2>&1 | sed s,^,SCALE-,
+    else
+        gdctl set --logical-monitor --primary --monitor "$connector" --scale "$1" 2>&1 | sed s,^,SCALE-,
+    fi
     sleep 15
     gdctl show 2>&1 | grep -i scale | sed s,^,SCALE-,
-fi
+}
+scale 1.5
+echo SHOW-QS-window150
+sleep 45
+geom qs-window150 quick-settings
+echo SHOW-CAL-window150
+sleep 45
+geom cal-window150 datemenu
+scale 2
 echo SHOW-QS-window200
 sleep 45
 geom qs-window200 quick-settings
@@ -363,9 +365,9 @@ TIMEOUT=2100 tools/boot-test.sh \
     --shot "SHOW-QS-window125" out/screen-qs-window125.ppm --keys "SHOW-QS-window125" "esc" \
     --keys "SHOW-CAL-window125" "meta_l-v" --wait "SHOW-CAL-window125" 8 \
     --shot "SHOW-CAL-window125" out/screen-cal-window125.ppm --keys "SHOW-CAL-window125" "esc" \
-    --keys "SHOW-QS-window150" "meta_l-s" --wait "SHOW-QS-window150" 8 \
+    --keys "SHOW-QS-window150" "meta_l-s" --wait "SHOW-QS-window150" 12 \
     --shot "SHOW-QS-window150" out/screen-qs-window150.ppm --keys "SHOW-QS-window150" "esc" \
-    --keys "SHOW-CAL-window150" "meta_l-v" --wait "SHOW-CAL-window150" 8 \
+    --keys "SHOW-CAL-window150" "meta_l-v" --wait "SHOW-CAL-window150" 12 \
     --shot "SHOW-CAL-window150" out/screen-cal-window150.ppm --keys "SHOW-CAL-window150" "esc" \
     --keys "SHOW-QS-window200" "meta_l-s" --wait "SHOW-QS-window200" 12 \
     --shot "SHOW-QS-window200" out/screen-qs-window200.ppm --keys "SHOW-QS-window200" "esc" \

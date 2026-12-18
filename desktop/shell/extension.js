@@ -697,6 +697,10 @@ class DockGlass extends Clutter.Actor {
                 'notify::allocation', () => this._sync(),
                 'notify::translation-x', () => this._sync(),
                 'notify::translation-y', () => this._sync(),
+                // Zoom animations (the dock grew from 64 to 80 pixels
+                // under a glass still 64 high for two frames in CI, #110).
+                'notify::scale-x', () => this._sync(),
+                'notify::scale-y', () => this._sync(),
                 'notify::mapped', () => this._sync(),
                 'notify::opacity', () => this._sync(),
                 this);

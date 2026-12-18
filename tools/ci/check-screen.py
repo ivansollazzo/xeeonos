@@ -17,6 +17,12 @@
                                    (half size, PNG in base64, lines starting
                                    "PNG64 <file> ") to look at from the log
   check-screen.py <file> show-full the same at full size
+  check-screen.py <file> corners <x>,<y> <w>x<h> radius <r> stage <W>x<H> ...
+                                   a menu at that place of the stage
+                                   (logical pixels, from XeeonOS Shell's
+                                   journal): its four corners are round,
+                                   with no squarer shadow around them; the
+                                   corners are printed zoomed (PNG64)
 
 The places follow xeeonos.script: sizes in units of screen height / 1080.
 """
@@ -186,6 +192,99 @@ def show(path, width, height, pixels, full=False):
     print(f"{path}: {width}x{height}, printed at {w}x{h}")
 
 
+def lum(pixels, width, height, x, y):
+    """Mean brightness of the 3x3 square around (x, y)."""
+    total = n = 0
+    for yy in range(y - 1, y + 2):
+        for xx in range(x - 1, x + 2):
+            if 0 <= xx < width and 0 <= yy < height:
+                r, g, b = pixel(pixels, width, xx, yy)
+                total += (r + g + b) / 3
+                n += 1
+    return total / n if n else None
+
+
+def corners(path, width, height, pixels, args):
+    import base64
+    import os
+    import tempfile
+
+    sx, sy = (float(v) for v in args[0].split(","))
+    w, h = (float(v) for v in args[1].split("x"))
+    r = float(args[args.index("radius") + 1])
+    stage_w = float(args[args.index("stage") + 1].split("x")[0])
+    k = width / stage_w  # screen pixels per stage pixel (the scale)
+    x0, y0, x1, y1 = sx * k, sy * k, (sx + w) * k, (sy + h) * k
+    rk = r * k
+    name = os.path.basename(path)
+    print(f"CORNERS {name}: menu {x1 - x0:.0f}x{y1 - y0:.0f}+{x0:.0f}+{y0:.0f}, "
+          f"radius {rk:.1f} screen pixels (scale {k:.2f})")
+    failed = checked = 0
+    # Each corner: its point on the box, and the way out of the menu.
+    side = int(min(rk * 1.6, 120))
+    tiles = []
+    for label, cx, cy, dx, dy in (("top-left", x0, y0, -1, -1), ("top-right", x1, y0, 1, -1),
+                                  ("bottom-left", x0, y1, -1, 1), ("bottom-right", x1, y1, 1, 1)):
+        # The box's corner (1.5 pixels inside it): with round corners it
+        # is 0.41 radius outside the menu, where no shadow reaches; the
+        # same as a point further out. Inside: the menu itself.
+        px, py = int(cx - dx * 1.5), int(cy - dy * 1.5)
+        ox, oy = int(cx + dx * 8), int(cy + dy * 8)
+        ix, iy = int(cx - dx * rk), int(cy - dy * rk)
+        tx = int(cx - side * 0.75) if dx > 0 else int(cx - side * 0.25)
+        ty = int(cy - side * 0.75) if dy > 0 else int(cy - side * 0.25)
+        tiles.append((tx, ty))
+        if not (0 <= ox < width and 0 <= oy < height and rk >= 6):
+            print(f"CORNERS {name} {label}: at the screen's edge, not checked")
+            continue
+        corner, outside, inside = (lum(pixels, width, height, x, y)
+                                   for x, y in ((px, py), (ox, oy), (ix, iy)))
+        # What is outside must be the same all around the corner (not the
+        # top bar on one side and a window on the other): next to both
+        # edges, near the corner, and out on the diagonal.
+        around = [lum(pixels, width, height, x, y) for x, y in (
+            (int(cx + dx * 4), int(cy - dy * rk * 0.6)),
+            (int(cx - dx * rk * 0.6), int(cy + dy * 4)),
+            (int(cx + dx * 4), int(cy + dy * 4)), (ox, oy))]
+        if None in around or max(around) - min(around) > 30:
+            print(f"CORNERS {name} {label}: not the same all around the corner "
+                  f"({', '.join('-' if v is None else f'{v:.0f}' for v in around)}), not checked")
+            continue
+        contrast = outside - inside
+        if abs(contrast) < 40:
+            print(f"CORNERS {name} {label}: too little contrast "
+                  f"(outside {outside:.0f}, menu {inside:.0f}), not checked")
+            continue
+        checked += 1
+        share = (corner - inside) / contrast  # 1: like outside, 0: like the menu
+        ok = share >= 0.85
+        failed += not ok
+        print(f"CORNERS {name} {label}: corner {corner:.0f}, outside {outside:.0f}, "
+              f"menu {inside:.0f}: {share:.0%} of the way to outside {'ok' if ok else 'SQUARE'}")
+    # The four corners side by side, zoomed 4 times, for the log.
+    zoom = 4
+    tw = side * zoom
+    out = bytearray(b"\xff" * (3 * (4 * tw + 3 * 8) * tw))
+    ow = 4 * tw + 3 * 8
+    for i, (tx, ty) in enumerate(tiles):
+        for y in range(tw):
+            for x in range(tw):
+                X, Y = tx + x // zoom, ty + y // zoom
+                c = pixel(pixels, width, X, Y) if 0 <= X < width and 0 <= Y < height else (255, 0, 255)
+                j = 3 * (y * ow + i * (tw + 8) + x)
+                out[j:j + 3] = bytes(c)
+    fd, tmp = tempfile.mkstemp(suffix=".png")
+    os.close(fd)
+    write_png(tmp, ow, tw, bytes(out))
+    data = base64.b64encode(open(tmp, "rb").read()).decode()
+    os.unlink(tmp)
+    for i in range(0, len(data), 4000):
+        print(f"PNG64 {name}-corners {data[i:i + 4000]}")
+    if failed:
+        sys.exit(f"FAIL: {failed} square corner(s) in {name}")
+    print(f"CORNERS {name}: PASS ({checked} corners checked)")
+
+
 def main():
     path, want = sys.argv[1], sys.argv[2]
     width, height, pixels = read_ppm(path)
@@ -200,6 +299,8 @@ def main():
         return check_dialog(path, want, width, height, pixels, u)
     if want == "window":
         return window(path, width, height, pixels)
+    if want == "corners":
+        return corners(path, width, height, pixels, sys.argv[3:])
     if want in ("show", "show-full"):
         return show(path, width, height, pixels, full=want == "show-full")
     # Lit pixels (anything clearly brighter than black), and where they are.

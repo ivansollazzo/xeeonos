@@ -111,12 +111,34 @@ runuser -u test -- env $session_vars ptyxis --maximize -- sh -c 'xctl status; sl
 sleep 20
 echo SHOW-WINDOW
 sleep 30
+# Where the last menu of a kind was (journal of XeeonOS Shell), for the
+# check of its corners in the screenshot <shot>: geom <shot> <class>.
+geom() {
+    journalctl -b --no-pager -o cat _UID="$uid" | grep 'XeeonOS Shell: menu at ' | grep -- "$2" \
+        | tail -1 | sed "s,^.*menu at ,GEOM-$1 ,"
+}
+# Two notifications of one app: GNOME stacks them, one behind the other,
+# in the calendar's list (the one behind showed through on 26.12 testing).
+# Sent as Settings, which is not running (as Ptyxis, the window in front,
+# they did not stay in the list).
+notify() {
+    as_test gdbus call --session --dest org.freedesktop.Notifications \
+        --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.Notify \
+        "'XeeonOS CI'" 0 "''" "'$1'" "'$2'" "@as []" "{'desktop-entry': <'org.gnome.Settings'>}" -- -1 2>&1 \
+        | sed s,^,NOTIFY-SENT-,
+}
+notify "First notification" "Behind the second one"
+sleep 2
+notify "Second notification" "In front of the first one"
 # The menus over a window: blurred live, never see-through (Ivan's quick
 # settings on 26.12 testing showed the window sharp through them).
 echo SHOW-QS-window
 sleep 35
+geom qs-window quick-settings
 echo SHOW-CAL-window
 sleep 35
+geom cal-window datemenu
 # Switching workspace (to the empty one and back): the bar's veil slides
 # with its workspace (journal line checked below).
 echo SHOW-SWITCH
@@ -136,10 +158,44 @@ sleep 10
 gdctl show 2>&1 | grep -i scale | sed s,^,SCALE-,
 echo SHOW-QS-window125
 sleep 35
+geom qs-window125 quick-settings
 echo SHOW-CAL-window125
 sleep 35
+geom cal-window125 datemenu
+# And at 150% and 200% (Ivan: the corners at every scale), on a larger
+# mode: 1280x800 has no 150% (GNOME wants whole logical pixels), and 200%
+# needs at least 1600x960 (800x480 logical pixels). 1920x1200 has both
+# (the VM's card has 16 MiB: nothing larger).
+modes=$(gdctl show --modes 2>&1)
+echo "$modes" | grep -oE '[0-9]+x[0-9]+@[0-9.]+' | sort -u | tr '\n' ' ' | sed s,^,SCALE-modes\ ,; echo
+big=$(echo "$modes" | grep -oE '1920x1200@[0-9.]+' | head -1)
+echo "SCALE-big-mode ${big:-none}"
+scale() { # <scale>
+    if [[ -n $big ]]; then
+        gdctl set --logical-monitor --primary --monitor "$connector" --mode "$big" --scale "$1" 2>&1 | sed s,^,SCALE-,
+    else
+        gdctl set --logical-monitor --primary --monitor "$connector" --scale "$1" 2>&1 | sed s,^,SCALE-,
+    fi
+    sleep 15
+    gdctl show 2>&1 | grep -i scale | sed s,^,SCALE-,
+}
+scale 1.5
+echo SHOW-QS-window150
+sleep 45
+geom qs-window150 quick-settings
+echo SHOW-CAL-window150
+sleep 45
+geom cal-window150 datemenu
+scale 2
+echo SHOW-QS-window200
+sleep 45
+geom qs-window200 quick-settings
+echo SHOW-CAL-window200
+sleep 45
+geom cal-window200 datemenu
 gdctl set --logical-monitor --primary --monitor "$connector" --scale 1 2>&1 | sed s,^,SCALE-,
 sleep 10
+gdctl show 2>&1 | grep -iE 'scale|current' | sed s,^,SCALE-back-,
 sed s,^,PTYXIS-LOG-, /tmp/ptyxis.log | head -20
 pkill -u test -x ptyxis || true
 sleep 5
@@ -154,6 +210,10 @@ for scheme in light dark; do
     for part in QS CAL GRID SEARCH; do
         echo "SHOW-$part-$scheme"
         sleep 35
+        case $part in
+            QS) geom "qs-$scheme" quick-settings ;;
+            CAL) geom "cal-$scheme" datemenu ;;
+        esac
     done
 done
 as_test gsettings set org.gnome.desktop.interface color-scheme default
@@ -191,6 +251,11 @@ for app in gnome-software simple-scan xeeonos-update; do
         sed "s,^,DIAG-$app: ," /tmp/$app.log | tail -20
     fi
 done
+# The dock's glass kept in step with the dock in every frame, also while
+# the dock grew and shrank for the windows of the applications above.
+echo "DOCKSTEP-out-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass out of step')"
+journalctl -b --no-pager -o cat _UID="$uid" | grep 'XeeonOS Shell: dock glass out of step' | head -5 | sed s,^,DOCKSTEP-LOG-,
+echo "DOCKSTEP-sizes-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -oE 'XeeonOS Shell: dock glass shown [0-9]+x' | sort -u | wc -l)"
 # XeeonOS Updates (docs/update-app.md):
 # - its Italian translation and menu entry;
 # - the notification: on in the user's session (its path unit watches),
@@ -284,7 +349,7 @@ runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
 SCRIPT
 rm -f out/screen-*.ppm
 rc=0
-TIMEOUT=1500 tools/boot-test.sh \
+TIMEOUT=2100 tools/boot-test.sh \
     --setup out/setup.txt \
     --wait "SHOW-GREETER" 20 \
     --shot "SHOW-GREETER" out/screen-greeter.ppm \
@@ -302,6 +367,14 @@ TIMEOUT=1500 tools/boot-test.sh \
     --shot "SHOW-QS-window125" out/screen-qs-window125.ppm --keys "SHOW-QS-window125" "esc" \
     --keys "SHOW-CAL-window125" "meta_l-v" --wait "SHOW-CAL-window125" 8 \
     --shot "SHOW-CAL-window125" out/screen-cal-window125.ppm --keys "SHOW-CAL-window125" "esc" \
+    --keys "SHOW-QS-window150" "meta_l-s" --wait "SHOW-QS-window150" 12 \
+    --shot "SHOW-QS-window150" out/screen-qs-window150.ppm --keys "SHOW-QS-window150" "esc" \
+    --keys "SHOW-CAL-window150" "meta_l-v" --wait "SHOW-CAL-window150" 12 \
+    --shot "SHOW-CAL-window150" out/screen-cal-window150.ppm --keys "SHOW-CAL-window150" "esc" \
+    --keys "SHOW-QS-window200" "meta_l-s" --wait "SHOW-QS-window200" 12 \
+    --shot "SHOW-QS-window200" out/screen-qs-window200.ppm --keys "SHOW-QS-window200" "esc" \
+    --keys "SHOW-CAL-window200" "meta_l-v" --wait "SHOW-CAL-window200" 12 \
+    --shot "SHOW-CAL-window200" out/screen-cal-window200.ppm --keys "SHOW-CAL-window200" "esc" \
     --keys "SHOW-QS-light" "meta_l-s" --wait "SHOW-QS-light" 8 \
     --shot "SHOW-QS-light" out/screen-qs-light.ppm --keys "SHOW-QS-light" "esc" \
     --keys "SHOW-CAL-light" "meta_l-v" --wait "SHOW-CAL-light" 8 \
@@ -376,7 +449,8 @@ TIMEOUT=1500 tools/boot-test.sh \
     --expect "FONT-IBMPlexSans-installed" \
     --expect "LOOK-GLASSES-1([^0-9]|$)" \
     --expect "LOOK-XeeonOS Shell: dock glass shown [0-9]+x[0-9]+\+[0-9]+\+[0-9]+ opacity 255([^ ]|$)" \
-    --expect "LOOK-XeeonOS Shell: dock glass painted" \
+    --expect "DOCKSTEP-out-0([^0-9]|$)" \
+    --expect "DOCKSTEP-sizes-([2-9]|[1-9][0-9])" \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on light\)" \
     --expect "LOOK-XeeonOS Shell: top bar solid" \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on dark\)" \
@@ -394,10 +468,29 @@ TIMEOUT=1500 tools/boot-test.sh \
     --expect "XeeonOS Shell: login overview done \(overview visible: false\)" \
     out/disk.raw out/serial-desktop.log || rc=$?
 # The screenshots in the log, also when something above failed.
-for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark; do
+for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 \
+    qs-window150 cal-window150 qs-window200 cal-window200 \
+    qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi
 done
+# The corners of the menus, at every scale (Ivan's ThinkPad at 125% showed
+# a squarer shadow around round corners): the corner of the box around
+# the menu must look like what is outside the menu, not like a shadow.
+# The menu's place is from the journal (GEOM- lines), the corners are also
+# printed zoomed for the log.
+corners=0
+for shot in qs-window cal-window qs-window125 cal-window125 qs-window150 cal-window150 \
+    qs-window200 cal-window200 qs-light cal-light qs-dark cal-dark; do
+    geometry=$(grep -a "GEOM-$shot " out/serial-desktop.log | tail -1 | sed "s,^.*GEOM-$shot ,," | tr -d '\r')
+    if [[ -e out/screen-$shot.ppm && -n $geometry ]]; then
+        python3 tools/ci/check-screen.py "out/screen-$shot.ppm" corners $geometry || corners=1
+    else
+        echo "CORNERS $shot: no screenshot or no place in the journal"
+        corners=1
+    fi
+done
 (( rc == 0 )) || exit "$rc"
+(( corners == 0 )) || { echo "FAIL: menu corners (see CORNERS lines)"; exit 1; }
 python3 tools/ci/check-screen.py out/screen-greeter.ppm gdm-logo

@@ -90,22 +90,30 @@ the defaults are in `zz-xeeonos.gschema.override`.
       is a 64-pixel copy of the wallpaper (cached in
       `~/.cache/xeeonos-shell`) stretched, so nothing is blurred again
       while the desktop is in use. The glass is drawn outside the dock,
-      which would clip a shadow of its own, and clipped with Cairo,
-      because St draws a background picture as a rectangle even under
-      rounded corners;
+      which would clip a shadow of its own, by the GPU: the stretched
+      wallpaper as a picture, and a small shader for the rounded corners,
+      the veil, the edge and the shadow (St draws a background picture as a
+      rectangle even under rounded corners). It is moved and sized in the
+      same frame as the dock, also while the dock grows or shrinks (drawn
+      by the CPU a frame later, it ended in a straight cut during those
+      animations), and a new size costs nothing;
     - the **menus as dark glass** (quick settings, calendar, the menus of
       the bar and of the dock, the desktop's right-click menu): what is
       under the menu, windows or wallpaper, blurred live (GNOME's own
       `Shell.BlurEffect` on a copy of the windows' layer placed where the
       menu is) under a black 70% veil, clipped to the menu's rounded
-      corners by a small shader. It lives in the menu's own BoxPointer
+      corners by a small shader, which also draws GNOME's menu shadow
+      (`0 2px 4px` at 20%) around that very shape: St's own, for a box made
+      clear, showed squarer corners than the glass at 125%. It lives in the menu's own BoxPointer
       border area, so it follows the menu's animations, and it is drawn
       only while the menu is open. Under it, as a fallback and for the
       first frame, the static glass (the blurred wallpaper, or GNOME's own
       colour over a window), drawn once per opening. The
       menu's cards and buttons, opaque in GNOME's theme, are the same
       amount of white made translucent: over GNOME's grey they look as
-      before;
+      before. Notifications stay opaque: GNOME stacks the notifications of
+      one app behind each other, and through a translucent one the one
+      behind showed (doubled text);
     - the **overview and app grid** over the blurred wallpaper under a
       black 75% veil, instead of GNOME's flat grey: the 64-pixel copy as
       an St background picture that the GPU stretches, the veil a plain
@@ -118,10 +126,9 @@ the defaults are in `zz-xeeonos.gschema.override`.
 
     Light on the CPU: what moves is checked once per frame (not once per
     signal), the wallpaper's brightness is read once per wallpaper, the
-    dock's drawing is made again only when the dock changes size (moving
-    it, as intellihide does, only moves the drawing; the wallpaper under it
-    is drawn again 150 ms after it stops), and the journal gets a line only
-    when something changes state, never one per frame.
+    dock's glass is drawn by the GPU (the CPU only moves it), and the
+    journal gets a line only when something changes state, never one per
+    frame.
 
     It also closes the login overview when XeeonOS Dock was enabled after
     the start (GNOME loads extensions asynchronously), and shows an

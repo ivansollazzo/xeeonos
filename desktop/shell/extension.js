@@ -572,33 +572,20 @@ class TopBar {
 
 // --- Dock: dark glass with a shadow -----------------------------------------
 
-// Behind XeeonOS Dock (a Dash to Dock), a drawing of our own: a soft shadow
-// and, clipped to the dock's rounded corners, the small wallpaper stretched
+// Behind XeeonOS Dock (a Dash to Dock), a glass of our own: a soft shadow
+// and, inside the dock's rounded corners, the small wallpaper stretched
 // (blurred) under the bar's dark veil. Always dark, whatever the wallpaper:
 // GNOME's white app icons (Settings, Software) stay readable, and it is the
 // same in the overview. It lives in the shell's top layer just below
 // the dock and follows the dock's background, so nothing of it is clipped by
-// the dock (the shadow drawn by the dock itself was cut at its edges) and no
-// picture is drawn as a rectangle behind rounded corners (the grey square of
-// 26.12-testing.318). The dock's own background is transparent
-// (stylesheet.css).
+// the dock (the shadow drawn by the dock itself was cut at its edges). The
+// dock's own background is transparent (stylesheet.css).
 //
-// The shadow is GNOME's own window shadow (libadwaita window.csd):
+// The shadow is GNOME's own window shadow (libadwaita window.csd), drawn
+// by DOCK_CODE below:
 //   box-shadow: 0 0 14px 5px rgba(0,0,0,.15), 0 0 5px 2px rgba(0,0,0,.10),
 //               0 0 0 1px rgba(0,0,0,.05);
-// each layer [blur, spread, alpha], CSS blur = 2 sigma of a Gaussian.
-const SHADOW_LAYERS = [[14, 5, 0.15], [5, 2, 0.10], [0, 1, 0.05]];
 const SHADOW = 27;             // room around the dock: 5 + 1.5 * 14, rounded up
-const SHADOW_Y = 0;            // centred, like the windows' shadow
-
-// P(X > z) for a standard normal X (Abramowitz-Stegun 7.1.26 erf).
-function gaussianTail(z) {
-    const x = Math.abs(z) / Math.SQRT2;
-    const t = 1 / (1 + 0.3275911 * x);
-    const erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t -
-        0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
-    return z >= 0 ? (1 - erf) / 2 : (1 + erf) / 2;
-}
 
 // A rounded rectangle as a Cairo path.
 function roundedPath(cr, x, y, w, h, r) {
@@ -611,34 +598,113 @@ function roundedPath(cr, x, y, w, h, r) {
     cr.closePath();
 }
 
+// GLSL shared by the glass shaders (dock and menus): the signed distance
+// from a rounded rectangle (negative inside), and the share of a Gaussian
+// shadow layer that covers a point `d` pixels out of the shape (CSS blur =
+// 2 sigma; P(X > z) for a standard normal X, Abramowitz-Stegun 7.1.26 erf).
+const GLASS_GLSL = `
+float xeeonos_box(vec2 p, vec2 origin, vec2 box, float radius) {
+    vec2 half_box = box * 0.5;
+    vec2 q = abs(p - origin - half_box) - (half_box - vec2(radius));
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+}
+float xeeonos_tail(float z) {
+    float x = abs(z) / 1.4142135;
+    float t = 1.0 / (1.0 + 0.3275911 * x);
+    float erf = 1.0 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t -
+        0.284496736) * t + 0.254829592) * t * exp(-x * x);
+    return z >= 0.0 ? (1.0 - erf) / 2.0 : (1.0 + erf) / 2.0;
+}
+float xeeonos_shadow(float d, float blur, float spread, float alpha) {
+    float sigma = blur * 0.5;
+    float x = d - spread;
+    float cover = sigma > 0.0 ? xeeonos_tail(x / sigma) : (x < 0.0 ? 1.0 : 0.0);
+    return alpha * cover;
+}
+`;
+
+// The dock's glass, drawn by the GPU: the small wallpaper stretched (the
+// texture of `wall`, a child), and this shader for the rounded shape, the
+// veil, the faint light edge and GNOME's window shadow around it. `size`,
+// `margin` (the room for the shadow), `radius` and `scale` in the actor's
+// own pixels; the texture's coordinates span the whole actor.
+const DOCK_DECLARATIONS = `
+uniform vec2 size;
+uniform float margin;
+uniform float radius;
+uniform float veil;
+uniform float scale;
+${GLASS_GLSL}
+`;
+const DOCK_CODE = `
+vec2 p = cogl_tex_coord_in[0].xy * size;
+float sdf = xeeonos_box(p, vec2(margin), size - vec2(2.0 * margin), radius);
+float inside = clamp(0.5 - sdf, 0.0, 1.0);
+float edge = clamp(1.0 - abs(sdf + 0.5 * scale) / scale, 0.0, 1.0);
+float d = max(sdf, 0.0);
+float clear = (1.0 - xeeonos_shadow(d, 14.0 * scale, 5.0 * scale, 0.15)) *
+    (1.0 - xeeonos_shadow(d, 5.0 * scale, 2.0 * scale, 0.10)) *
+    (1.0 - xeeonos_shadow(d, 0.0, 1.0 * scale, 0.05));
+float shadow = (1.0 - clear) * (1.0 - inside);
+float o = cogl_color_out.a;
+cogl_color_out = vec4((cogl_color_out.rgb * (1.0 - veil) + vec3(0.06 * edge) * o) * inside,
+    (inside + shadow) * o);
+`;
+
+const DockMask = GObject.registerClass(
+class DockMask extends Clutter.ShaderEffect {
+    vfunc_get_static_snippet() {
+        return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, DOCK_DECLARATIONS, DOCK_CODE);
+    }
+
+    shape(width, height, margin, radius, scale) {
+        this.set_uniform_float('size', 2, [width, height]);
+        this.set_uniform_float('margin', 1, [margin]);
+        this.set_uniform_float('radius', 1, [radius]);
+        this.set_uniform_float('veil', 1, [VEIL_DARK[3]]);
+        this.set_uniform_float('scale', 1, [scale]);
+    }
+});
+
+// The glass behind one dock. It follows the dock in the same frame: it is
+// moved and sized (and allocated at once) as soon as the dock or one of
+// the actors that carry it gets a new place, size or slide, never a frame
+// later; and as everything is drawn by the GPU, a new size costs nothing
+// (26.12 testing: drawn by the CPU a frame after the dock, its glass ended
+// in a straight cut while the dock grew or shrank).
 const DockGlass = GObject.registerClass(
-class DockGlass extends St.DrawingArea {
+class DockGlass extends Clutter.Actor {
     constructor(wallpaper, container) {
-        super({name: 'xeeonosDockGlass', reactive: false});
+        super({name: 'xeeonosDockGlass', reactive: false, clip_to_allocation: true});
         this._wallpaper = wallpaper;
         this._container = container;
         this._background = container.dash._background;
+        this._mask = new DockMask();
+        this.add_effect(this._mask);
+        this._wall = new St.Widget({reactive: false});
+        this.add_child(this._wall);
         Main.uiGroup.insert_child_below(this, container);
         // Clears the dock's own background (stylesheet.css): the class
         // makes our rule beat Dash to Dock's built-in theme.
         container.add_style_class_name('xeeonos-glass');
+        this._shape = '';
+        this._wallKey = '';
+        this._outOfStep = 0;
         // Every actor between the dock's background and the shell's top
         // layer: the dock moves by moving them (intellihide slides it).
-        // Many of them change on the same frame: one sync per frame.
-        this._frame = new OncePerFrame(() => this._sync());
-        this._settle = 0;
-        this._size = '';
-        this._place = '';
         for (let a = this._background; a && a !== Main.uiGroup; a = a.get_parent()) {
             a.connectObject(
-                'notify::allocation', () => this._frame.queue(),
-                'notify::translation-x', () => this._frame.queue(),
-                'notify::translation-y', () => this._frame.queue(),
-                'notify::mapped', () => this._frame.queue(),
-                'notify::opacity', () => this._frame.queue(),
+                'notify::allocation', () => this._sync(),
+                'notify::translation-x', () => this._sync(),
+                'notify::translation-y', () => this._sync(),
+                'notify::mapped', () => this._sync(),
+                'notify::opacity', () => this._sync(),
                 this);
         }
         this._background.connectObject('destroy', () => this.destroy(), this);
+        // Checked after every frame drawn: the glass and the dock in the
+        // same place (journal lines for CI, the first few only).
+        global.stage.connectObject('after-paint', () => this._check(), this);
         this._sync();
         console.log('XeeonOS Shell: dock glass on');
     }
@@ -653,6 +719,10 @@ class DockGlass extends St.DrawingArea {
         console.log(`XeeonOS Shell: dock glass ${state}`);
     }
 
+    _margin() {
+        return SHADOW * St.ThemeContext.get_for_stage(global.stage).scale_factor;
+    }
+
     _sync() {
         const bg = this._background;
         if (!bg.mapped || !bg.get_stage()) {
@@ -663,7 +733,7 @@ class DockGlass extends St.DrawingArea {
         const f = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const [x, y] = bg.get_transformed_position();
         const [w, h] = bg.get_transformed_size();
-        // Not allocated yet (the first sync, seen as "shown NaNxNaN").
+        // Not allocated yet.
         if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
             this.hide();
             this._state('hidden (dock not allocated)');
@@ -685,24 +755,24 @@ class DockGlass extends St.DrawingArea {
             this._container.get_parent() === Main.uiGroup &&
             this.get_next_sibling() !== this._container)
             Main.uiGroup.set_child_below_sibling(this, this._container);
-        // Moving costs nothing: the drawing already made goes along. It is
-        // drawn again (shadow and glass, on the CPU) only when the dock
-        // changes size, and once the dock stops somewhere else, for the
-        // wallpaper under it.
-        const px = Math.round(x - SHADOW * f), py = Math.round(y - SHADOW * f);
-        const size = `${Math.round(w + 2 * SHADOW * f)}x${Math.round(h + (2 * SHADOW + SHADOW_Y) * f)}`;
-        const place = `${px},${py}`;
-        this.set_position(px, py);
-        if (size !== this._size) {
-            this._size = size;
-            this._place = place;
-            const [sw, sh] = size.split('x').map(Number);
-            this.set_size(sw, sh);
-            this.queue_repaint();
-        } else if (place !== this._place) {
-            this._place = place;
-            this._repaintLater();
+        const m = SHADOW * f;
+        const gx = x - m, gy = y - m, gw = w + 2 * m, gh = h + 2 * m;
+        const r = bg.get_theme_node().get_border_radius(St.Corner.TOPLEFT) || 24 * f;
+        const shape = `${gw}x${gh} ${r} ${f}`;
+        if (shape !== this._shape) {
+            this._shape = shape;
+            this._mask.shape(gw, gh, m, r, f);
         }
+        this._placeWall(monitor, gx, gy);
+        if (this.x !== gx || this.y !== gy)
+            this.set_position(gx, gy);
+        if (this.width !== gw || this.height !== gh)
+            this.set_size(gw, gh);
+        // Now, not at the next layout: this may run while the shell lays
+        // out this very frame, after the glass had its place in it.
+        const box = this.get_allocation_box();
+        if (box.x1 !== gx || box.y1 !== gy || box.x2 !== gx + gw || box.y2 !== gy + gh)
+            this.allocate(Clutter.ActorBox.new(gx, gy, gx + gw, gy + gh));
         this.opacity = this._container.opacity;
         this.show();
         const below = this.get_next_sibling() === this._container;
@@ -711,94 +781,61 @@ class DockGlass extends St.DrawingArea {
             ` opacity ${this.opacity}${below ? '' : ' NOT under the dock'}`, kind);
     }
 
-    // Draws again 150 ms after the last move.
-    _repaintLater() {
-        if (this._settle)
-            GLib.source_remove(this._settle);
-        this._settle = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => {
-            this._settle = 0;
-            this.queue_repaint();
-            return GLib.SOURCE_REMOVE;
-        });
+    // The stretched wallpaper as it lies on the monitor, seen through the
+    // glass: a picture of the whole monitor, moved under the glass.
+    _placeWall(monitor, gx, gy) {
+        monitor ??= Main.layoutManager.primaryMonitor;
+        const at = this._wallpaper.placement(monitor);
+        const path = this._wallpaper.path;
+        if (!at || !path) {
+            if (this._wallKey !== 'none') {
+                this._wallKey = 'none';
+                // No wallpaper: GNOME's own dock colour under the veil.
+                this._wall.set_style('background-color: #303030;');
+                this._wall.set_position(0, 0);
+                this._wall.set_size(monitor?.width ?? 0, monitor?.height ?? 0);
+            }
+            this._wall.set_position(monitor ? monitor.x - gx : 0, monitor ? monitor.y - gy : 0);
+            return;
+        }
+        const ww = at.pixel * this._wallpaper.pixbuf.get_width();
+        const wh = at.pixel * this._wallpaper.pixbuf.get_height();
+        const key = `${path} ${ww}x${wh}`;
+        if (key !== this._wallKey) {
+            this._wallKey = key;
+            const file = Gio.File.new_for_path(path).get_uri();
+            this._wall.set_style(`background-image: url("${file}"); background-size: cover;`);
+            this._wall.set_size(ww, wh);
+        }
+        this._wall.set_position(at.left - gx, at.top - gy);
+    }
+
+    // After a frame: was the glass where the dock was?
+    _check() {
+        if (!this.visible || !this._background.mapped || this._outOfStep >= 5)
+            return;
+        const m = this._margin();
+        const [x, y] = this._background.get_transformed_position();
+        const [w, h] = this._background.get_transformed_size();
+        const [gx, gy] = this.get_transformed_position();
+        const [gw, gh] = this.get_transformed_size();
+        const off = Math.max(Math.abs(gx + m - x), Math.abs(gy + m - y),
+            Math.abs(gw - 2 * m - w), Math.abs(gh - 2 * m - h));
+        if (off > 0.5) {
+            this._outOfStep++;
+            console.log(`XeeonOS Shell: dock glass out of step by ${off.toFixed(1)} px` +
+                ` (dock ${Math.round(w)}x${Math.round(h)}+${Math.round(x)}+${Math.round(y)},` +
+                ` glass ${Math.round(gw - 2 * m)}x${Math.round(gh - 2 * m)}+${Math.round(gx + m)}+${Math.round(gy + m)})`);
+        }
     }
 
     wallpaperChanged() {
-        this.queue_repaint();
-    }
-
-    _rounded(cr, x, y, w, h, r) {
-        roundedPath(cr, x, y, w, h, r);
-    }
-
-    vfunc_repaint() {
-        // Everything in the actor's own pixels (stage pixels; St sizes
-        // already include the scale factor), whatever the surface's.
-        const cr = this.get_context();
-        const f = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const [width] = this.get_surface_size();
-        const W = this.width, H = this.height;
-        if (!this._painted) {
-            this._painted = true;
-            console.log(`XeeonOS Shell: dock glass painted ${W}x${H} (surface ${width})`);
-        }
-        if (W <= 0 || H <= 0) {
-            cr.$dispose();
-            return;
-        }
-        cr.scale(width / W, width / W);
-        const s = SHADOW * f, sy = SHADOW_Y * f;
-        const w = W - 2 * s, h = H - 2 * s - sy;
-        const r = this._background.get_theme_node().get_border_radius(St.Corner.TOPLEFT) || 24 * f;
-
-        // The shadow, ring by ring outside the dock (the glass is see-through,
-        // so nothing is drawn under it): at distance d from the dock's edge a
-        // layer covers alpha * P(blurred edge beyond d), the Gaussian tail.
-        cr.setFillRule(Cairo.FillRule.EVEN_ODD);
-        for (let d = 0; d < s; d += 1) {
-            let clear = 1;
-            for (const [blur, spread, alpha] of SHADOW_LAYERS) {
-                const sigma = blur / 2 * f;
-                const x = d + 0.5 - spread * f;
-                const cover = sigma > 0 ? gaussianTail(x / sigma) : (x < 0 ? 1 : 0);
-                clear *= 1 - alpha * cover;
-            }
-            const a = 1 - clear;
-            if (a < 0.002)
-                break;
-            cr.setSourceRGBA(0, 0, 0, a);
-            this._rounded(cr, s - d - 1, s + sy - d - 1, w + 2 * (d + 1), h + 2 * (d + 1), r + d + 1);
-            this._rounded(cr, s - d, s + sy - d, w + 2 * d, h + 2 * d, r + d);
-            cr.fill();
-        }
-        cr.setFillRule(Cairo.FillRule.WINDING);
-
-        // The glass: the stretched wallpaper as it lies under the dock,
-        // then the tint, clipped to the dock's shape.
-        cr.save();
-        this._rounded(cr, s, s, w, h, r);
-        cr.clip();
-        const [ax, ay] = this.get_transformed_position();
-        const monitor = Main.layoutManager.monitors.find(m =>
-            ax + W / 2 >= m.x && ax + W / 2 < m.x + m.width && ay >= m.y && ay < m.y + m.height) ??
-            Main.layoutManager.primaryMonitor;
-        this._wallpaper.paint(cr, monitor, ax, ay);
-        cr.setSourceRGBA(...VEIL_DARK);
-        cr.paint();
-        cr.restore();
-
-        // A thin light edge, like GNOME's popovers in dark.
-        cr.setSourceRGBA(1, 1, 1, 0.06);
-        cr.setLineWidth(f);
-        this._rounded(cr, s + f / 2, s + f / 2, w - f, h - f, r - f / 2);
-        cr.stroke();
-        cr.$dispose();
+        this._wallKey = '';
+        this._sync();
     }
 
     destroy() {
-        this._frame.cancel();
-        if (this._settle)
-            GLib.source_remove(this._settle);
-        this._settle = 0;
+        global.stage.disconnectObject(this);
         for (let a = this._background; a && a !== Main.uiGroup; a = a.get_parent())
             a.disconnectObject(this);
         this._background.disconnectObject(this);
@@ -899,23 +936,38 @@ const MENU_VEIL = [0, 0, 0, 0.70];
 // not the transparent outside.
 const MENU_BLUR = 30;
 
-// Veil, rounded corners and edge on what the live blur made (premultiplied
-// colours): `size` and `radius` in logical pixels, the texture's
-// coordinates span the menu.
+// GNOME's menu shadow (.popup-menu-content, dark shell): box-shadow 0 2px
+// 4px 0 rgba(0,0,0,.2). Drawn by the glass itself, around the very shape
+// of the glass: GNOME's own, drawn by St for a box that we made clear,
+// showed squarer corners than the glass on a ThinkPad at 125%.
+const MENU_SHADOW = {y: 2, blur: 4, alpha: 0.2};
+// Room for it around the menu, in logical pixels.
+const MENU_MARGIN = 10;
+
+// Veil, rounded corners, edge and shadow on what the live blur made
+// (premultiplied colours): `size` (the whole glass), `margin` (the room
+// around the menu), `radius` and `scale` in the actor's own pixels; the
+// texture's coordinates span the glass.
 const GLASS_DECLARATIONS = `
 uniform vec2 size;
+uniform float margin;
 uniform float radius;
 uniform float veil;
+uniform float scale;
+uniform vec3 shadow;
+${GLASS_GLSL}
 `;
 const GLASS_CODE = `
 vec2 p = cogl_tex_coord_in[0].xy * size;
-vec2 half_size = size * 0.5;
-vec2 d = abs(p - half_size) - (half_size - vec2(radius));
-float sdf = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - radius;
+vec2 box = size - vec2(2.0 * margin);
+float sdf = xeeonos_box(p, vec2(margin), box, radius);
 float inside = clamp(0.5 - sdf, 0.0, 1.0);
-float edge = clamp(1.0 - abs(sdf + 0.5), 0.0, 1.0);
-cogl_color_out.rgb = cogl_color_out.rgb * (1.0 - veil) + vec3(0.08 * edge);
-cogl_color_out *= inside;
+float edge = clamp(1.0 - abs(sdf + 0.5 * scale) / scale, 0.0, 1.0);
+float under = xeeonos_box(p, vec2(margin, margin + shadow.x * scale), box, radius);
+float dark = xeeonos_shadow(under, shadow.y * scale, 0.0, shadow.z) * (1.0 - inside);
+float o = cogl_color_out.a;
+cogl_color_out = vec4((cogl_color_out.rgb * (1.0 - veil) + vec3(0.08 * edge) * o) * inside,
+    (inside + dark) * o);
 `;
 
 const GlassMask = GObject.registerClass(
@@ -925,10 +977,13 @@ class GlassMask extends Clutter.ShaderEffect {
             GLASS_DECLARATIONS, GLASS_CODE);
     }
 
-    shape(width, height, radius) {
+    shape(width, height, margin, radius, scale) {
         this.set_uniform_float('size', 2, [width, height]);
+        this.set_uniform_float('margin', 1, [margin]);
         this.set_uniform_float('radius', 1, [radius]);
         this.set_uniform_float('veil', 1, [MENU_VEIL[3]]);
+        this.set_uniform_float('scale', 1, [scale]);
+        this.set_uniform_float('shadow', 3, [MENU_SHADOW.y, MENU_SHADOW.blur, MENU_SHADOW.alpha]);
     }
 });
 
@@ -1054,21 +1109,33 @@ class MenuGlass {
             return;
         }
         const r = box.get_theme_node().get_border_radius(St.Corner.TOPLEFT);
-        const x = bx - ox, y = by - oy;
+        const f = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        // The glass reaches MENU_MARGIN beyond the menu, for the shadow.
+        const m = MENU_MARGIN * f;
+        const x = bx - ox - m, y = by - oy - m;
+        const gw = w + 2 * m, gh = h + 2 * m;
         live.glass.set_position(x, y);
-        live.glass.set_size(w, h);
-        live.mask.shape(w, h, r);
-        live.blur.set_position(-MENU_BLUR, -MENU_BLUR);
+        live.glass.set_size(gw, gh);
+        live.mask.shape(gw, gh, m, r, f);
+        live.blur.set_position(m - MENU_BLUR, m - MENU_BLUR);
         live.blur.set_size(w + 2 * MENU_BLUR, h + 2 * MENU_BLUR);
         // global.window_group has no size of its own (its children paint
         // where they are): the copy is as big as the stage, at scale 1.
         live.copy.set_position(-(sx - MENU_BLUR), -(sy - MENU_BLUR));
         live.copy.set_size(global.stage.width, global.stage.height);
         live.glass.show();
-        live.glass.allocate(Clutter.ActorBox.new(x, y, x + w, y + h));
+        live.glass.allocate(Clutter.ActorBox.new(x, y, x + gw, y + gh));
         if (!menu._xeeonosLiveLogged) {
             menu._xeeonosLiveLogged = true;
             console.log(`XeeonOS Shell: menu live blur (${box.style_class})`);
+        }
+        // Where the menu is, once per place and size (CI finds the menu in
+        // its screenshots with it, to look at the corners).
+        const place = `${Math.round(sx)},${Math.round(sy)} ${Math.round(w)}x${Math.round(h)} radius ${r}`;
+        if (menu._xeeonosPlace !== place) {
+            menu._xeeonosPlace = place;
+            console.log(`XeeonOS Shell: menu at ${place} stage ${global.stage.width}x${global.stage.height}` +
+                ` (${box.style_class})`);
         }
     }
 

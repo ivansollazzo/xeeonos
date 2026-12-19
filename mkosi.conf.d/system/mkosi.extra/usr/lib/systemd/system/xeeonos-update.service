@@ -15,4 +15,9 @@ RuntimeDirectory=xeeonos-update
 # Kept after the end: the app reads how it went (also if opened later).
 RuntimeDirectoryPreserve=yes
 ExecStartPre=-/usr/bin/rm -f /run/xeeonos-update/status
+# In the background: the desktop stays responsive while it downloads and
+# writes (several GB).
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
 ExecStart=/usr/bin/xctl update

@@ -15,4 +15,9 @@ Environment=XCTL_STATUS=/run/xeeonos-update/status
 RuntimeDirectory=xeeonos-update
 RuntimeDirectoryPreserve=yes
 ExecStartPre=-/usr/bin/rm -f /run/xeeonos-update/status
+# In the background: the desktop stays responsive while it downloads and
+# writes (several GB).
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
 ExecStart=/usr/bin/xctl update --extensions

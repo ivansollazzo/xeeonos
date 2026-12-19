@@ -6,9 +6,12 @@
 [Unit]
 Description=Check for a new XeeonOS version
 Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/maintenance.md
-After=network.target NetworkManager.service
+Wants=network-online.target
+After=network-online.target NetworkManager.service
 
 [Service]
+Nice=10
+IOSchedulingClass=idle
 Type=oneshot
 ExecStart=/usr/bin/xctl update --check
 ExecStart=-/usr/bin/xctl update --extensions --check

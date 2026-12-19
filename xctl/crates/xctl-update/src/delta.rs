@@ -27,7 +27,8 @@ use std::process::{Command, Stdio};
 
 use xctl_delta::{Chunk, Hasher, Index, MAX};
 use xctl_fetch::manifest::{
-    Source, fetch_files, file_hash, manifest_hashes, remote_size, verify_signature,
+    STALL_LIMITS, STALL_LIMITS_CONFIG, Source, fetch_files, file_hash, manifest_hashes,
+    remote_size, verify_signature,
 };
 use xctl_fetch::{oci, progress};
 
@@ -177,6 +178,16 @@ fn try_rebuild(
         return Err(err("the index does not match the signed manifest"));
     }
     let index = Index::parse(&fs::read_to_string(work.join(index_name))?).map_err(err)?;
+    // The rebuilt image is written whole (not compressed): it must fit,
+    // with the downloaded chunks, on the disk.
+    if let Ok(free) = crate::util::free_space(cache)
+        && index.image_size + 512 * MIB > free
+    {
+        return Err(err(format!(
+            "not enough free space to rebuild the image ({} MB needed)",
+            (index.image_size + 512 * MIB) / MIB
+        )));
+    }
 
     // What this computer already has.
     progress::status("prepare", Some(version), "");
@@ -460,6 +471,7 @@ fn ranged_args(url: &str, headers: &[String], run: (u64, u64), part: &Path) -> V
     .map(|s| s.to_string())
     .collect();
     args.push((run.1 - run.0).to_string());
+    args.extend(STALL_LIMITS.iter().map(|s| s.to_string()));
     for h in headers {
         args.push("--header".into());
         args.push(h.clone());
@@ -487,6 +499,7 @@ fn config_lines(url: &str, headers: &[String], run: (u64, u64), part: &Path) -> 
     .map(|s| s.to_string())
     .collect();
     lines.push(format!("max-filesize = {}", run.1 - run.0));
+    lines.extend(STALL_LIMITS_CONFIG.iter().map(|s| s.to_string()));
     for h in headers {
         lines.push(format!("header = {}", quote(h)));
     }
@@ -511,6 +524,10 @@ fn redirect(url: &str, headers: &[String]) -> Option<String> {
         "0-0",
         "--write-out",
         "%{redirect_url}",
+        "--connect-timeout",
+        "20",
+        "--max-time",
+        "60",
     ];
     for h in headers {
         args.push("--header");

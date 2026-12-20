@@ -223,14 +223,20 @@ as_test gsettings set org.gnome.desktop.interface color-scheme default
 # Extensions section (opened on the running window by
 # `xeeonos-control-panel extensions`).
 sleep 10
+# The notification first (its path unit starts `xeeonos-control-panel
+# --notify`, which holds the app's name on the bus for a moment: the app
+# started meanwhile would hand itself to it and show nothing).
 echo 99.2.1 > /var/lib/xeeonos/update-installed
+sleep 15
 runuser -u test -- env $session_vars xeeonos-control-panel >/tmp/cpanel.log 2>&1 &
 sleep 10
 echo SHOW-CPANEL-updates
 sleep 20
 echo SHOW-QS-update
 sleep 35
-runuser -u test -- env $session_vars xeeonos-control-panel extensions >>/tmp/cpanel.log 2>&1
+# (Hands itself to the running window and ends; never waits more.)
+timeout 20 runuser -u test -- env $session_vars xeeonos-control-panel extensions >>/tmp/cpanel.log 2>&1
+echo "CPANEL-section-exit-$?"
 sleep 10
 echo SHOW-CPANEL-extensions
 sleep 25
@@ -463,6 +469,7 @@ TIMEOUT=2400 tools/boot-test.sh \
     --expect "NOTIFIED-installed 99.2.1" \
     --expect "EXTJSON-.*flatpak:Flatpak printing:Printing scanner:Scanner" \
     --expect "EXTUNIT-phase=failed" \
+    --expect "CPANEL-section-exit-0" \
     --expect "POLKIT-exit-2" \
     --expect "UPDSTATUS-phase=failed" \
     --expect "UPDSTATUS-detail=/nonexistent has no SHA256SUMS" \

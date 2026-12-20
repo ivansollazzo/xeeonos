@@ -7,8 +7,6 @@ XeeonOS is an image-based Linux distribution based on the packages of
 - **Simplicity**: one way to do each thing, and a system that updates and repairs itself.
 - **Speed**: fast boot, a responsive desktop, fresh packages.
 
-> Status: early development (Phase 1). Not ready for daily use.
-
 ## Branches
 
 The channel is the branch name (see [docs/updates.md](docs/updates.md)):
@@ -135,12 +133,3 @@ XeeonOS is built from Arch Linux packages (a dated snapshot of the Arch Linux
 Archive), without Arch's package manager. It is not an official Arch Linux
 product: please report problems with XeeonOS
 [here](https://github.com/xeeonos/core/issues), not to Arch Linux.
-
-## Roadmap
-
-0. **Foundations**: mkosi base on Arch, CI, live ISO. *(done)*
-1. **Immutable system**: A/B `/usr` partitions with dm-verity, `systemd-sysupdate`, automatic rollback, installer, Recovery, Secure Boot and TPM. *(done)*
-2. **Desktop**: GNOME, Flatpak, system extensions. *(done)*
-3. **Releases**: `testing` and `stable` channels, versions `YY.MM.S`. *(done: 26.12.1)*
-4. Next: boot menu on real hardware, security checks, branding. *(delta updates: done)*
-5. `.xapp` applications: optional extension on testing, development paused.

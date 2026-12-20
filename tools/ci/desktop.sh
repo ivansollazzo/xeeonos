@@ -319,8 +319,10 @@ runuser -u test -- env $user_env xeeonos-control-panel --notify
 sed s,^,NOTIFIED-, "$notified"
 rm -f /var/lib/xeeonos/update-available /var/lib/xeeonos/extensions-update-available \
     /var/lib/xeeonos/update-installed /run/xeeonos/extensions-restart
-runuser -u test -- xctl extensions list --json --offline > /tmp/ext.json 2>&1
-python3 -c 'import json,sys; d=json.load(open("/tmp/ext.json")); print("EXTJSON-" + " ".join(sorted(e["name"] + ":" + e["title"] for e in d["installed"])))' \
+# (As the app asks: also looking for published ones, which prints what it
+# downloads before the JSON line.)
+runuser -u test -- xctl extensions list --json > /tmp/ext.json 2>&1
+python3 -c 'import json; d=json.loads([l for l in open("/tmp/ext.json") if l.startswith("{")][-1]); print("EXTJSON-" + " ".join(sorted(e["name"] + ":" + e["title"] for e in d["installed"])))' \
     || sed s,^,EXTJSON-ERROR-, /tmp/ext.json
 pkcheck --action-id org.freedesktop.systemd1.manage-units \
     --process "$(pgrep -u test -x gnome-shell | head -n 1)" \

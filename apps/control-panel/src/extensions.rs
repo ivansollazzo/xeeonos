@@ -152,7 +152,10 @@ fn ext_from(value: &serde_json::Value, installed: bool) -> Option<Ext> {
     })
 }
 
-pub fn parse_listing(json: &str) -> Option<Listing> {
+pub fn parse_listing(out: &str) -> Option<Listing> {
+    // The JSON is one line; xctl may say before it what it downloads
+    // ("Checking ...", "Signature: valid").
+    let json = out.lines().rfind(|l| l.starts_with('{'))?;
     let value: serde_json::Value = serde_json::from_str(json).ok()?;
     let list = |key: &str, installed: bool| -> Vec<Ext> {
         value[key]
@@ -636,7 +639,7 @@ mod tests {
 
     #[test]
     fn listing() {
-        let l = parse_listing(JSON).unwrap();
+        let l = parse_listing(&JSON.replace('\n', "")).unwrap();
         assert_eq!(l.version, "26.12.5");
         assert_eq!(l.installed.len(), 4);
         assert_eq!(l.available.len(), 1);
@@ -652,5 +655,9 @@ mod tests {
         assert_eq!(l.title_of("rocm"), "ROCm");
         assert_eq!(l.title_of("unknown"), "unknown");
         assert_eq!(parse_listing("not json"), None);
+        let one_line = JSON.replace('\n', "");
+        let noisy = format!("Checking https://ghcr.io/...\nSignature: valid\n{one_line}\n");
+        assert_eq!(parse_listing(&noisy), parse_listing(&one_line));
+        assert!(parse_listing(&noisy).is_some());
     }
 }

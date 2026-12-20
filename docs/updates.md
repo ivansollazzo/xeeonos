@@ -27,8 +27,16 @@ whole image, as before, without the chunks.
 Every push to `testing`, and every stable release, publishes its update to the GitHub container
 registry as an OCI artifact, readable without login:
 
-    ghcr.io/ivansollazzo/xeeonos:<version>   e.g. 26.12-testing.7, 26.12.2
-    ghcr.io/ivansollazzo/xeeonos:<channel>   testing, stable
+    ghcr.io/xeeonos/xeeonos:<version>   e.g. 26.12-testing.7, 26.12.2
+    ghcr.io/xeeonos/xeeonos:<channel>   testing, stable
+
+The same files are also published at the old address, `ghcr.io/ivansollazzo/xeeonos`, read by
+the versions released before the move to the organization `xeeonos` (December 2026), until
+they have all updated. xctl reads the new address first and, if something cannot be read there
+(a version published only before the move, or a package not public yet), the old one
+(`REGISTRY_MOVED` in `xctl/crates/xctl-core/src/config.rs`). Publishing at both needs the secret
+`XEEONOS_GHCR_TOKEN`: a classic token with `write:packages`; without it a build publishes only
+at the address of its repository's owner, with a warning.
 
 Pull requests never publish.
 

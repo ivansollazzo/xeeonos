@@ -69,7 +69,7 @@ writes in `/etc` wins.
 
 `xctl update` installs the newest version of the system's channel into the
 free `/usr` slot; it starts at the next restart. Updates are published to
-`ghcr.io/ivansollazzo/xeeonos` and signed; only the parts of `/usr` that
+`ghcr.io/xeeonos/xeeonos` and signed; only the parts of `/usr` that
 changed are downloaded (delta updates). See [docs/updates.md](docs/updates.md).
 On the desktop, the app XeeonOS Control Panel (`apps/control-panel`,
 "Pannello di controllo XeeonOS" in Italian) notifies a new version, or new

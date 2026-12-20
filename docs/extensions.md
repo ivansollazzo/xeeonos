@@ -46,7 +46,7 @@ first section is shown.
 | Kind | Where it comes from | Can be |
 | --- | --- | --- |
 | Included | inside the system image (`/usr/lib/xeeonos/extensions/<name>.xext`): sealed and updated with the system, on from the start, also when installed from the ISO without a network | turned off and on |
-| Optional | built for every version by the repository [xeeonos-extensions](https://github.com/ivansollazzo/xeeonos-extensions) and published as `ghcr.io/ivansollazzo/xeeonos-extensions:<version>` (`xeeonos_<version>.<name>.xext` and its manifest `<name>.conf`, signed with the update key) | downloaded, turned on and off, removed |
+| Optional | built for every version by the repository [xeeonos-extensions](https://github.com/ivansollazzo/xeeonos-extensions) and published as `ghcr.io/xeeonos/xeeonos-extensions:<version>` (and, until every system has moved, at the old address `ghcr.io/ivansollazzo/xeeonos-extensions`) (`xeeonos_<version>.<name>.xext` and its manifest `<name>.conf`, signed with the update key) | downloaded, turned on and off, removed |
 | From a file | `sudo xctl extensions install <file.xext>`: anything, not signed and not checked by XeeonOS (a warning says so) | turned on and off, removed |
 
 **Special** extensions take away something the rest of the system relies on

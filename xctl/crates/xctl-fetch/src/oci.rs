@@ -19,7 +19,17 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::manifest::{download_large, download_with, is_plain_file_name};
+use xctl_core::config::REGISTRY_MOVED;
 use xctl_core::util::{Result, err};
+
+/// The same reference at the registry's previous address, if it has one
+/// (config::REGISTRY_MOVED).
+fn old_address(reference: &str) -> Option<String> {
+    let (new, old) = REGISTRY_MOVED;
+    reference
+        .strip_prefix(new)
+        .map(|rest| format!("{old}{rest}"))
+}
 
 /// A reference like `ghcr.io/ivansollazzo/xeeonos:testing`, split up.
 #[derive(Debug, PartialEq)]
@@ -55,7 +65,19 @@ pub struct Artifact {
 }
 
 impl Artifact {
+    /// Open the artifact `reference`; if it cannot be read there and the
+    /// registry moved, at its previous address.
     pub fn open(reference: &str) -> Result<Artifact> {
+        match Self::open_at(reference) {
+            Ok(a) => Ok(a),
+            Err(e) => match old_address(reference) {
+                Some(old) => Self::open_at(&old).map_err(|_| e),
+                None => Err(e),
+            },
+        }
+    }
+
+    fn open_at(reference: &str) -> Result<Artifact> {
         let r = parse_reference(reference)?;
         let tmp = std::env::temp_dir().join(format!("xctl-oci-{}", std::process::id()));
         fs::create_dir_all(&tmp)?;
@@ -136,6 +158,16 @@ fn token(registry: &str, repository: &str, tmp: &Path) -> Result<Vec<String>> {
 /// (GET /v2/<repo>/tags/list, a page at a time: `last` is where the
 /// previous page ended).
 pub fn tags(repository: &str) -> Result<Vec<String>> {
+    match tags_at(repository) {
+        Ok(t) => Ok(t),
+        Err(e) => match old_address(repository) {
+            Some(old) => tags_at(&old).map_err(|_| e),
+            None => Err(e),
+        },
+    }
+}
+
+fn tags_at(repository: &str) -> Result<Vec<String>> {
     let (registry, repo) = repository
         .split_once('/')
         .ok_or_else(|| err(format!("invalid repository: {repository}")))?;
@@ -216,6 +248,19 @@ fn files_in_manifest(manifest: &str) -> Result<HashMap<String, (String, Option<u
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn moved_registry() {
+        assert_eq!(
+            old_address("ghcr.io/xeeonos/xeeonos:testing").as_deref(),
+            Some("ghcr.io/ivansollazzo/xeeonos:testing")
+        );
+        assert_eq!(
+            old_address("ghcr.io/xeeonos/xeeonos-extensions").as_deref(),
+            Some("ghcr.io/ivansollazzo/xeeonos-extensions")
+        );
+        assert_eq!(old_address("ghcr.io/someone/else:1"), None);
+    }
 
     #[test]
     fn references() {

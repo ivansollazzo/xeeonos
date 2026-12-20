@@ -13,7 +13,7 @@
 //!             and updated with the system. It can only be turned off and on.
 //!   optional  built for every XeeonOS version by the repository
 //!             xeeonos-extensions and published as
-//!             ghcr.io/ivansollazzo/xeeonos-extensions:<version>
+//!             ghcr.io/xeeonos/xeeonos-extensions:<version>
 //!             (xeeonos_<version>.<name>.xext and its manifest <name>.conf,
 //!             with a manifest signed by the update key). `xctl extensions enable`
 //!             downloads both into /var/lib/xeeonos/extensions/<version>/,

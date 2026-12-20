@@ -485,6 +485,12 @@ jobs:
         env:
           SIGNING_KEY_ARMORED: ${{ secrets.XEEONOS_SIGNING_KEY }}
           GH_TOKEN: ${{ github.token }}
+          # A classic token with write:packages that can write both to
+          # ghcr.io/xeeonos (the organization, the address xctl reads first)
+          # and to ghcr.io/ivansollazzo (the old one, still read by the
+          # versions released before the move). Without it: only the
+          # package of this repository's owner, with the workflow's token.
+          GHCR_TOKEN: ${{ secrets.XEEONOS_GHCR_TOKEN }}
         run: |
           if [[ -z $SIGNING_KEY_ARMORED ]]; then
             echo "::warning::XEEONOS_SIGNING_KEY is not set: nothing published"
@@ -498,7 +504,16 @@ jobs:
           curl -sSL https://github.com/oras-project/oras/releases/download/v1.3.0/oras_1.3.0_linux_amd64.tar.gz |
             tar -xz -C "$RUNNER_TEMP" oras
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/oras" login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          name=${GITHUB_REPOSITORY#*/}
+          if [[ -n $GHCR_TOKEN ]]; then
+            "$RUNNER_TEMP/oras" login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GHCR_TOKEN"
+            registries="ghcr.io/xeeonos/${name,,} ghcr.io/ivansollazzo/${name,,}"
+          else
+            echo "::warning::XEEONOS_GHCR_TOKEN is not set: published only on ghcr.io/${GITHUB_REPOSITORY,,}"
+            "$RUNNER_TEMP/oras" login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+            registries="ghcr.io/${GITHUB_REPOSITORY,,}"
+          fi
+          echo "REGISTRIES=$registries" >> "$GITHUB_ENV"
 
       - name: Sign and push
         if: env.CHANNEL != '' && env.SIGNING_KEY != ''
@@ -507,11 +522,13 @@ jobs:
             gpg --batch --yes --local-user "$SIGNING_KEY" --detach-sign \
               --output "out/update/$manifest.gpg" "out/update/$manifest"
           done
-          repo=ghcr.io/${GITHUB_REPOSITORY,,}
           cd out/update
-          oras push "$repo:$VERSION" --artifact-type application/vnd.xeeonos.update.v1 ./*
-          oras tag "$repo:$VERSION" "$CHANNEL"
-          echo "Published $repo:$VERSION (channel $CHANNEL)" >> "$GITHUB_STEP_SUMMARY"
+          # The same signed files at every address (see REGISTRIES above).
+          for repo in $REGISTRIES; do
+            oras push "$repo:$VERSION" --artifact-type application/vnd.xeeonos.update.v1 ./*
+            oras tag "$repo:$VERSION" "$CHANNEL"
+            echo "Published $repo:$VERSION (channel $CHANNEL)" >> "$GITHUB_STEP_SUMMARY"
+          done
 
       # Delta updates download parts of files (HTTP ranges) from the
       # registry's CDN: check it still answers them (206), on the file just

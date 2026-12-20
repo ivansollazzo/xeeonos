@@ -45,7 +45,7 @@ pub const EXT_RESTART: &str = "/run/xeeonos/extensions-restart";
 const TIMER: &str = "xeeonos-update-check.timer";
 const INTERVAL_DROP_IN: &str =
     "/etc/systemd/system/xeeonos-update-check.timer.d/xeeonos-interval.conf";
-const RELEASES: &str = "https://github.com/xeeonos/os/releases/tag/v";
+const RELEASES: &str = "https://github.com/xeeonos/core/releases/tag/v";
 const CHANNELS: [&str; 2] = ["stable", "testing"];
 const INTERVALS: [&str; 4] = ["6h", "1d", "7d", "off"];
 
@@ -941,7 +941,7 @@ mod tests {
     fn check_output() {
         assert_eq!(
             parse_check(
-                "Checking ghcr.io/xeeonos/os:26.12.1...\nXeeonOS 26.12.2 is \
+                "Checking ghcr.io/xeeonos/core:26.12.1...\nXeeonOS 26.12.2 is \
                  available (running: 26.12.1). Install it with: sudo xctl update\n"
             )
             .as_deref(),
@@ -1015,7 +1015,7 @@ mod tests {
     fn notes() {
         assert_eq!(
             notes_url("26.12.2").as_deref(),
-            Some("https://github.com/xeeonos/os/releases/tag/v26.12.2")
+            Some("https://github.com/xeeonos/core/releases/tag/v26.12.2")
         );
         assert_eq!(notes_url("26.12-testing.215"), None);
     }

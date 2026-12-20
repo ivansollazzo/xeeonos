@@ -7,7 +7,7 @@
 # driver for it; 30 seconds at most. See `xctl graphics-wait`, docs/drivers.md.
 [Unit]
 Description=Wait for the graphics drivers
-Documentation=https://github.com/xeeonos/os/blob/testing/docs/drivers.md
+Documentation=https://github.com/xeeonos/core/blob/testing/docs/drivers.md
 DefaultDependencies=no
 After=systemd-udev-trigger.service systemd-modules-load.service
 Wants=systemd-udev-trigger.service

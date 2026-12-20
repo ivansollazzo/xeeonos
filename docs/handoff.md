@@ -51,7 +51,7 @@ modules, `extensions.md` of the extensions.
 4. All green: "Ready for review" → "Merge pull request" → "Confirm merge" →
    "Delete branch".
 5. After the merge, the CI of `testing` publishes the new version on
-   `ghcr.io/xeeonos/os:testing`, signed.
+   `ghcr.io/xeeonos/core:testing`, signed.
 
 A new test: a script in `tools/ci/`, a line in the matrix of `build.yml`, a
 line in `tools/ci/README.md`, and after the merge its name ("Test <name>")

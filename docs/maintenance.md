@@ -69,7 +69,7 @@ writes `/var/tmp/xeeonos-report-<date>.tar.zst`: versions, boot entries,
 disks and their health (SMART), network, firewall, snapshots, failed
 services, hardware, kernel crashes and the logs of this boot and of the
 previous one. No passwords, keys or users' files.
-Attach it to the [bug report](https://github.com/xeeonos/os/issues).
+Attach it to the [bug report](https://github.com/xeeonos/core/issues).
 
 ## Arch snapshot
 

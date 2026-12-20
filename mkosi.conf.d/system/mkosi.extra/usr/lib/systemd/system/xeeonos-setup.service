@@ -7,7 +7,7 @@
 # (see docs/setup.md). Booting with systemd.firstboot=no skips it (tests).
 [Unit]
 Description=XeeonOS first-boot setup
-Documentation=https://github.com/xeeonos/os/blob/testing/docs/setup.md
+Documentation=https://github.com/xeeonos/core/blob/testing/docs/setup.md
 ConditionPathExists=!/var/lib/xeeonos/setup-done
 ConditionKernelCommandLine=!systemd.firstboot=no
 # Not in Recovery: it opens before any setup (e.g. right after installing),

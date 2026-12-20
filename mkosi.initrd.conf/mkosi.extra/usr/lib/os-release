@@ -3,5 +3,5 @@ PRETTY_NAME="XeeonOS"
 ID=xeeonos
 ID_LIKE=arch
 ANSI_COLOR="38;2;23;147;209"
-HOME_URL="https://github.com/xeeonos/os"
-BUG_REPORT_URL="https://github.com/xeeonos/os/issues"
+HOME_URL="https://github.com/xeeonos/core"
+BUG_REPORT_URL="https://github.com/xeeonos/core/issues"

@@ -37,7 +37,7 @@ m['name'] = 'XeeonOS Dock'
 m['description'] = ('The dock of XeeonOS: applications, running windows and '
                     'the app grid. Based on Dash to Dock by Michele Gaio and '
                     'its contributors (https://github.com/micheleg/dash-to-dock).')
-m['url'] = 'https://github.com/xeeonos/os'
+m['url'] = 'https://github.com/xeeonos/core'
 json.dump(m, open('metadata.json', 'w'), indent=2)
 PY
 

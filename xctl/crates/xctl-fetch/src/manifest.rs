@@ -15,7 +15,7 @@ use xctl_core::version::compare;
 /// Where updates come from.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Source {
-    /// An OCI artifact on a registry, e.g. ghcr.io/xeeonos/os:testing
+    /// An OCI artifact on a registry, e.g. ghcr.io/xeeonos/core:testing
     Oci(String),
     /// A web directory, e.g. http://10.0.2.2:8080
     Http(String),

@@ -21,7 +21,7 @@ use serde_json::Value;
 use crate::manifest::{download_large, download_with, is_plain_file_name};
 use xctl_core::util::{Result, err};
 
-/// A reference like `ghcr.io/xeeonos/os:testing`, split up.
+/// A reference like `ghcr.io/xeeonos/core:testing`, split up.
 #[derive(Debug, PartialEq)]
 struct Reference {
     registry: String,
@@ -132,7 +132,7 @@ fn token(registry: &str, repository: &str, tmp: &Path) -> Result<Vec<String>> {
         .unwrap_or_default())
 }
 
-/// All the tags of a repository, e.g. `ghcr.io/xeeonos/os`
+/// All the tags of a repository, e.g. `ghcr.io/xeeonos/core`
 /// (GET /v2/<repo>/tags/list, a page at a time: `last` is where the
 /// previous page ended).
 pub fn tags(repository: &str) -> Result<Vec<String>> {
@@ -220,10 +220,10 @@ mod tests {
     #[test]
     fn references() {
         assert_eq!(
-            parse_reference("ghcr.io/xeeonos/os:testing").unwrap(),
+            parse_reference("ghcr.io/xeeonos/core:testing").unwrap(),
             Reference {
                 registry: "ghcr.io".into(),
-                repository: "xeeonos/os".into(),
+                repository: "xeeonos/core".into(),
                 tag: "testing".into()
             }
         );

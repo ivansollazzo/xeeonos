@@ -2,7 +2,7 @@
 # From the stable version people have today to this build (pull requests to
 # stable, and the publishing of every stable version: docs/updates.md). One
 # story on one disk, made from the files published as
-# ghcr.io/xeeonos/os:stable, as the installer writes them:
+# ghcr.io/xeeonos/core:stable, as the installer writes them:
 #   1. the old version starts; some settings and data are written, and the
 #      CI's optional test extension (ci-hello, published with it and signed
 #      with the XeeonOS key) is downloaded and turned on
@@ -19,7 +19,7 @@ new=$(dirname "$(find build -name SHA256SUMS -path '*update-system*' -print -qui
 echo "::group::0. The stable version published today"
 old_dir=out/old-stable
 mkdir -p "$old_dir"
-repo=${XEEONOS_REPOSITORY:-xeeonos/os}
+repo=${XEEONOS_REPOSITORY:-xeeonos/core}
 token=$(curl -sS "https://ghcr.io/token?scope=repository:$repo:pull" | jq -r '.token // empty')
 if [[ -z $token ]]; then
     # ghcr.io refuses a token for a package that does not exist (or is not

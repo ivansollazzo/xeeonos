@@ -2,7 +2,7 @@
 
 /// Where updates are published: one OCI artifact per version, tagged with
 /// the exact version and with its channel.
-pub const REGISTRY: &str = "ghcr.io/xeeonos/os";
+pub const REGISTRY: &str = "ghcr.io/xeeonos/core";
 /// Where the optional extensions are published (the repository
 /// xeeonos/extensions): one OCI artifact per XeeonOS version, tagged
 /// with that version, signed with the same key.

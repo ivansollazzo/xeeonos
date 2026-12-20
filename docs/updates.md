@@ -27,8 +27,8 @@ whole image, as before, without the chunks.
 Every push to `testing`, and every stable release, publishes its update to the GitHub container
 registry as an OCI artifact, readable without login:
 
-    ghcr.io/xeeonos/os:<version>   e.g. 26.12-testing.7, 26.12.2
-    ghcr.io/xeeonos/os:<channel>   testing, stable
+    ghcr.io/xeeonos/core:<version>   e.g. 26.12-testing.7, 26.12.2
+    ghcr.io/xeeonos/core:<channel>   testing, stable
 
 Pull requests never publish.
 

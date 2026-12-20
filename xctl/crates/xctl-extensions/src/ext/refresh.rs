@@ -51,7 +51,7 @@ pub fn refresh(from: Option<String>, keyrings: &[PathBuf], check: bool) -> Resul
         };
         stale.push((ext, why));
     }
-    // The note for the app XeeonOS Updates (only root can write it).
+    // The note for the app XeeonOS Control Panel (only root can write it).
     if check && is_root() {
         let lines: Vec<String> = stale
             .iter()

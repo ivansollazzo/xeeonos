@@ -1,13 +1,14 @@
 [package]
-name = "xeeonos-update"
+name = "xeeonos-control-panel"
 version.workspace = true
 edition.workspace = true
-description = "XeeonOS Updates: the app that installs system updates and system extension updates"
+description = "XeeonOS Control Panel: updates and system extensions of XeeonOS, in the style of GNOME Settings"
 publish.workspace = true
 
 [dependencies]
 gtk.workspace = true
 adw.workspace = true
 gettext-rs.workspace = true
+serde_json.workspace = true
 xeeonos-apps-common.workspace = true
 

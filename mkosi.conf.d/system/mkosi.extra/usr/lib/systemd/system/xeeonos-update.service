@@ -1,10 +1,10 @@
 # Install the newest version of the channel (`xctl update`), started by the
-# app Aggiornamento XeeonOS through systemd (polkit decides who may, see
-# docs/update-app.md). xctl writes what it is doing to
+# app XeeonOS Control Panel through systemd (polkit decides who may, see
+# docs/control-panel.md). xctl writes what it is doing to
 # /run/xeeonos-update/status, which the app reads for its progress bar.
 [Unit]
 Description=Install the newest version of XeeonOS
-Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/update-app.md
+Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/control-panel.md
 Wants=network-online.target
 After=network-online.target
 

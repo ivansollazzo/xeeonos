@@ -14,8 +14,10 @@
 // - Straight to the desktop after login, also when the dock was enabled
 //   after the start.
 // - XeeonOS updates: an icon in the top bar and a tile in the quick
-//   settings while an update is ready (files written by XeeonOS Updates
-//   and xctl, see docs/update-app.md); the tile opens XeeonOS Updates.
+//   settings when an update is available, while one is downloaded and
+//   installed (with its progress), and when one is ready and waits for a
+//   restart (files written by xctl, see docs/control-panel.md); the tile
+//   opens XeeonOS Control Panel.
 
 import Cairo from 'cairo';
 import Clutter from 'gi://Clutter';
@@ -37,12 +39,25 @@ import {QuickToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quick
 const STATE_DIR = '/var/lib/xeeonos';
 const SYSTEM_UPDATE = 'update-available';
 const EXTENSIONS_UPDATE = 'extensions-update-available';
-const UPDATE_APP = 'io.github.ivansollazzo.XeeonosUpdate.desktop';
+const INSTALLED_UPDATE = 'update-installed';
+// What xctl is doing, written while a unit of XeeonOS Control Panel runs:
+// an update (system or extensions), or an extension turned on or off.
+const RUN_DIRS = {'xeeonos-update': 'update', 'xeeonos-extension': 'extension'};
+const BUSY_PHASES = ['check', 'prepare', 'download', 'verify', 'install'];
+const CONTROL_PANEL = 'io.github.ivansollazzo.XeeonosControlPanel';
 
 // The few words of the extension, in the languages of XeeonOS.
 const WORDS = {
-    en: {update: 'XeeonOS update', ready: '%s ready', extensions: 'System extensions', newer: 'Updates ready'},
-    it: {update: 'Aggiornamento', ready: '%s pronto', extensions: 'Estensioni di sistema', newer: 'Aggiornamenti pronti'},
+    en: {
+        update: 'XeeonOS update', ready: '%s ready', extensions: 'System extensions', newer: 'Updates ready',
+        updating: 'Updating XeeonOS', downloading: 'Downloading %d%', installing: 'Installing…',
+        preparing: 'Preparing…', restart: 'Restart to use it', restartThem: 'Restart to use them',
+    },
+    it: {
+        update: 'Aggiornamento', ready: '%s pronto', extensions: 'Estensioni di sistema', newer: 'Aggiornamenti pronti',
+        updating: 'Aggiornamento in corso', downloading: 'Download al %d%', installing: 'Installazione…',
+        preparing: 'Preparazione…', restart: 'Riavvia per usarlo', restartThem: 'Riavvia per usarle',
+    },
 };
 
 function words() {
@@ -1342,6 +1357,37 @@ class OverviewGlass {
 
 // --- XeeonOS updates -------------------------------------------------------
 
+// The status file of xctl: key=value lines (phase, version, percent, detail).
+function readStatus(path) {
+    const text = readText(path);
+    if (!text)
+        return null;
+    const status = {};
+    for (const line of text.split('\n')) {
+        const i = line.indexOf('=');
+        if (i > 0)
+            status[line.slice(0, i)] = line.slice(i + 1);
+    }
+    return status;
+}
+
+function runningVersion() {
+    const text = readText('/usr/lib/os-release') ?? '';
+    const line = text.split('\n').find(l => l.startsWith('IMAGE_VERSION='));
+    return line ? line.slice('IMAGE_VERSION='.length).replace(/"/g, '') : '';
+}
+
+// Open XeeonOS Control Panel, on a section ("updates", "extensions").
+function openControlPanel(section) {
+    Main.panel.closeQuickSettings();
+    try {
+        Gio.Subprocess.new(['xeeonos-control-panel', section], Gio.SubprocessFlags.NONE);
+    } catch (e) {
+        Gio.DesktopAppInfo.new(`${CONTROL_PANEL}.desktop`)
+            ?.launch([], global.create_app_launch_context(0, -1));
+    }
+}
+
 const UpdateToggle = GObject.registerClass(
 class UpdateToggle extends QuickToggle {
     constructor() {
@@ -1351,11 +1397,10 @@ class UpdateToggle extends QuickToggle {
             toggleMode: false,
         });
         this.checked = true;
+        this.section = 'updates';
         this.connect('clicked', () => {
             this.checked = true;
-            Main.panel.closeQuickSettings();
-            const app = Gio.DesktopAppInfo.new(UPDATE_APP);
-            app?.launch([], global.create_app_launch_context(0, -1));
+            openControlPanel(this.section);
         });
     }
 });
@@ -1368,36 +1413,173 @@ class UpdateIndicator extends SystemIndicator {
         this._icon.icon_name = 'software-update-available-symbolic';
         this._toggle = new UpdateToggle();
         this.quickSettingsItems.push(this._toggle);
+        this._version = runningVersion();
+        // The units of XeeonOS Control Panel running now (asked to
+        // systemctl while a status file says busy: a unit killed halfway
+        // leaves its last phase there).
+        this._running = [];
+        this._monitors = [];
 
-        this._monitor = Gio.File.new_for_path(STATE_DIR)
-            .monitor_directory(Gio.FileMonitorFlags.NONE, null);
-        this._monitor.connect('changed', (_m, file) => {
-            const name = file.get_basename();
-            if (name === SYSTEM_UPDATE || name === EXTENSIONS_UPDATE)
-                this._sync();
+        this._watch(STATE_DIR, name =>
+            [SYSTEM_UPDATE, EXTENSIONS_UPDATE, INSTALLED_UPDATE].includes(name));
+        // The status directories appear with the first unit that writes there.
+        this._runDirs = new Map();
+        this._watch('/run', name => {
+            if (RUN_DIRS[name])
+                this._watchRunDirs();
+            return false;
         });
+        this._watchRunDirs();
         this._sync();
     }
 
-    _sync() {
-        const w = words();
-        const system = readText(`${STATE_DIR}/${SYSTEM_UPDATE}`);
-        const extensions = readText(`${STATE_DIR}/${EXTENSIONS_UPDATE}`);
-        // The system first (XeeonOS Updates updates its extensions with it).
-        if (system) {
-            this._toggle.title = w.update;
-            this._toggle.subtitle = w.ready.replace('%s', system.split('\n')[0]);
-        } else if (extensions) {
-            this._toggle.title = w.extensions;
-            this._toggle.subtitle = w.newer;
+    _watch(path, wanted) {
+        try {
+            const monitor = Gio.File.new_for_path(path)
+                .monitor_directory(Gio.FileMonitorFlags.NONE, null);
+            monitor.connect('changed', (_m, file) => {
+                if (wanted(file.get_basename()))
+                    this._queueSync();
+            });
+            this._monitors.push(monitor);
+            return true;
+        } catch (e) {
+            return false;
         }
-        const ready = Boolean(system || extensions);
-        this._icon.visible = ready;
-        this._toggle.visible = ready;
+    }
+
+    _watchRunDirs() {
+        for (const dir of Object.keys(RUN_DIRS)) {
+            const path = `/run/${dir}`;
+            if (this._runDirs.has(dir) || !GLib.file_test(path, GLib.FileTest.IS_DIR))
+                continue;
+            if (this._watch(path, name => name === 'status'))
+                this._runDirs.set(dir, true);
+        }
+        this._queueSync();
+    }
+
+    // Status files are rewritten twice a second: once per main loop turn.
+    _queueSync() {
+        if (this._syncId)
+            return;
+        this._syncId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._syncId = 0;
+            this._sync();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // Ask systemd which units of XeeonOS Control Panel run now.
+    _askUnits() {
+        if (this._asking)
+            return;
+        this._asking = true;
+        try {
+            const proc = Gio.Subprocess.new(['systemctl', 'list-units', '--no-legend', '--plain',
+                '--state=activating,active,reloading', 'xeeonos-update.service',
+                'xeeonos-update-extensions.service', 'xeeonos-extension-*'],
+            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+            proc.communicate_utf8_async(null, null, (p, result) => {
+                this._asking = false;
+                try {
+                    const [, out] = p.communicate_utf8_finish(result);
+                    this._running = out.split('\n').map(l => l.trim().split(/\s+/)[0]).filter(Boolean);
+                } catch (e) {
+                    this._running = [];
+                }
+                this._draw();
+            });
+        } catch (e) {
+            this._asking = false;
+        }
+    }
+
+    _sync() {
+        this._statuses = {};
+        for (const [dir, kind] of Object.entries(RUN_DIRS))
+            this._statuses[kind] = readStatus(`/run/${dir}/status`);
+        const busy = Object.values(this._statuses).some(s => s && BUSY_PHASES.includes(s.phase));
+        if (busy) {
+            this._askUnits();
+            // Until the unit ends (also killed, without a last word).
+            this._pollId ??= GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
+                this._sync();
+                return GLib.SOURCE_CONTINUE;
+            });
+        } else if (this._pollId) {
+            GLib.source_remove(this._pollId);
+            this._pollId = null;
+            this._running = [];
+        }
+        this._draw();
+    }
+
+    // What to show: an update running, then one ready for the restart, then
+    // one available.
+    _state() {
+        const w = words();
+        const update = this._statuses?.update;
+        const extension = this._statuses?.extension;
+        const runs = name => this._running.some(u => u === name || (name.endsWith('*') &&
+            u.startsWith(name.slice(0, -1))));
+        const progress = s => {
+            if (s.phase === 'download' && s.percent)
+                return w.downloading.replace('%d', s.percent);
+            return s.phase === 'install' ? w.installing : w.preparing;
+        };
+        if (update && BUSY_PHASES.includes(update.phase)) {
+            if (runs('xeeonos-update.service'))
+                return {icon: 'emblem-synchronizing-symbolic', title: w.updating, subtitle: progress(update)};
+            if (runs('xeeonos-update-extensions.service'))
+                return {icon: 'emblem-synchronizing-symbolic', title: w.extensions, subtitle: progress(update)};
+        }
+        if (extension && BUSY_PHASES.includes(extension.phase) && runs('xeeonos-extension-*')) {
+            return {icon: 'emblem-synchronizing-symbolic', title: w.extensions, subtitle: progress(extension),
+                section: 'extensions'};
+        }
+        const installed = readText(`${STATE_DIR}/${INSTALLED_UPDATE}`);
+        if (installed && installed !== this._version) {
+            return {icon: 'system-reboot-symbolic', title: `XeeonOS ${installed}`, subtitle: w.restart};
+        }
+        if (update?.phase === 'done' && update.version && update.version !== this._version && !update.detail)
+            return {icon: 'system-reboot-symbolic', title: `XeeonOS ${update.version}`, subtitle: w.restart};
+        if ((update?.phase === 'done' && update.detail) || (extension?.phase === 'done' && extension.detail)) {
+            return {icon: 'system-reboot-symbolic', title: w.extensions, subtitle: w.restartThem,
+                section: update?.phase === 'done' && update.detail ? 'updates' : 'extensions'};
+        }
+        // The system first (XeeonOS Control Panel updates its extensions with it).
+        const system = readText(`${STATE_DIR}/${SYSTEM_UPDATE}`);
+        if (system) {
+            return {icon: 'software-update-available-symbolic', title: w.update,
+                subtitle: w.ready.replace('%s', system.split('\n')[0])};
+        }
+        if (readText(`${STATE_DIR}/${EXTENSIONS_UPDATE}`))
+            return {icon: 'software-update-available-symbolic', title: w.extensions, subtitle: w.newer};
+        return null;
+    }
+
+    _draw() {
+        const state = this._state();
+        if (state) {
+            this._icon.icon_name = state.icon;
+            this._toggle.icon_name = state.icon;
+            this._toggle.title = state.title;
+            this._toggle.subtitle = state.subtitle;
+            this._toggle.section = state.section ?? 'updates';
+        }
+        this._icon.visible = Boolean(state);
+        this._toggle.visible = Boolean(state);
     }
 
     destroy() {
-        this._monitor.cancel();
+        if (this._syncId)
+            GLib.source_remove(this._syncId);
+        if (this._pollId)
+            GLib.source_remove(this._pollId);
+        this._syncId = this._pollId = null;
+        this._monitors.forEach(m => m.cancel());
+        this._monitors = [];
         this.quickSettingsItems.forEach(item => item.destroy());
         super.destroy();
     }

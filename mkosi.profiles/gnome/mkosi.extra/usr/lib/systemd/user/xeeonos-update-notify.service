@@ -1,7 +1,9 @@
-# A notification "È disponibile XeeonOS <version>" when the daily check
-# (xeeonos-update-check.timer) found a new version: at login, and whenever
-# the check notes one (xeeonos-update-notify.path). Each version once.
-# See docs/update-app.md.
+# A notification when the daily check (xeeonos-update-check.timer) found a
+# new version ("XeeonOS <version> is available") or new builds of system
+# extensions, and when a new version is installed and waits for a restart
+# ("XeeonOS <version> is ready", with Restart Now): at login, and whenever
+# xctl notes one (xeeonos-update-notify.path). Each one once.
+# See docs/control-panel.md.
 [Unit]
 Description=Notify about a new version of XeeonOS
 After=graphical-session.target
@@ -9,7 +11,7 @@ PartOf=graphical-session.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/xeeonos-update --notify
+ExecStart=/usr/bin/xeeonos-control-panel --notify
 
 [Install]
 WantedBy=graphical-session.target

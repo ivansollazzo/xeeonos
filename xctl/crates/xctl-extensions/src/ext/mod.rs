@@ -90,6 +90,10 @@ use remove::*;
 #[derive(Debug, PartialEq)]
 pub struct Extension {
     pub name: String,
+    /// The name people read (Title=, "Virtual Machines"); empty: the name.
+    pub title: String,
+    /// A symbolic icon of the icon theme (Icon=); empty: a generic one.
+    pub icon: String,
     pub description: String,
     /// Turning it off takes away something most of the system relies on:
     /// warn and ask first.
@@ -120,6 +124,8 @@ impl Default for Extension {
     fn default() -> Self {
         Extension {
             name: String::new(),
+            title: String::new(),
+            icon: String::new(),
             description: String::new(),
             special: false,
             default: false,
@@ -177,6 +183,8 @@ fn parse(name: &str, text: &str) -> Extension {
         let value = value.trim().trim_matches('"');
         match key.trim() {
             "Description" => ext.description = value.to_string(),
+            "Title" => ext.title = value.to_string(),
+            "Icon" => ext.icon = value.to_string(),
             "Special" => ext.special = value == "yes",
             "Default" => ext.default = value == "yes",
             "Enable" => ext.units = words(value),

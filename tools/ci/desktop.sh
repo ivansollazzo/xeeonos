@@ -217,6 +217,27 @@ for scheme in light dark; do
     done
 done
 as_test gsettings set org.gnome.desktop.interface color-scheme default
+# XeeonOS Control Panel (docs/control-panel.md) with a new version
+# installed and waiting for the restart: the Updates section says so, the
+# top bar shows it, and so does the tile of the quick settings. Then its
+# Extensions section (opened on the running window by
+# `xeeonos-control-panel extensions`).
+sleep 10
+echo 99.2.1 > /var/lib/xeeonos/update-installed
+runuser -u test -- env $session_vars xeeonos-control-panel >/tmp/cpanel.log 2>&1 &
+sleep 10
+echo SHOW-CPANEL-updates
+sleep 20
+echo SHOW-QS-update
+sleep 35
+runuser -u test -- env $session_vars xeeonos-control-panel extensions >>/tmp/cpanel.log 2>&1
+sleep 10
+echo SHOW-CPANEL-extensions
+sleep 25
+sed s,^,CPANEL-LOG-, /tmp/cpanel.log | head -20
+pkill -u test -f xeeonos-control-panel || true
+rm -f /var/lib/xeeonos/update-installed
+sleep 5
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small)' \
     | uniq | sed s,^,LOOK-,
@@ -239,7 +260,7 @@ runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
 session_env=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
     systemctl --user show-environment)
 echo "$session_env" | grep '^GSETTINGS_SCHEMA_DIR=' | sed s,^,ENV-,
-for app in gnome-software simple-scan xeeonos-update; do
+for app in gnome-software simple-scan xeeonos-control-panel; do
     runuser -u test -- env $(echo "$session_env" | grep -E \
         '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|GSETTINGS_SCHEMA_DIR|XDG_DATA_DIRS)=') \
         timeout 20 "$app" >/tmp/$app.log 2>&1
@@ -256,30 +277,40 @@ done
 echo "DOCKSTEP-out-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass out of step')"
 journalctl -b --no-pager -o cat _UID="$uid" | grep 'XeeonOS Shell: dock glass out of step' | head -5 | sed s,^,DOCKSTEP-LOG-,
 echo "DOCKSTEP-sizes-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -oE 'XeeonOS Shell: dock glass shown [0-9]+x' | sort -u | wc -l)"
-# XeeonOS Updates (docs/update-app.md):
-# - its Italian translation and menu entry;
+# XeeonOS Control Panel (docs/control-panel.md):
+# - its Italian translation (the texts of XeeonOS Updates before it) and
+#   menu entry;
 # - the notification: on in the user's session (its path unit watches),
-#   for new builds of system extensions, and a new version before them;
+#   for new builds of system extensions, a new version before them, and a
+#   new version installed (waiting for a restart) before all;
+# - the list of extensions for the app (xctl extensions list --json);
 # - polkit always asks for the password of an administrator (and keeps
 #   it for a while), checked for the session's GNOME Shell;
 # - the update services write the status file (here from a source that
 #   does not exist: they fail and say why);
 # - the check interval (xctl update --set-check-interval, as the app's
 #   preferences start it).
-grep -q 'Aggiornamenti XeeonOS' /usr/share/locale/it/LC_MESSAGES/xeeonos-update.mo && echo APP-IT-translated
-grep -q '^Name\[it\]=Aggiornamenti XeeonOS$' /usr/share/applications/io.github.ivansollazzo.XeeonosUpdate.desktop && echo APP-IT-menu
+grep -q 'XeeonOS è aggiornato' /usr/share/locale/it/LC_MESSAGES/xeeonos-control-panel.mo && echo APP-IT-translated
+grep -q '^Name\[it\]=Pannello di controllo XeeonOS$' /usr/share/applications/io.github.ivansollazzo.XeeonosControlPanel.desktop && echo APP-IT-menu
 runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
     systemctl --user is-active xeeonos-update-notify.path | sed s,^,NOTIFY-,
 notified=/home/test/.local/share/xeeonos/update-notified
 user_env=$(echo "$session_env" | grep -E '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|XDG_DATA_DIRS)=')
 rm -f /var/lib/xeeonos/update-available
 printf 'rocm newer build\n' > /var/lib/xeeonos/extensions-update-available
-runuser -u test -- env $user_env xeeonos-update --notify
+runuser -u test -- env $user_env xeeonos-control-panel --notify
 sed s,^,NOTIFIED-, "$notified"
 echo 99.1.1 > /var/lib/xeeonos/update-available
-runuser -u test -- env $user_env xeeonos-update --notify
+runuser -u test -- env $user_env xeeonos-control-panel --notify
 sed s,^,NOTIFIED-, "$notified"
-rm -f /var/lib/xeeonos/update-available /var/lib/xeeonos/extensions-update-available
+echo 99.2.1 > /var/lib/xeeonos/update-installed
+runuser -u test -- env $user_env xeeonos-control-panel --notify
+sed s,^,NOTIFIED-, "$notified"
+rm -f /var/lib/xeeonos/update-available /var/lib/xeeonos/extensions-update-available \
+    /var/lib/xeeonos/update-installed
+runuser -u test -- xctl extensions list --json --offline > /tmp/ext.json 2>&1
+python3 -c 'import json,sys; d=json.load(open("/tmp/ext.json")); print("EXTJSON-" + " ".join(sorted(e["name"] + ":" + e["title"] for e in d["installed"])))' \
+    || sed s,^,EXTJSON-ERROR-, /tmp/ext.json
 pkcheck --action-id org.freedesktop.systemd1.manage-units \
     --process "$(pgrep -u test -x gnome-shell | head -n 1)" \
     --detail unit xeeonos-update.service --detail verb start > /tmp/pkcheck.out 2>&1
@@ -299,6 +330,10 @@ systemctl start xeeonos-update.service
 sed s,^,UPDSTATUS-, /run/xeeonos-update/status
 systemctl start xeeonos-update-extensions.service
 sed s,^,EXTSTATUS-, /run/xeeonos-update/status
+# Turning an extension on from the app (its unit, through polkit for the
+# app): one that does not exist ends with its reason in the status file.
+systemctl start xeeonos-extension-enable@ci-none.service
+sed s,^,EXTUNIT-, /run/xeeonos-extension/status
 timer=xeeonos-update-check.timer
 dropin=/etc/systemd/system/$timer.d/xeeonos-interval.conf
 systemctl start xeeonos-update-check-interval@6h.service
@@ -349,7 +384,7 @@ runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
 SCRIPT
 rm -f out/screen-*.ppm
 rc=0
-TIMEOUT=2100 tools/boot-test.sh \
+TIMEOUT=2400 tools/boot-test.sh \
     --setup out/setup.txt \
     --wait "SHOW-GREETER" 20 \
     --shot "SHOW-GREETER" out/screen-greeter.ppm \
@@ -393,6 +428,12 @@ TIMEOUT=2100 tools/boot-test.sh \
     --keys "SHOW-SEARCH-dark" "meta_l" --wait "SHOW-SEARCH-dark" 5 \
     --keys "SHOW-SEARCH-dark" "f i" --wait "SHOW-SEARCH-dark" 8 \
     --shot "SHOW-SEARCH-dark" out/screen-search-dark.ppm --keys "SHOW-SEARCH-dark" "esc esc esc" \
+    --wait "SHOW-CPANEL-updates" 12 \
+    --shot "SHOW-CPANEL-updates" out/screen-cpanel-updates.ppm \
+    --keys "SHOW-QS-update" "meta_l-s" --wait "SHOW-QS-update" 8 \
+    --shot "SHOW-QS-update" out/screen-qs-update.ppm --keys "SHOW-QS-update" "esc" \
+    --wait "SHOW-CPANEL-extensions" 12 \
+    --shot "SHOW-CPANEL-extensions" out/screen-cpanel-extensions.ppm \
     --credential desktop-test=out/desktop-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \
@@ -407,12 +448,15 @@ TIMEOUT=2100 tools/boot-test.sh \
     --expect "ENV-GSETTINGS_SCHEMA_DIR=/run/xeeonos/gsettings" \
     --expect "APP-gnome-software-starts" \
     --expect "APP-simple-scan-starts" \
-    --expect "APP-xeeonos-update-starts" \
+    --expect "APP-xeeonos-control-panel-starts" \
     --expect "APP-IT-translated" \
     --expect "APP-IT-menu" \
     --expect "NOTIFY-active" \
     --expect "NOTIFIED-extensions rocm newer build" \
     --expect "NOTIFIED-system 99.1.1" \
+    --expect "NOTIFIED-installed 99.2.1" \
+    --expect "EXTJSON-.*flatpak:Flatpak printing:Printing scanner:Scanner" \
+    --expect "EXTUNIT-phase=failed" \
     --expect "POLKIT-exit-2" \
     --expect "UPDSTATUS-phase=failed" \
     --expect "UPDSTATUS-detail=/nonexistent has no SHA256SUMS" \
@@ -470,7 +514,8 @@ TIMEOUT=2100 tools/boot-test.sh \
 # The screenshots in the log, also when something above failed.
 for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 \
     qs-window150 cal-window150 qs-window200 cal-window200 \
-    qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark; do
+    qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
+    cpanel-updates qs-update cpanel-extensions; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi

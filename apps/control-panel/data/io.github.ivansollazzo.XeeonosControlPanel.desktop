@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=XeeonOS Control Panel
+Name[it]=Pannello di controllo XeeonOS
+Comment=Updates and system extensions of XeeonOS
+Comment[it]=Aggiornamenti ed estensioni di sistema di XeeonOS
+Keywords=update;upgrade;system;extensions;settings;control;panel;xeeonos;
+Keywords[it]=aggiornamenti;aggiornamento;sistema;estensioni;impostazioni;pannello;controllo;xeeonos;
+Exec=xeeonos-control-panel
+Icon=xeeonos
+Categories=GTK;System;Settings;
+StartupNotify=true
+DBusActivatable=true

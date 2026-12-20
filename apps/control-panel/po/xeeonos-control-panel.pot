@@ -1,14 +1,14 @@
 # SOME DESCRIPTIVE TITLE.
 # Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the xeeonos-update package.
+# This file is distributed under the same license as the xeeonos-control-panel package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: xeeonos-update\n"
+"Project-Id-Version: xeeonos-control-panel\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 20:17+0000\n"
+"POT-Creation-Date: 2026-12-20 12:19+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,10 +17,135 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "A newer build is available"
+msgid "Downloading {percent}%"
 msgstr ""
 
-msgid "Not downloaded yet"
+msgid "Downloading…"
+msgstr ""
+
+msgid "Applying…"
+msgstr ""
+
+msgid "Starting…"
+msgstr ""
+
+msgid "Search extensions"
+msgstr ""
+
+msgid "Installed"
+msgstr ""
+
+msgid ""
+"Turned on for everyone on this computer. Changing them needs the password of "
+"an administrator."
+msgstr ""
+
+msgid "Loading extensions…"
+msgstr ""
+
+msgid "The extensions could not be listed"
+msgstr ""
+
+msgid "Try Again"
+msgstr ""
+
+msgid "Extensions"
+msgstr ""
+
+msgid "Available for XeeonOS {version}"
+msgstr ""
+
+msgid "Connect to the internet to see them."
+msgstr ""
+
+msgid "They could not be checked now."
+msgstr ""
+
+msgid "None for now."
+msgstr ""
+
+msgid "Downloaded when you turn them on."
+msgstr ""
+
+msgid "Included"
+msgstr ""
+
+msgid "Restart needed"
+msgstr ""
+
+msgid "Needs {name}"
+msgstr ""
+
+msgid "{name} needs other extensions, which will be turned on too:"
+msgstr ""
+
+msgid "It cannot be on together with: {names}. They will be turned off."
+msgstr ""
+
+msgid ""
+"{name} is a special extension: {description}. Without it, what depends on it "
+"stops working for everyone on this computer. Nothing is deleted: turning it "
+"on again brings everything back."
+msgstr ""
+
+msgid "These extensions need it and will be turned off too: {names}."
+msgstr ""
+
+msgid "Turn On {name}?"
+msgstr ""
+
+msgid "Turn On"
+msgstr ""
+
+msgid "Turn Off {name}?"
+msgstr ""
+
+msgid "Turn Off"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "It did not work (see journalctl -u {unit})."
+msgstr ""
+
+msgid "Restart the computer to finish turning {name} on or off."
+msgstr ""
+
+msgid "{name} is on"
+msgstr ""
+
+msgid "{name} is off"
+msgstr ""
+
+msgid "Updates"
+msgstr ""
+
+msgid "Restart into Recovery…"
+msgstr ""
+
+msgid "About XeeonOS Control Panel"
+msgstr ""
+
+msgid "Main Menu"
+msgstr ""
+
+msgid "XeeonOS Control Panel"
+msgstr ""
+
+msgid "Restart into Recovery?"
+msgstr ""
+
+msgid ""
+"Recovery can reinstall XeeonOS, go back to the previous version, restore "
+"your                  data from a snapshot or erase everything. The computer "
+"restarts now: save                  your work first."
+msgstr ""
+
+msgid "Restart"
+msgstr ""
+
+msgid "Based on Arch Linux"
 msgstr ""
 
 msgid "{done} MB of {total} MB"
@@ -33,37 +158,43 @@ msgstr ""
 msgid "decimal-separator"
 msgstr ""
 
+msgid "The password of an administrator is needed."
+msgstr ""
+
+msgid "A newer build is available"
+msgstr ""
+
+msgid "Not downloaded yet"
+msgstr ""
+
 msgid "{name} ({i} of {n})"
 msgstr ""
 
 msgid "Could not look for updates."
 msgstr ""
 
-msgid "The password of an administrator is needed."
+msgid "Stable"
 msgstr ""
 
-msgid "It did not work (see journalctl -u {unit})."
+msgid "Testing"
 msgstr ""
 
 msgid "What is new in this version"
 msgstr ""
 
-msgid "Cancel"
-msgstr ""
-
-msgid "Preferences"
-msgstr ""
-
-msgid "Main Menu"
-msgstr ""
-
-msgid "XeeonOS Updates"
+msgid "Update Preferences"
 msgstr ""
 
 msgid "Version {version}"
 msgstr ""
 
+msgid "Version {version} · {channel} channel"
+msgstr ""
+
 msgid "Looking for updates…"
+msgstr ""
+
+msgid "Last checked at {time}"
 msgstr ""
 
 msgid "XeeonOS is up to date"
@@ -127,9 +258,6 @@ msgid ""
 "yet: they usually follow shortly. Try again later."
 msgstr ""
 
-msgid "Try Again"
-msgstr ""
-
 msgid "The update did not work"
 msgstr ""
 
@@ -139,19 +267,7 @@ msgstr ""
 msgid "The update stopped (see journalctl -u {unit})."
 msgstr ""
 
-msgid "Starting…"
-msgstr ""
-
-msgid "Updates"
-msgstr ""
-
 msgid "Changing these settings asks for the password of an administrator."
-msgstr ""
-
-msgid "Stable"
-msgstr ""
-
-msgid "Testing"
 msgstr ""
 
 msgid "Channel"
@@ -187,32 +303,17 @@ msgstr ""
 msgid "Downloading {item}…"
 msgstr ""
 
-msgid "Downloading…"
-msgstr ""
-
 msgid "Checking the files…"
 msgstr ""
 
 msgid "Installing…"
 msgstr ""
 
-msgid "Open XeeonOS Updates to install it."
+msgid "Open XeeonOS Control Panel to install it."
 msgstr ""
 
 msgid "New builds of: {names}."
 msgstr ""
 
 msgid "Open"
-msgstr ""
-
-msgid "Restart into Recovery…"
-msgstr ""
-
-msgid "Restart into Recovery?"
-msgstr ""
-
-msgid "Recovery can reinstall XeeonOS, go back to the previous version, restore your data from a snapshot or erase everything. The computer restarts now: save your work first."
-msgstr ""
-
-msgid "Restart"
 msgstr ""

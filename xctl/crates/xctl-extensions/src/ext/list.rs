@@ -221,6 +221,8 @@ pub(super) fn relations(ext: &Extension) -> String {
 fn json_entry(ext: &Extension, state: Option<(bool, bool, bool)>) -> serde_json::Value {
     let mut entry = serde_json::json!({
         "name": ext.name,
+        "title": if ext.title.is_empty() { &ext.name } else { &ext.title },
+        "icon": if ext.icon.is_empty() { "application-x-addon-symbolic" } else { &ext.icon },
         "description": ext.description,
         "special": ext.special,
         "live": ext.live,

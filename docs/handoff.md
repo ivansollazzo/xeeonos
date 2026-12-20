@@ -25,7 +25,7 @@ everyday work, versions and channels, what is left to do.
 - **`.xapp` apps**: optional extension `xapp` of `xeeonos-extensions`, on
   testing only. It works (signed format, sandbox, permissions, `xapp
   create` wizard), but development is **paused** since 3 December 2026: it
-  is fixed only if it breaks. The recipes live in `xeeonos-applications`.
+  is fixed only if it breaks. The recipes live in `xeeonos/xapplications`.
 
 Everything has its own page in `docs/`: `modules.md` is the index of the
 modules, `extensions.md` of the extensions.
@@ -183,7 +183,7 @@ Still to do:
 1. An updates page in GNOME Settings.
 2. `.xapp`, when it resumes: a limited goal ("xapp 1.0"): ordinary apps
    (GTK, Qt, Firefox, VLC…), the hard ones (Steam, Electron) stay Flatpak;
-   `xeeonos-applications` on `testing` with a few reference apps tried at
+   `xeeonos/xapplications` on `testing` with a few reference apps tried at
    every build; then xapp on stable, signed update feed, AppStream.
 
 ## Ideas and decisions taken (not to be reopened without a reason)

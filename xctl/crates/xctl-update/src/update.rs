@@ -170,11 +170,13 @@ fn download_and_install(
     set_available(None);
     match compare(&new, &current) {
         Ordering::Equal => {
+            set_installed(None);
             progress::status("up-to-date", Some(&current), "");
             println!("XeeonOS {current} is up to date.");
             return Ok(());
         }
         Ordering::Less => {
+            set_installed(None);
             progress::status("up-to-date", Some(&current), "");
             println!(
                 "The source has XeeonOS {new}, older than the running {current}: nothing to do."
@@ -193,6 +195,12 @@ fn download_and_install(
             "XeeonOS {new} is turned off on this computer (it did not start, or you went back \
              from it): not offered again. To install it again: sudo xctl update"
         );
+        return Ok(());
+    }
+    // Installed already, waiting for the restart: nothing to offer.
+    if check && waits_for_restart(&new) {
+        set_installed(Some(&new));
+        println!("XeeonOS {new} is installed. Restart to start using it.");
         return Ok(());
     }
     if check {
@@ -311,6 +319,7 @@ fn download_and_install(
     }
     // The extensions of the new version are installed with it.
     crate::ext::set_update_note(&[]);
+    set_installed(Some(&new));
     progress::status("done", Some(&new), "");
     println!("XeeonOS {new} is installed. Restart to start using it.");
     Ok(())
@@ -502,6 +511,39 @@ fn set_available(version: Option<&str>) {
             let _ = fs::remove_file(file);
         }
     }
+}
+
+/// Remember (or forget) the version installed that waits for a restart.
+/// Only root can write it; for others this does nothing.
+fn set_installed(version: Option<&str>) {
+    let file = Path::new(config::UPDATE_INSTALLED);
+    match version {
+        Some(v) => {
+            if let Some(dir) = file.parent() {
+                let _ = fs::create_dir_all(dir);
+            }
+            let _ = fs::write(file, format!("{v}\n"));
+        }
+        None => {
+            let _ = fs::remove_file(file);
+        }
+    }
+}
+
+/// Is `version` in the boot menu, not turned off (so it starts at the next
+/// restart)? False when the boot menu cannot be read (not root).
+fn waits_for_restart(version: &str) -> bool {
+    boot::entries(&boot::esp())
+        .unwrap_or_default()
+        .iter()
+        .any(|e| e.version == version && !e.parked && !e.is_bad())
+}
+
+/// The version installed that waits for a restart, if any.
+pub fn installed() -> Option<String> {
+    let v = fs::read_to_string(config::UPDATE_INSTALLED).ok()?;
+    let v = v.trim();
+    (!v.is_empty()).then(|| v.to_string())
 }
 
 /// The version noted by the last check, if a newer one is available.

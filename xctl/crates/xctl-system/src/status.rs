@@ -100,7 +100,9 @@ pub fn run(check: bool) -> Result<()> {
             );
         }
     }
-    if let Some(v) = crate::update::available() {
+    if let Some(v) = crate::update::installed().filter(|v| v != version) {
+        println!("Update:      XeeonOS {v} is installed: restart to start using it");
+    } else if let Some(v) = crate::update::available() {
         println!("Update:      XeeonOS {v} is available (sudo xctl update)");
     }
     for problem in crate::health::problems() {

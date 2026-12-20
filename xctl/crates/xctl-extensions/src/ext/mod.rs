@@ -314,8 +314,8 @@ pub fn run(args: &[String]) -> Result<()> {
         None => list(&[]),
         Some("list") => list(&args[1..]),
         Some("search") => search(&args[1..]),
-        Some("enable") => enable(&args[1..]),
-        Some("disable") => disable(&args[1..]),
+        Some("enable") => reported(enable(&args[1..])),
+        Some("disable") => reported(disable(&args[1..])),
         Some("install") => install(&args[1..]),
         Some("remove") => remove(&args[1..]),
         Some("activate") => activate(),
@@ -324,6 +324,25 @@ pub fn run(args: &[String]) -> Result<()> {
              disable <name>, install <file> or remove <name>)"
         ))),
     }
+}
+
+/// Tell XeeonOS Control Panel how turning an extension on or off ended,
+/// through the status file (xeeonos-extension-enable@.service): `done`, with
+/// the extensions whose change waits for a restart, or `failed`, with why.
+/// Nothing happens when no app follows.
+fn reported(result: Result<()>) -> Result<()> {
+    match &result {
+        Ok(()) => {
+            let on = names_on();
+            let active = active_now();
+            let mut later: Vec<String> =
+                on.iter().filter(|n| !active.contains(n)).cloned().collect();
+            later.extend(active.iter().filter(|n| !on.contains(n)).cloned());
+            progress::status("done", None, &later.join(" "));
+        }
+        Err(e) => progress::status("failed", None, &e.to_string()),
+    }
+    result
 }
 
 /// The extensions `name` needs, directly or through others, those it needs

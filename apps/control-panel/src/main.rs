@@ -32,7 +32,7 @@ use extensions::Extensions;
 use system::{reboot, running_version, start_unit};
 use updates::Updates;
 
-const APP_ID: &str = "io.github.ivansollazzo.XeeonosControlPanel";
+const APP_ID: &str = "io.github.xeeonos.ControlPanel";
 const DOMAIN: &str = "xeeonos-control-panel";
 const LOCALE_DIR: &str = "/usr/share/locale";
 /// Restarts into Recovery once (`xctl recovery --yes`).

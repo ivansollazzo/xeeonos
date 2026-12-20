@@ -30,10 +30,6 @@ registry as an OCI artifact, readable without login:
     ghcr.io/xeeonos/os:<version>   e.g. 26.12-testing.7, 26.12.2
     ghcr.io/xeeonos/os:<channel>   testing, stable
 
-The versions from before the move to the organization `xeeonos` (December 2026) are only at the
-old address, `ghcr.io/ivansollazzo/xeeonos`: xctl reads there whatever it cannot read at the new
-one (`REGISTRY_MOVED` in `xctl/crates/xctl-core/src/config.rs`).
-
 Pull requests never publish.
 
 ## On the system

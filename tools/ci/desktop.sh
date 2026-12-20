@@ -298,7 +298,7 @@ echo "DOCKSTEP-sizes-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -oE 'X
 # - the check interval (xctl update --set-check-interval, as the app's
 #   preferences start it).
 grep -q 'XeeonOS è aggiornato' /usr/share/locale/it/LC_MESSAGES/xeeonos-control-panel.mo && echo APP-IT-translated
-grep -q '^Name\[it\]=Pannello di controllo XeeonOS$' /usr/share/applications/io.github.ivansollazzo.XeeonosControlPanel.desktop && echo APP-IT-menu
+grep -q '^Name\[it\]=Pannello di controllo XeeonOS$' /usr/share/applications/io.github.xeeonos.ControlPanel.desktop && echo APP-IT-menu
 runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
     systemctl --user is-active xeeonos-update-notify.path | sed s,^,NOTIFY-,
 notified=/home/test/.local/share/xeeonos/update-notified

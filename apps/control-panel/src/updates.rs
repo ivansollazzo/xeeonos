@@ -941,7 +941,7 @@ mod tests {
     fn check_output() {
         assert_eq!(
             parse_check(
-                "Checking ghcr.io/ivansollazzo/xeeonos:26.12.1...\nXeeonOS 26.12.2 is \
+                "Checking ghcr.io/xeeonos/os:26.12.1...\nXeeonOS 26.12.2 is \
                  available (running: 26.12.1). Install it with: sudo xctl update\n"
             )
             .as_deref(),

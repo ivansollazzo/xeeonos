@@ -2,9 +2,7 @@
 # From the stable version people have today to this build (pull requests to
 # stable, and the publishing of every stable version: docs/updates.md). One
 # story on one disk, made from the files published as
-# ghcr.io/xeeonos/os:stable (or, before the first stable published
-# there, at the old address ghcr.io/ivansollazzo/xeeonos), as the installer
-# writes them:
+# ghcr.io/xeeonos/os:stable, as the installer writes them:
 #   1. the old version starts; some settings and data are written, and the
 #      CI's optional test extension (ci-hello, published with it and signed
 #      with the XeeonOS key) is downloaded and turned on
@@ -21,16 +19,19 @@ new=$(dirname "$(find build -name SHA256SUMS -path '*update-system*' -print -qui
 echo "::group::0. The stable version published today"
 old_dir=out/old-stable
 mkdir -p "$old_dir"
-manifest=
-for repo in ${XEEONOS_REPOSITORY:-xeeonos/os ivansollazzo/xeeonos}; do
-    token=$(curl -sSf "https://ghcr.io/token?scope=repository:$repo:pull" 2>/dev/null | jq -r .token) || continue
-    auth=(-H "Authorization: Bearer $token")
-    manifest=$(curl -sSfL "${auth[@]}" -H "Accept: application/vnd.oci.image.manifest.v1+json" \
-        "https://ghcr.io/v2/$repo/manifests/stable" 2>/dev/null) && break
-    manifest=
-done
-[[ -n $manifest ]] || { echo "no stable version published" >&2; exit 1; }
-echo "Stable from ghcr.io/$repo"
+repo=${XEEONOS_REPOSITORY:-xeeonos/os}
+token=$(curl -sS "https://ghcr.io/token?scope=repository:$repo:pull" | jq -r '.token // empty')
+if [[ -z $token ]]; then
+    # ghcr.io refuses a token for a package that does not exist (or is not
+    # public): a new package has no stable version until the first one is
+    # published, and then there is nothing to update from.
+    echo "::warning::No stable version published at ghcr.io/$repo yet: nothing to update from, test skipped"
+    echo "::endgroup::"
+    exit 0
+fi
+auth=(-H "Authorization: Bearer $token")
+manifest=$(curl -sSfL "${auth[@]}" -H "Accept: application/vnd.oci.image.manifest.v1+json" \
+    "https://ghcr.io/v2/$repo/manifests/stable")
 jq -r '.layers[] | "\(.digest) \(.annotations["org.opencontainers.image.title"])"' <<< "$manifest" |
     while read -r digest file; do
         [[ $file =~ ^[A-Za-z0-9._-]+$ ]] || { echo "odd file name: $file" >&2; exit 1; }

@@ -33,7 +33,7 @@ use gtk::{gio, glib};
 
 use ui::{Ctx, EXIT_TEXT, Mode};
 
-const APP_ID: &str = "io.github.ivansollazzo.XeeonosAssistant";
+const APP_ID: &str = "io.github.xeeonos.Assistant";
 const DOMAIN: &str = "xeeonos-assistant";
 const LOCALE_DIR: &str = "/usr/share/locale";
 /// Written once the window is up: the launcher knows the graphics work.

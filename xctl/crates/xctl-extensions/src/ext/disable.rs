@@ -63,6 +63,7 @@ pub(super) fn disable(args: &[String]) -> Result<()> {
             }
         }
     }
+    progress::status("install", None, "");
     turn_off_all(&dependents, no_apply)?;
     set_choice(&name, false)?;
     turned_off(&ext, no_apply);

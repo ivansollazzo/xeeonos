@@ -102,6 +102,19 @@ pub fn run(program: &str, args: &[&str]) -> Result<()> {
 
 /// True when running as root (user id 0).
 /// Is there a network connection (NetworkManager), waiting up to `seconds`?
+/// The free space (bytes) of the file system holding `path`, as `df` says.
+pub fn free_space(path: &std::path::Path) -> Result<u64> {
+    let avail = output(
+        "df",
+        &["--output=avail", "--block-size=1", &path.to_string_lossy()],
+    )?;
+    avail
+        .lines()
+        .nth(1)
+        .and_then(|l| l.trim().parse().ok())
+        .ok_or_else(|| err(format!("cannot read the free space of {}", path.display())))
+}
+
 pub fn online(seconds: u32) -> bool {
     Command::new("nm-online")
         .args(["--quiet", &format!("--timeout={seconds}")])

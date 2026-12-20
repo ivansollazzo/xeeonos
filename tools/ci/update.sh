@@ -45,7 +45,7 @@ echo "::endgroup::"
 echo "::group::2. Delta update to the next version over HTTP (with the status file of the app)"
 # Only the chunks of /usr the running version does not have are downloaded
 # (the next version is built from the same packages: few). As the app
-# XeeonOS Updates follows it (xeeonos-update.service sets XCTL_STATUS): the
+# XeeonOS Control Panel follows it (xeeonos-update.service sets XCTL_STATUS): the
 # status file is sampled while it runs.
 tools/boot-test.sh --http build/update-next "${keyring[@]}" \
     --run "/bin/sh -c 'systemctl start network-online.target && { (while sleep 0.5; do cat /run/xctl-status 2>/dev/null; done) > /run/status-samples & XCTL_STATUS=/run/xctl-status /usr/bin/xctl update --from http://10.0.2.2:8080 --keyring /run/credentials/@system/xctl.keyring; sed s,^,STATUS-, /run/xctl-status; grep percent= /run/status-samples | tail -n 1 | sed s,^,LASTPCT-,; grep -q phase=install /run/status-samples && echo SAW-INSTALL; grep -q phase=prepare /run/status-samples && echo SAW-PREPARE; }'" \

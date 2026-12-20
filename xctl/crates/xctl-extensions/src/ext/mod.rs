@@ -90,6 +90,10 @@ use remove::*;
 #[derive(Debug, PartialEq)]
 pub struct Extension {
     pub name: String,
+    /// The name people read (Title=, "Virtual Machines"); empty: the name.
+    pub title: String,
+    /// A symbolic icon of the icon theme (Icon=); empty: a generic one.
+    pub icon: String,
     pub description: String,
     /// Turning it off takes away something most of the system relies on:
     /// warn and ask first.
@@ -120,6 +124,8 @@ impl Default for Extension {
     fn default() -> Self {
         Extension {
             name: String::new(),
+            title: String::new(),
+            icon: String::new(),
             description: String::new(),
             special: false,
             default: false,
@@ -177,6 +183,8 @@ fn parse(name: &str, text: &str) -> Extension {
         let value = value.trim().trim_matches('"');
         match key.trim() {
             "Description" => ext.description = value.to_string(),
+            "Title" => ext.title = value.to_string(),
+            "Icon" => ext.icon = value.to_string(),
             "Special" => ext.special = value == "yes",
             "Default" => ext.default = value == "yes",
             "Enable" => ext.units = words(value),
@@ -314,8 +322,8 @@ pub fn run(args: &[String]) -> Result<()> {
         None => list(&[]),
         Some("list") => list(&args[1..]),
         Some("search") => search(&args[1..]),
-        Some("enable") => enable(&args[1..]),
-        Some("disable") => disable(&args[1..]),
+        Some("enable") => reported(enable(&args[1..])),
+        Some("disable") => reported(disable(&args[1..])),
         Some("install") => install(&args[1..]),
         Some("remove") => remove(&args[1..]),
         Some("activate") => activate(),
@@ -324,6 +332,49 @@ pub fn run(args: &[String]) -> Result<()> {
              disable <name>, install <file> or remove <name>)"
         ))),
     }
+}
+
+/// Tell XeeonOS Control Panel how turning an extension on or off ended,
+/// through the status file (xeeonos-extension-enable@.service): `done`, with
+/// the extensions whose change waits for a restart, or `failed`, with why.
+/// Nothing happens when no app follows.
+fn reported(result: Result<()>) -> Result<()> {
+    match &result {
+        Ok(()) => {
+            let on = names_on();
+            let active = active_now();
+            let mut later: Vec<String> =
+                on.iter().filter(|n| !active.contains(n)).cloned().collect();
+            later.extend(active.iter().filter(|n| !on.contains(n)).cloned());
+            note_restart(&later);
+            progress::status("done", None, &later.join(" "));
+        }
+        Err(e) => progress::status("failed", None, &e.to_string()),
+    }
+    result
+}
+
+/// Add `names` to the extensions waiting for a restart (config::EXT_RESTART),
+/// for the notification and the top bar. Only root can write it.
+pub fn note_restart(names: &[String]) {
+    let file = Path::new(config::EXT_RESTART);
+    let mut all: Vec<String> = fs::read_to_string(file)
+        .unwrap_or_default()
+        .split_whitespace()
+        .map(str::to_string)
+        .collect();
+    for n in names {
+        if !all.contains(n) {
+            all.push(n.clone());
+        }
+    }
+    if all.is_empty() {
+        return;
+    }
+    if let Some(dir) = file.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    let _ = fs::write(file, all.join(" ") + "\n");
 }
 
 /// The extensions `name` needs, directly or through others, those it needs

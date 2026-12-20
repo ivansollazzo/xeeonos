@@ -1,26 +1,20 @@
-//! XeeonOS Updates ("Aggiornamenti XeeonOS"): the app that shows whether a
-//! new version of XeeonOS, or new builds of the system extensions turned
-//! on, are out, and installs them with a progress bar (docs/update-app.md).
+//! The Updates section: whether a new version of XeeonOS, or new builds of
+//! the system extensions turned on, are out, and installing them with a
+//! progress bar (docs/control-panel.md).
 //!
-//! It never runs as root and does no update work itself; `xctl` does:
+//! It does no update work itself; `xctl` does:
 //! - looking: `xctl update --check`, then (if the system is up to date)
 //!   `xctl update --extensions --check` (no root needed);
-//! - installing: the app asks systemd to start xeeonos-update.service
-//!   (`xctl update`: system and extensions) or
-//!   xeeonos-update-extensions.service (`xctl update --extensions`), as
-//!   root. polkit lets an administrator do it without a password
-//!   (50-xeeonos-update.rules); anyone else is asked for one. xctl writes
-//!   what it is doing into /run/xeeonos-update/status, which the app reads
-//!   twice a second for the progress bar. Closing the app does not stop the
-//!   update; opening it again picks it up.
+//! - installing: systemd starts xeeonos-update.service (`xctl update`:
+//!   system and extensions) or xeeonos-update-extensions.service (`xctl
+//!   update --extensions`), as root. polkit lets an administrator do it
+//!   without a password (50-xeeonos-update.rules); anyone else is asked for
+//!   one. xctl writes what it is doing into /run/xeeonos-update/status, read
+//!   twice a second for the progress bar. Closing the window does not stop
+//!   the update; opening it again picks it up.
 //! - preferences: the channel (xeeonos-update-channel@<name>.service) and
 //!   how often to look (xeeonos-update-check-interval@<6h|1d|7d|off>.service),
 //!   through polkit as well.
-//! - `xeeonos-update --notify` (a user service, when the background check
-//!   of xeeonos-update-check.timer finds something): a notification for a
-//!   new version, or else for new builds of system extensions.
-//!
-//! Texts are written in English and translated with gettext (po/).
 
 use std::cell::RefCell;
 use std::fs;
@@ -31,22 +25,26 @@ use adw::prelude::*;
 use gettextrs::gettext as tr;
 use gtk::{gio, glib};
 
-const APP_ID: &str = "io.github.ivansollazzo.XeeonosUpdate";
-const DOMAIN: &str = "xeeonos-update";
-const LOCALE_DIR: &str = "/usr/share/locale";
-const SERVICE: &str = "xeeonos-update.service";
-const EXT_SERVICE: &str = "xeeonos-update-extensions.service";
-const STATUS: &str = "/run/xeeonos-update/status";
+use crate::system::{
+    Status, XCTL, download_text, read_status, reboot, run, run_unit, running_version,
+    service_running, start_unit, stop_unit,
+};
+
+pub const SERVICE: &str = "xeeonos-update.service";
+pub const EXT_SERVICE: &str = "xeeonos-update-extensions.service";
+pub const STATUS: &str = "/run/xeeonos-update/status";
 /// Written by the background check (as root).
-const AVAILABLE: &str = "/var/lib/xeeonos/update-available";
-const EXT_AVAILABLE: &str = "/var/lib/xeeonos/extensions-update-available";
+pub const AVAILABLE: &str = "/var/lib/xeeonos/update-available";
+pub const EXT_AVAILABLE: &str = "/var/lib/xeeonos/extensions-update-available";
+/// Written by `xctl update` (as root): the version installed that waits for
+/// a restart.
+pub const INSTALLED: &str = "/var/lib/xeeonos/update-installed";
+/// Written by xctl (as root): the extensions whose change (turned on, off
+/// or updated) waits for a restart. Gone with the restart.
+pub const EXT_RESTART: &str = "/run/xeeonos/extensions-restart";
 const TIMER: &str = "xeeonos-update-check.timer";
 const INTERVAL_DROP_IN: &str =
     "/etc/systemd/system/xeeonos-update-check.timer.d/xeeonos-interval.conf";
-const OS_RELEASE: &str = "/usr/lib/os-release";
-const XCTL: &str = "/usr/bin/xctl";
-/// Restarts into Recovery once (`xctl recovery --yes`).
-const RECOVERY_SERVICE: &str = "xeeonos-restart-recovery.service";
 const RELEASES: &str = "https://github.com/ivansollazzo/xeeonos/releases/tag/v";
 const CHANNELS: [&str; 2] = ["stable", "testing"];
 const INTERVALS: [&str; 4] = ["6h", "1d", "7d", "off"];
@@ -54,7 +52,7 @@ const INTERVALS: [&str; 4] = ["6h", "1d", "7d", "off"];
 /// What is installed: a new version (with its extensions), or only new
 /// builds of the extensions.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Kind {
+pub enum Kind {
     System,
     Extensions,
 }
@@ -62,9 +60,9 @@ enum Kind {
 /// A system extension with a newer build: its name and why.
 type Stale = (String, String);
 
-/// What the window shows.
+/// What the section shows.
 #[derive(Clone, Debug, PartialEq)]
-enum State {
+pub enum State {
     Checking,
     UpToDate,
     System(String),
@@ -79,62 +77,22 @@ enum State {
     Failed(String),
 }
 
-/// The status file written by xctl (`key=value` lines).
-#[derive(Debug, Default, PartialEq)]
-struct Status {
-    phase: String,
-    version: String,
-    percent: Option<u32>,
-    detail: String,
-    /// Downloads: bytes done, of all, and bytes per second.
-    bytes: Option<u64>,
-    total: Option<u64>,
-    rate: Option<u64>,
-    /// One extension after another: "rocm 2/3".
-    item: String,
-}
-
-fn parse_status(text: &str) -> Status {
-    let mut s = Status::default();
-    for line in text.lines() {
-        match line.split_once('=') {
-            Some(("phase", v)) => s.phase = v.into(),
-            Some(("version", v)) => s.version = v.into(),
-            Some(("percent", v)) => s.percent = v.parse().ok(),
-            Some(("detail", v)) => s.detail = v.into(),
-            Some(("bytes", v)) => s.bytes = v.parse().ok(),
-            Some(("total", v)) => s.total = v.parse().ok().filter(|t| *t > 0),
-            Some(("rate", v)) => s.rate = v.parse().ok(),
-            Some(("item", v)) => s.item = v.into(),
-            _ => {}
+impl State {
+    /// Something for the person to do or watch: the dot in the sidebar.
+    fn wants_attention(&self) -> bool {
+        match self {
+            State::System(_)
+            | State::Extensions(_)
+            | State::Installing(..)
+            | State::DoneSystem(_) => true,
+            State::DoneExtensions(later) => !later.is_empty(),
+            _ => false,
         }
     }
-    s
-}
-
-/// The status file, if it was written after `since`.
-fn read_status(since: Option<SystemTime>) -> Option<Status> {
-    let meta = fs::metadata(STATUS).ok()?;
-    if let (Some(since), Ok(modified)) = (since, meta.modified())
-        && modified < since
-    {
-        return None;
-    }
-    Some(parse_status(&fs::read_to_string(STATUS).ok()?))
-}
-
-/// The version that is running (IMAGE_VERSION in os-release).
-fn running_version() -> String {
-    fs::read_to_string(OS_RELEASE)
-        .unwrap_or_default()
-        .lines()
-        .find_map(|l| l.strip_prefix("IMAGE_VERSION="))
-        .map(|v| v.trim_matches('"').to_string())
-        .unwrap_or_default()
 }
 
 /// The version `xctl update --check` found, if newer.
-fn parse_check(out: &str) -> Option<String> {
+pub fn parse_check(out: &str) -> Option<String> {
     // "XeeonOS 26.12.2 is available (running: 26.12.1). ..."
     out.lines().find_map(|line| {
         let rest = line.strip_prefix("XeeonOS ")?;
@@ -143,8 +101,18 @@ fn parse_check(out: &str) -> Option<String> {
     })
 }
 
+/// The version `xctl update --check` found installed, waiting for a restart.
+pub fn parse_installed(out: &str) -> Option<String> {
+    // "XeeonOS 26.12.2 is installed. Restart to start using it."
+    out.lines().find_map(|line| {
+        let rest = line.strip_prefix("XeeonOS ")?;
+        let (version, _) = rest.split_once(" is installed")?;
+        Some(version.to_string())
+    })
+}
+
 /// The extensions `xctl update --extensions --check` found.
-fn parse_ext_check(out: &str) -> Vec<Stale> {
+pub fn parse_ext_check(out: &str) -> Vec<Stale> {
     // "Extension rocm: can be updated (newer build)"
     out.lines()
         .filter_map(|line| {
@@ -156,13 +124,20 @@ fn parse_ext_check(out: &str) -> Vec<Stale> {
 }
 
 /// The note of the background check: "<name> <reason>" lines.
-fn parse_ext_note(text: &str) -> Vec<Stale> {
+pub fn parse_ext_note(text: &str) -> Vec<Stale> {
     text.lines()
         .filter_map(|l| {
             let (name, why) = l.split_once(' ').unwrap_or((l, ""));
             (!name.is_empty()).then(|| (name.to_string(), why.to_string()))
         })
         .collect()
+}
+
+/// The version installed that waits for a restart, if any.
+pub fn installed_waiting() -> Option<String> {
+    let v = fs::read_to_string(INSTALLED).ok()?;
+    let v = v.trim();
+    (!v.is_empty() && v != running_version()).then(|| v.to_string())
 }
 
 /// xctl's reason, for people.
@@ -175,42 +150,8 @@ fn reason(why: &str) -> String {
 }
 
 /// Release notes exist for stable versions (YY.MM.S) only.
-fn notes_url(version: &str) -> Option<String> {
+pub fn notes_url(version: &str) -> Option<String> {
     (!version.contains('-')).then(|| format!("{RELEASES}{version}"))
-}
-
-/// "812 MB of 1674 MB · 9.8 MB/s · 1:27 left" for a download.
-fn download_text(s: &Status) -> Option<String> {
-    const MB: f64 = 1_000_000.0;
-    let bytes = s.bytes?;
-    let mut text = match s.total {
-        Some(total) => tr("{done} MB of {total} MB")
-            .replace("{done}", &format!("{:.0}", bytes as f64 / MB))
-            .replace("{total}", &format!("{:.0}", total as f64 / MB)),
-        None => format!("{:.0} MB", bytes as f64 / MB),
-    };
-    if let Some(rate) = s.rate.filter(|r| *r > 0) {
-        text.push_str(&format!(" · {} MB/s", decimal(rate as f64 / MB)));
-        if let Some(total) = s.total {
-            let left = total.saturating_sub(bytes) / rate;
-            let clock = format!("{}:{:02}", left / 60, left % 60);
-            text.push_str(" · ");
-            text.push_str(&tr("{time} left").replace("{time}", &clock));
-        }
-    }
-    Some(text)
-}
-
-/// One decimal, with the decimal separator of the language.
-fn decimal(x: f64) -> String {
-    let s = format!("{x:.1}");
-    // Translators: the decimal separator, "." in English.
-    let sep = tr("decimal-separator");
-    if sep == "decimal-separator" {
-        s
-    } else {
-        s.replace('.', &sep)
-    }
 }
 
 /// "rocm 2/3" -> "rocm (2 of 3)".
@@ -225,91 +166,9 @@ fn item_text(item: &str) -> Option<String> {
     )
 }
 
-/// Run a program: did it succeed, its standard output and error.
-async fn run(args: &[&str]) -> (bool, String, String) {
-    let argv: Vec<&std::ffi::OsStr> = args.iter().map(|a| a.as_ref()).collect();
-    match gio::Subprocess::newv(
-        &argv,
-        gio::SubprocessFlags::STDOUT_PIPE | gio::SubprocessFlags::STDERR_PIPE,
-    ) {
-        Ok(p) => match p.communicate_utf8_future(None).await {
-            Ok((out, errors)) => (
-                p.is_successful(),
-                out.map(|s| s.to_string()).unwrap_or_default(),
-                errors.map(|s| s.to_string()).unwrap_or_default(),
-            ),
-            Err(e) => (false, String::new(), e.to_string()),
-        },
-        Err(e) => (false, String::new(), e.to_string()),
-    }
-}
-
 /// An error of xctl, without its name in front.
 fn xctl_error(errors: &str) -> String {
     xeeonos_apps_common::xctl_message(errors).unwrap_or_else(|| tr("Could not look for updates."))
-}
-
-/// Is the service starting or running? (A oneshot service is "activating"
-/// while it runs, which `is-active --quiet` counts as no.)
-fn service_running(unit: &str) -> bool {
-    std::process::Command::new("systemctl")
-        .args(["is-active", unit])
-        .output()
-        .is_ok_and(|o| {
-            matches!(
-                String::from_utf8_lossy(&o.stdout).trim(),
-                "active" | "activating" | "reloading"
-            )
-        })
-}
-
-/// Ask systemd to start `unit` (polkit decides; it may ask for a password).
-async fn start_unit(unit: &str) -> Result<(), String> {
-    let result = async {
-        let bus = gio::bus_get_future(gio::BusType::System).await?;
-        bus.call_future(
-            Some("org.freedesktop.systemd1"),
-            "/org/freedesktop/systemd1",
-            "org.freedesktop.systemd1.Manager",
-            "StartUnit",
-            Some(&(unit, "replace").to_variant()),
-            None,
-            gio::DBusCallFlags::ALLOW_INTERACTIVE_AUTHORIZATION,
-            -1,
-        )
-        .await
-    }
-    .await;
-    result.map(|_| ()).map_err(|e| {
-        if e.matches(gio::DBusError::AccessDenied)
-            || e.message().contains("Interactive authentication required")
-            || e.message().contains("not authorized")
-        {
-            tr("The password of an administrator is needed.")
-        } else {
-            e.message().to_string()
-        }
-    })
-}
-
-/// Ask systemd to stop `unit` (cancel an update; polkit decides).
-async fn stop_unit(unit: &str) -> Result<(), String> {
-    let bus = gio::bus_get_future(gio::BusType::System)
-        .await
-        .map_err(|e| e.message().to_string())?;
-    bus.call_future(
-        Some("org.freedesktop.systemd1"),
-        "/org/freedesktop/systemd1",
-        "org.freedesktop.systemd1.Manager",
-        "StopUnit",
-        Some(&(unit, "replace").to_variant()),
-        None,
-        gio::DBusCallFlags::ALLOW_INTERACTIVE_AUTHORIZATION,
-        -1,
-    )
-    .await
-    .map(|_| ())
-    .map_err(|e| e.message().to_string())
 }
 
 /// Can the update still be cancelled? Until it starts writing (the new
@@ -321,27 +180,6 @@ fn cancellable(status: Option<&Status>) -> bool {
     )
 }
 
-/// Start a short service and wait for its end (up to 2 minutes): did it
-/// work?
-async fn run_unit(unit: &str) -> Result<(), String> {
-    start_unit(unit).await?;
-    for _ in 0..240 {
-        if !service_running(unit) {
-            break;
-        }
-        glib::timeout_future(Duration::from_millis(500)).await;
-    }
-    let failed = std::process::Command::new("systemctl")
-        .args(["is-failed", "--quiet", unit])
-        .status()
-        .is_ok_and(|s| s.success());
-    if failed {
-        Err(tr("It did not work (see journalctl -u {unit}).").replace("{unit}", unit))
-    } else {
-        Ok(())
-    }
-}
-
 /// The channel followed now (`xctl channel`: "testing (...)").
 async fn current_channel() -> String {
     let (_, out, _) = run(&[XCTL, "channel"]).await;
@@ -349,6 +187,15 @@ async fn current_channel() -> String {
         .next()
         .unwrap_or_default()
         .to_string()
+}
+
+/// The channel, for people.
+fn channel_name(channel: &str) -> String {
+    match channel {
+        "stable" => tr("Stable"),
+        "testing" => tr("Testing"),
+        other => other.to_string(),
+    }
 }
 
 /// How often the background check runs: "off" with the timer off, else the
@@ -373,9 +220,11 @@ fn current_interval() -> String {
         .unwrap_or_else(|| "1d".into())
 }
 
-struct Ui {
-    window: adw::ApplicationWindow,
-    page: adw::StatusPage,
+pub struct Updates {
+    /// The section, for the content side of the window.
+    pub page: adw::NavigationPage,
+    toasts: adw::ToastOverlay,
+    status: adw::StatusPage,
     progress: gtk::ProgressBar,
     detail: gtk::Label,
     list: gtk::ListBox,
@@ -383,11 +232,15 @@ struct Ui {
     main: gtk::Button,
     cancel: gtk::Button,
     state: RefCell<State>,
+    channel: RefCell<String>,
+    checked: RefCell<Option<glib::DateTime>>,
+    /// Shows or hides the dot next to Updates in the sidebar.
+    attention: Box<dyn Fn(bool)>,
 }
 
-impl Ui {
-    fn new(app: &adw::Application) -> Rc<Ui> {
-        let page = adw::StatusPage::builder()
+impl Updates {
+    pub fn new(toasts: &adw::ToastOverlay, attention: impl Fn(bool) + 'static) -> Rc<Updates> {
+        let status = adw::StatusPage::builder()
             .icon_name("software-update-available-symbolic")
             .vexpand(true)
             .build();
@@ -433,39 +286,34 @@ impl Ui {
         column.append(&notes);
         column.append(&main);
         column.append(&cancel);
-        page.set_child(Some(&column));
+        status.set_child(Some(&column));
 
-        let menu = gio::Menu::new();
-        menu.append(Some(&tr("Preferences")), Some("app.preferences"));
-        menu.append(Some(&tr("Restart into Recovery…")), Some("app.recovery"));
         let header = adw::HeaderBar::new();
         header.pack_end(
-            &gtk::MenuButton::builder()
-                .icon_name("open-menu-symbolic")
-                .menu_model(&menu)
-                .tooltip_text(tr("Main Menu"))
+            &gtk::Button::builder()
+                .icon_name("emblem-system-symbolic")
+                .action_name("win.update-preferences")
+                .tooltip_text(tr("Update Preferences"))
                 .build(),
         );
         let view = adw::ToolbarView::new();
         view.add_top_bar(&header);
-        let scroller = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .child(&page)
-            .build();
-        view.set_content(Some(&scroller));
-        let toasts = adw::ToastOverlay::new();
-        toasts.set_child(Some(&view));
-        let window = adw::ApplicationWindow::builder()
-            .application(app)
-            .title(tr("XeeonOS Updates"))
-            .default_width(560)
-            .default_height(600)
-            .content(&toasts)
+        view.set_content(Some(
+            &gtk::ScrolledWindow::builder()
+                .hscrollbar_policy(gtk::PolicyType::Never)
+                .child(&status)
+                .build(),
+        ));
+        let page = adw::NavigationPage::builder()
+            .title(tr("Updates"))
+            .tag("updates")
+            .child(&view)
             .build();
 
-        let ui = Rc::new(Ui {
-            window,
+        let ui = Rc::new(Updates {
             page,
+            toasts: toasts.clone(),
+            status,
             progress,
             detail,
             list,
@@ -473,6 +321,9 @@ impl Ui {
             main,
             cancel,
             state: RefCell::new(State::Checking),
+            channel: RefCell::new(String::new()),
+            checked: RefCell::new(None),
+            attention: Box::new(attention),
         });
         let weak = Rc::downgrade(&ui);
         ui.main.connect_clicked(move |_| {
@@ -486,20 +337,76 @@ impl Ui {
                 ui.cancel_update();
             }
         });
+        let weak = Rc::downgrade(&ui);
+        glib::spawn_future_local(async move {
+            let channel = current_channel().await;
+            if let Some(ui) = weak.upgrade() {
+                *ui.channel.borrow_mut() = channel;
+                let state = ui.state.borrow().clone();
+                ui.show(state);
+            }
+        });
         ui
+    }
+
+    /// Where the section opens: an update running (opened again while it
+    /// runs), a new version installed and waiting for the restart, or a
+    /// fresh check.
+    pub fn start(self: &Rc<Self>) {
+        let state = if service_running(SERVICE) {
+            State::Installing(SystemTime::UNIX_EPOCH, Kind::System)
+        } else if service_running(EXT_SERVICE) {
+            State::Installing(SystemTime::UNIX_EPOCH, Kind::Extensions)
+        } else if let Some(v) = installed_waiting() {
+            State::DoneSystem(v)
+        } else if let Some(s) = read_status(STATUS, None)
+            && s.phase == "done"
+            && !s.version.is_empty()
+            && s.version != running_version()
+        {
+            State::DoneSystem(s.version)
+        } else {
+            State::Checking
+        };
+        match state {
+            State::Installing(since, kind) => {
+                self.show(State::Installing(since, kind));
+                self.follow(since, kind);
+            }
+            State::Checking => self.check(),
+            other => self.show(other),
+        }
+    }
+
+    /// "Version 26.12.5 · Stable channel".
+    fn version_line(&self) -> String {
+        let current = running_version();
+        let channel = self.channel.borrow();
+        if channel.is_empty() {
+            tr("Version {version}").replace("{version}", &current)
+        } else {
+            tr("Version {version} · {channel} channel")
+                .replace("{version}", &current)
+                .replace("{channel}", &channel_name(&channel))
+        }
     }
 
     /// Show `state`.
     fn show(&self, state: State) {
         let current = running_version();
-        let version_line = tr("Version {version}").replace("{version}", &current);
+        let version_line = self.version_line();
         let (title, description, button): (String, String, Option<String>) = match &state {
             State::Checking => (tr("Looking for updates…"), version_line, None),
-            State::UpToDate => (
-                tr("XeeonOS is up to date"),
-                version_line,
-                Some(tr("Check Again")),
-            ),
+            State::UpToDate => {
+                let mut text = version_line;
+                if let Some(when) = self.checked.borrow().as_ref()
+                    && let Ok(clock) = when.format("%H:%M")
+                {
+                    text.push('\n');
+                    text.push_str(&tr("Last checked at {time}").replace("{time}", &clock));
+                }
+                (tr("XeeonOS is up to date"), text, Some(tr("Check Again")))
+            }
             State::System(v) => (
                 tr("XeeonOS {version} is available").replace("{version}", v),
                 tr("Installed now: {current}. The update installs while you use the computer and starts with the next restart, together with the system extensions turned on.")
@@ -551,9 +458,9 @@ impl Ui {
                 Some(tr("Try Again")),
             ),
         };
-        self.page.set_title(&title);
-        self.page.set_description(Some(&description));
-        self.page.set_icon_name(Some(match &state {
+        self.status.set_title(&title);
+        self.status.set_description(Some(&description));
+        self.status.set_icon_name(Some(match &state {
             State::UpToDate => "emblem-ok-symbolic",
             State::DoneSystem(_) => "system-reboot-symbolic",
             State::DoneExtensions(l) if !l.is_empty() => "system-reboot-symbolic",
@@ -610,6 +517,7 @@ impl Ui {
         }
         self.list
             .set_visible(matches!(&state, State::Extensions(l) if !l.is_empty()));
+        (self.attention)(state.wants_attention());
         *self.state.borrow_mut() = state;
     }
 
@@ -625,7 +533,14 @@ impl Ui {
     }
 
     /// Look for a new version, then for new builds of the extensions.
-    fn check(self: &Rc<Self>) {
+    pub fn check(self: &Rc<Self>) {
+        if matches!(*self.state.borrow(), State::Installing(..)) {
+            return;
+        }
+        if let Some(v) = installed_waiting() {
+            self.show(State::DoneSystem(v));
+            return;
+        }
         self.show(State::Checking);
         self.pulse_while(|s| matches!(s, State::Checking));
         let ui = self.clone();
@@ -633,6 +548,8 @@ impl Ui {
             let (ok, out, errors) = run(&[XCTL, "update", "--check"]).await;
             let state = if !ok {
                 State::Failed(xctl_error(&errors))
+            } else if let Some(v) = parse_installed(&out) {
+                State::DoneSystem(v)
             } else if let Some(v) = parse_check(&out) {
                 State::System(v)
             } else {
@@ -643,6 +560,7 @@ impl Ui {
                     list => State::Extensions(list),
                 }
             };
+            *ui.checked.borrow_mut() = glib::DateTime::now_local().ok();
             ui.show(state);
         });
     }
@@ -670,58 +588,20 @@ impl Ui {
         let ui = self.clone();
         glib::spawn_future_local(async move {
             // Once it writes, it is too late (the button is hidden then too).
-            if !cancellable(read_status(None).as_ref()) {
+            if !cancellable(read_status(STATUS, None).as_ref()) {
                 return;
             }
             match stop_unit(unit_of(kind)).await {
-                Ok(()) => ui.check(),
+                Ok(()) => {
+                    *ui.state.borrow_mut() = State::Checking;
+                    ui.check();
+                }
                 Err(e) => {
                     ui.cancel.set_sensitive(true);
-                    let toast = adw::Toast::new(&e);
-                    if let Some(overlay) = ui.toasts() {
-                        overlay.add_toast(toast);
-                    }
+                    ui.toasts.add_toast(adw::Toast::new(&e));
                 }
             }
         });
-    }
-
-    /// "Restart into Recovery…" in the menu: asks first, then restarts into
-    /// Recovery once (xeeonos-restart-recovery.service, `xctl recovery
-    /// --yes`; polkit asks for an administrator's password).
-    fn restart_into_recovery(self: &Rc<Self>) {
-        let dialog = adw::AlertDialog::new(
-            Some(&tr("Restart into Recovery?")),
-            Some(&tr(
-                "Recovery can reinstall XeeonOS, go back to the previous version, restore your \
-                 data from a snapshot or erase everything. The computer restarts now: save \
-                 your work first.",
-            )),
-        );
-        dialog.add_response("cancel", &tr("Cancel"));
-        dialog.add_response("restart", &tr("Restart"));
-        dialog.set_response_appearance("restart", adw::ResponseAppearance::Destructive);
-        dialog.set_default_response(Some("cancel"));
-        dialog.set_close_response("cancel");
-        let ui = self.clone();
-        dialog.connect_response(None, move |_, response| {
-            if response != "restart" {
-                return;
-            }
-            let ui = ui.clone();
-            glib::spawn_future_local(async move {
-                if let Err(e) = start_unit(RECOVERY_SERVICE).await
-                    && let Some(overlay) = ui.toasts()
-                {
-                    overlay.add_toast(adw::Toast::new(&e));
-                }
-            });
-        });
-        dialog.present(Some(&self.window));
-    }
-
-    fn toasts(&self) -> Option<adw::ToastOverlay> {
-        self.window.content()?.downcast::<adw::ToastOverlay>().ok()
     }
 
     /// Follow the update: read the status file twice a second.
@@ -736,7 +616,7 @@ impl Ui {
                 return glib::ControlFlow::Break;
             }
             ticks += 1;
-            let status = read_status(Some(since));
+            let status = read_status(STATUS, Some(since));
             let next = status.as_ref().and_then(|s| finished(s, kind));
             if let Some(next) = next {
                 ui.show(next);
@@ -799,14 +679,15 @@ impl Ui {
         });
     }
 
-    /// The preferences: channel and how often to look for updates.
-    fn preferences(self: &Rc<Self>) {
+    /// The update preferences: channel and how often to look for updates.
+    pub fn preferences(self: &Rc<Self>) {
         let ui = self.clone();
         glib::spawn_future_local(async move {
             let channel = current_channel().await;
             let interval = current_interval();
             let dialog = adw::PreferencesDialog::new();
-            dialog.set_title(&tr("Preferences"));
+            dialog.set_title(&tr("Update Preferences"));
+            dialog.set_content_height(320);
             let page = adw::PreferencesPage::new();
             let group = adw::PreferencesGroup::builder()
                 .title(tr("Updates"))
@@ -850,9 +731,8 @@ impl Ui {
                         format!("xeeonos-update-channel@{name}.service"),
                         Box::new(move || {
                             // What the new channel offers.
-                            if !matches!(*ui.state.borrow(), State::Installing(..)) {
-                                ui.check();
-                            }
+                            *ui.channel.borrow_mut() = name.to_string();
+                            ui.check();
                         }) as Box<dyn Fn()>,
                     )
                 })
@@ -865,7 +745,7 @@ impl Ui {
                     )
                 })
             });
-            dialog.present(Some(&ui.window));
+            dialog.present(Some(&ui.page));
         });
     }
 }
@@ -935,7 +815,7 @@ fn finished(s: &Status, kind: Kind) -> Option<State> {
 }
 
 /// What the progress bar says for a phase.
-fn phase_text(s: &Status) -> String {
+pub fn phase_text(s: &Status) -> String {
     match (s.phase.as_str(), item_text(&s.item)) {
         ("check", _) => tr("Checking the version…"),
         // A delta update: which parts of the new version are already here.
@@ -948,44 +828,37 @@ fn phase_text(s: &Status) -> String {
     }
 }
 
-fn reboot() {
-    let _ = gio::Subprocess::newv(
-        &["systemctl".as_ref(), "reboot".as_ref()],
-        gio::SubprocessFlags::NONE,
-    );
-}
-
-/// Where the app opens: an update running (opened again while it runs), a
-/// new version installed and waiting for the restart, or a fresh check.
-fn first_state() -> State {
-    if service_running(SERVICE) {
-        return State::Installing(SystemTime::UNIX_EPOCH, Kind::System);
-    }
-    if service_running(EXT_SERVICE) {
-        return State::Installing(SystemTime::UNIX_EPOCH, Kind::Extensions);
-    }
-    if let Some(s) = read_status(None)
-        && s.phase == "done"
-        && !s.version.is_empty()
-        && s.version != running_version()
-    {
-        return State::DoneSystem(s.version);
-    }
-    State::Checking
-}
-
-/// What the notification says (key, title, body): a new version first;
-/// else new builds of system extensions. The key keeps each one from being
-/// shown twice.
-fn notification_for(
+/// What the notification says (key, title, body): a new version installed
+/// and waiting for a restart first, then extensions waiting for a restart,
+/// then a new version to install; else new builds of system extensions. The
+/// key keeps each one from being shown twice.
+pub fn notification_for(
+    installed: Option<&str>,
+    ext_restart: Option<&str>,
     available: Option<&str>,
     ext_note: Option<&str>,
 ) -> Option<(String, String, String)> {
+    if let Some(v) = installed.map(str::trim).filter(|v| !v.is_empty()) {
+        return Some((
+            format!("installed {v}"),
+            tr("XeeonOS {version} is ready").replace("{version}", v),
+            tr("Restart the computer to start using it."),
+        ));
+    }
+    let restart: Vec<&str> = ext_restart.unwrap_or_default().split_whitespace().collect();
+    if !restart.is_empty() {
+        return Some((
+            format!("restart {}", restart.join(" ")),
+            tr("System extensions are ready"),
+            tr("Restart the computer to finish the changes to: {names}.")
+                .replace("{names}", &restart.join(", ")),
+        ));
+    }
     if let Some(v) = available.map(str::trim).filter(|v| !v.is_empty()) {
         return Some((
             format!("system {v}"),
             tr("XeeonOS {version} is available").replace("{version}", v),
-            tr("Open XeeonOS Updates to install it."),
+            tr("Open XeeonOS Control Panel to install it."),
         ));
     }
     let note = ext_note?;
@@ -1001,12 +874,19 @@ fn notification_for(
     ))
 }
 
-/// `--notify`: a notification for what the background check found, once.
-fn notify(app: &adw::Application) {
+/// `--notify`: a notification for what the background check found, or for
+/// a new version installed and waiting for a restart, once each.
+pub fn notify(app: &adw::Application) {
+    let installed = installed_waiting();
+    let ext_restart = fs::read_to_string(EXT_RESTART).ok();
     let available = fs::read_to_string(AVAILABLE).ok();
     let ext_note = fs::read_to_string(EXT_AVAILABLE).ok();
-    let Some((key, title, body)) = notification_for(available.as_deref(), ext_note.as_deref())
-    else {
+    let Some((key, title, body)) = notification_for(
+        installed.as_deref(),
+        ext_restart.as_deref(),
+        available.as_deref(),
+        ext_note.as_deref(),
+    ) else {
         return;
     };
     let seen = glib::user_data_dir().join("xeeonos/update-notified");
@@ -1019,7 +899,11 @@ fn notify(app: &adw::Application) {
     let n = gio::Notification::new(&title);
     n.set_body(Some(&body));
     n.set_default_action("app.activate");
-    n.add_button(&tr("Open"), "app.activate");
+    if key.starts_with("installed ") || key.starts_with("restart ") {
+        n.add_button(&tr("Restart Now"), "app.reboot");
+    } else {
+        n.add_button(&tr("Open"), "app.activate");
+    }
     app.send_notification(Some("update-available"), &n);
     if let Some(dir) = seen.parent() {
         let _ = fs::create_dir_all(dir);
@@ -1027,86 +911,16 @@ fn notify(app: &adw::Application) {
     let _ = fs::write(&seen, format!("{key}\n"));
 }
 
-fn main() -> glib::ExitCode {
-    // SAFETY: at the very start, before any other thread exists.
-    unsafe {
-        gettextrs::setlocale(gettextrs::LocaleCategory::LcAll, "");
-    }
-    let _ = gettextrs::bindtextdomain(DOMAIN, LOCALE_DIR);
-    let _ = gettextrs::bind_textdomain_codeset(DOMAIN, "UTF-8");
-    let _ = gettextrs::textdomain(DOMAIN);
-
-    let app = adw::Application::builder().application_id(APP_ID).build();
-    if std::env::args().any(|a| a == "--notify") {
-        notify(&app);
-        return glib::ExitCode::SUCCESS;
-    }
-
-    let activate = gio::SimpleAction::new("activate", None);
-    activate.connect_activate(glib::clone!(
-        #[weak]
-        app,
-        move |_, _| app.activate()
-    ));
-    app.add_action(&activate);
-
-    app.connect_activate(|app| {
-        if let Some(window) = app.active_window() {
-            window.present();
-            return;
-        }
-        let ui = Ui::new(app);
-        // The window keeps the Ui alive (its timers hold only weak references).
-        let keep = ui.clone();
-        ui.window.connect_close_request(move |_| {
-            let _ = &keep;
-            glib::Propagation::Proceed
-        });
-        let preferences = gio::SimpleAction::new("preferences", None);
-        let weak = Rc::downgrade(&ui);
-        preferences.connect_activate(move |_, _| {
-            if let Some(ui) = weak.upgrade() {
-                ui.preferences();
-            }
-        });
-        app.add_action(&preferences);
-        let recovery = gio::SimpleAction::new("recovery", None);
-        let weak = Rc::downgrade(&ui);
-        recovery.connect_activate(move |_, _| {
-            if let Some(ui) = weak.upgrade() {
-                ui.restart_into_recovery();
-            }
-        });
-        app.add_action(&recovery);
-        match first_state() {
-            State::Installing(since, kind) => {
-                ui.show(State::Installing(since, kind));
-                ui.follow(since, kind);
-            }
-            State::Checking => ui.check(),
-            other => ui.show(other),
-        }
-        ui.window.present();
-    });
-    app.run()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::system::parse_status;
 
     #[test]
     fn status_file() {
-        let s = parse_status(
-            "phase=download\nversion=26.12.2\npercent=48\ndetail=a = b\nitem=rocm 2/3\n",
-        );
-        assert_eq!(s.phase, "download");
-        assert_eq!(s.version, "26.12.2");
-        assert_eq!(s.percent, Some(48));
-        assert_eq!(s.detail, "a = b");
+        let s = parse_status("phase=download\nversion=26.12.2\npercent=48\nitem=rocm 2/3\n");
         assert_eq!(item_text(&s.item).as_deref(), Some("rocm (2 of 3)"));
         assert_eq!(phase_text(&s), "Downloading rocm (2 of 3)…");
-        assert_eq!(parse_status("phase=install\n").percent, None);
         assert!(cancellable(None));
         assert!(cancellable(Some(&s)));
         assert!(!cancellable(Some(&parse_status("phase=install\n"))));
@@ -1135,6 +949,12 @@ mod tests {
         );
         assert_eq!(parse_check("XeeonOS 26.12.1 is up to date.\n"), None);
         assert_eq!(
+            parse_installed("XeeonOS 26.12.2 is installed. Restart to start using it.\n")
+                .as_deref(),
+            Some("26.12.2")
+        );
+        assert_eq!(parse_installed("XeeonOS 26.12.1 is up to date.\n"), None);
+        assert_eq!(
             parse_ext_check(
                 "Checking x...\nExtension rocm: can be updated (newer build)\n\
                  Extension docker: can be updated (not downloaded)\n\
@@ -1154,26 +974,41 @@ mod tests {
     #[test]
     fn notifications() {
         let (key, title, _) =
-            notification_for(Some("26.12.2\n"), Some("rocm newer build\n")).unwrap();
+            notification_for(Some("26.12.3\n"), Some("rocm\n"), Some("26.12.2\n"), None).unwrap();
+        assert_eq!(key, "installed 26.12.3");
+        assert_eq!(title, "XeeonOS 26.12.3 is ready");
+        let (key, title, body) =
+            notification_for(None, Some("rocm amdgpu\n"), Some("26.12.2\n"), None).unwrap();
+        assert_eq!(key, "restart rocm amdgpu");
+        assert_eq!(title, "System extensions are ready");
+        assert_eq!(
+            body,
+            "Restart the computer to finish the changes to: rocm, amdgpu."
+        );
+        let (key, title, _) = notification_for(
+            None,
+            Some(""),
+            Some("26.12.2\n"),
+            Some("rocm newer build\n"),
+        )
+        .unwrap();
         assert_eq!(key, "system 26.12.2");
         assert_eq!(title, "XeeonOS 26.12.2 is available");
-        let (key, title, body) =
-            notification_for(None, Some("rocm newer build\ndocker not downloaded\n")).unwrap();
+        let (key, title, body) = notification_for(
+            None,
+            None,
+            None,
+            Some("rocm newer build\ndocker not downloaded\n"),
+        )
+        .unwrap();
         assert_eq!(key, "extensions rocm newer build;docker not downloaded");
         assert_eq!(title, "System extension updates available");
         assert_eq!(body, "New builds of: rocm, docker.");
-        assert_eq!(notification_for(Some(""), Some("")), None);
-        assert_eq!(notification_for(None, None), None);
-    }
-
-    #[test]
-    fn download_line() {
-        let s = parse_status("phase=download\nbytes=812000000\ntotal=1674000000\nrate=9800000\n");
         assert_eq!(
-            download_text(&s).as_deref(),
-            Some("812 MB of 1674 MB · 9.8 MB/s · 1:27 left")
+            notification_for(Some(""), Some(""), Some(""), Some("")),
+            None
         );
-        assert_eq!(download_text(&parse_status("phase=install\n")), None);
+        assert_eq!(notification_for(None, None, None, None), None);
     }
 
     #[test]

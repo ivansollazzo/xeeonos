@@ -11,9 +11,11 @@ pub(super) struct ListOptions {
     available_only: bool,
     /// Only those whose name or description contains this (any case).
     filter: Option<String>,
+    /// For programs (XeeonOS Control Panel): JSON instead of text.
+    json: bool,
 }
 
-/// `xctl extensions list [--installed|--available] [--from <source>] [--keyring <file>] [--offline]`
+/// `xctl extensions list [--installed|--available] [--json] [--from <source>] [--keyring <file>] [--offline]`
 pub(super) fn list(args: &[String]) -> Result<()> {
     let mut opts = ListOptions::default();
     let mut rest = Vec::new();
@@ -21,6 +23,7 @@ pub(super) fn list(args: &[String]) -> Result<()> {
         match arg.as_str() {
             "--installed" => opts.installed_only = true,
             "--available" => opts.available_only = true,
+            "--json" => opts.json = true,
             _ => rest.push(arg.clone()),
         }
     }
@@ -88,6 +91,7 @@ pub(super) fn show(args: &[String], opts: &ListOptions) -> Result<()> {
     let choices = choices();
     let active = active_now();
     let mut installed = Vec::new();
+    let mut json_installed = Vec::new();
     for ext in all.iter().filter(|e| matches(e, &opts.filter)) {
         let on = is_on(ext, &choices);
         let running = active.contains(&ext.name);
@@ -105,12 +109,17 @@ pub(super) fn show(args: &[String], opts: &ListOptions) -> Result<()> {
             (false, false, true) => "optional, special",
             (false, false, false) => "optional",
         };
+        json_installed.push(json_entry(
+            ext,
+            Some((on, running, ext.image(&version).is_some())),
+        ));
         installed.push((
             ext.name.clone(),
             state.to_string(),
             format!("{} ({kind}){}", ext.description, relations(ext)),
         ));
     }
+    let mut json_available = Vec::new();
 
     // What can be downloaded: not when offline, or asked not to look.
     let mut available = Vec::new();
@@ -128,6 +137,7 @@ pub(super) fn show(args: &[String], opts: &ListOptions) -> Result<()> {
                         for ext in list.iter().filter(|e| {
                             !all.iter().any(|a| a.name == e.name) && matches(e, &opts.filter)
                         }) {
+                            json_available.push(json_entry(ext, None));
                             let kind = if ext.special {
                                 "optional, special"
                             } else {
@@ -144,6 +154,17 @@ pub(super) fn show(args: &[String], opts: &ListOptions) -> Result<()> {
                 }
             }
         }
+    }
+
+    if opts.json {
+        let answer = serde_json::json!({
+            "version": version,
+            "installed": json_installed,
+            "available": json_available,
+            "note": note,
+        });
+        println!("{answer}");
+        return Ok(());
     }
 
     let width = installed
@@ -193,4 +214,27 @@ pub(super) fn relations(ext: &Extension) -> String {
         text.push_str(&format!("; not with: {}", ext.conflicts.join(", ")));
     }
     text
+}
+
+/// One extension for `list --json`; `state` (installed ones only): turned
+/// on, in use now, downloaded for this version.
+fn json_entry(ext: &Extension, state: Option<(bool, bool, bool)>) -> serde_json::Value {
+    let mut entry = serde_json::json!({
+        "name": ext.name,
+        "title": if ext.title.is_empty() { &ext.name } else { &ext.title },
+        "icon": if ext.icon.is_empty() { "application-x-addon-symbolic" } else { &ext.icon },
+        "description": ext.description,
+        "special": ext.special,
+        "live": ext.live,
+        "requires": ext.requires,
+        "conflicts": ext.conflicts,
+    });
+    if let Some((on, running, downloaded)) = state {
+        entry["on"] = on.into();
+        entry["running"] = running.into();
+        entry["downloaded"] = downloaded.into();
+        entry["included"] = ext.included_image().is_some().into();
+        entry["local"] = ext.local.into();
+    }
+    entry
 }

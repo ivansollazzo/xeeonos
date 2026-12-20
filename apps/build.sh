@@ -2,7 +2,7 @@
 # Compile XeeonOS apps (apps/, one Cargo workspace) and install them into
 # the image with their translations (po/). Called by the build scripts of
 # the modules that carry them:
-#   gnome  update assistant   (XeeonOS Updates; first-boot setup, Recovery)
+#   gnome  control-panel assistant   (XeeonOS Control Panel; first-boot setup, Recovery)
 #   live   assistant          (the installer)
 # The build directory ($BUILDDIR, mkosi.builddir) is shared by all the
 # builds of a CI run: the apps are compiled once, the next builds reuse them.
@@ -36,11 +36,11 @@ for app in "$@"; do
     install -Dm0755 "$target/release/xeeonos-$app" "$DESTDIR/usr/bin/xeeonos-$app"
     translations "$apps/$app" "xeeonos-$app"
     case $app in
-        update)
+        control-panel)
             # Menu entry and D-Bus activation.
-            id=io.github.ivansollazzo.XeeonosUpdate
-            install -Dm0644 "$apps/update/data/$id.desktop" "$DESTDIR/usr/share/applications/$id.desktop"
-            install -Dm0644 "$apps/update/data/$id.service" "$DESTDIR/usr/share/dbus-1/services/$id.service"
+            id=io.github.ivansollazzo.XeeonosControlPanel
+            install -Dm0644 "$apps/control-panel/data/$id.desktop" "$DESTDIR/usr/share/applications/$id.desktop"
+            install -Dm0644 "$apps/control-panel/data/$id.service" "$DESTDIR/usr/share/dbus-1/services/$id.service"
             ;;
     esac
 done

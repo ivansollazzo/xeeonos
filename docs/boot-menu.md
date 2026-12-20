@@ -7,7 +7,7 @@ and **Recovery** (the running version, and its Recovery: see
 on computers whose firmware passes keys in time.
 
 Recovery can also be reached without a key: "Restart into Recovery…" in the
-menu of the app XeeonOS Updates, or `sudo xctl recovery`, restart into it
+menu of the app XeeonOS Control Panel, or `sudo xctl recovery`, restart into it
 once. If a new version cannot start, the previous one starts by itself
 ([rollback.md](rollback.md)).
 

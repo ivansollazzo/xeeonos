@@ -132,8 +132,11 @@ the defaults are in `zz-xeeonos.gschema.override`.
 
     It also closes the login overview when XeeonOS Dock was enabled after
     the start (GNOME loads extensions asynchronously), and shows an
-    **update** icon in the top bar and a tile in the quick settings when
-    XeeonOS Updates has an update ready (the tile opens it).
+    **update** icon in the top bar while an update or an extension is
+    downloaded and installed, and an icon with a tile in the quick settings
+    when an update is available or an update or extension waits for the
+    restart (the tile opens XeeonOS Control Panel,
+    [control-panel.md](control-panel.md)).
   - **XeeonOS Dock** (`desktop/dock`): Dash to Dock with its own name, UUID
     (`xeeonos-dock@xeeonos.github.io`) and settings schema
     (`org.gnome.shell.extensions.xeeonos-dock`), made by `fork.sh` from the

@@ -71,10 +71,10 @@ writes in `/etc` wins.
 free `/usr` slot; it starts at the next restart. Updates are published to
 `ghcr.io/ivansollazzo/xeeonos` and signed; only the parts of `/usr` that
 changed are downloaded (delta updates). See [docs/updates.md](docs/updates.md).
-On the desktop, the app XeeonOS Updates (`apps/update`, "Aggiornamenti
-XeeonOS" in Italian) notifies a new version, or new builds of the system
-extensions, and installs them with a progress bar
-([docs/update-app.md](docs/update-app.md)).
+On the desktop, the app XeeonOS Control Panel (`apps/control-panel`,
+"Pannello di controllo XeeonOS" in Italian) notifies a new version, or new
+builds of the system extensions, installs them with a progress bar, and turns
+system extensions on and off ([docs/control-panel.md](docs/control-panel.md)).
 
 A new version gets 3 attempts to start; if they all fail, the previous version
 starts again by itself. `xctl rollback` goes back on request. See

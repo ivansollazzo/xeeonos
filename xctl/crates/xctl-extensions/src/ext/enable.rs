@@ -20,6 +20,7 @@ pub(super) fn enable(args: &[String]) -> Result<()> {
     // The copy built for the running version: by default from the
     // extensions' registry, where every version has its own tag.
     let source = Source::parse(&from.unwrap_or_else(|| default_source(&version)));
+    progress::status("check", Some(&version), "");
     let ext = match find(&name) {
         Ok(ext) => ext,
         // Not known here yet: an optional extension, known by its source.
@@ -29,6 +30,7 @@ pub(super) fn enable(args: &[String]) -> Result<()> {
         },
     };
     if ext.image(&version).is_none() {
+        progress::status("download", None, "");
         download(&ext, &version, &source, &keyrings)?;
     }
     // Downloaded just now: its manifest is known from here on.
@@ -107,6 +109,7 @@ pub(super) fn enable(args: &[String]) -> Result<()> {
         println!("Nothing changed.");
         return Ok(());
     }
+    progress::status("install", None, "");
     turn_off_all(&conflicting, no_apply)?;
     for d in &deps_off {
         let dep = match find(d) {
@@ -117,7 +120,9 @@ pub(super) fn enable(args: &[String]) -> Result<()> {
             },
         };
         if dep.image(&version).is_none() {
+            progress::status("download", None, "");
             download(&dep, &version, &source, &keyrings)?;
+            progress::status("install", None, "");
         }
         set_choice(d, true)?;
         let dep = find(d)?;

@@ -79,8 +79,14 @@ pub fn fetch_manifest(source: &Source, dir: &Path, keyrings: &[PathBuf]) -> Resu
     verify_signature(dir, keyrings)
 }
 
-/// Put the files listed in the (verified) manifest into `dir`.
+/// Put the files listed in the (verified) manifest into `dir`. Files
+/// already there with the hash of the manifest (left by an interrupted
+/// attempt) are kept, not downloaded again.
 pub fn fetch_files(source: &Source, dir: &Path, names: &[String]) -> Result<()> {
+    let names = &missing_files(dir, names);
+    if names.is_empty() {
+        return Ok(());
+    }
     match source {
         Source::Oci(reference) => {
             println!("Downloading {reference}...");
@@ -116,6 +122,55 @@ pub fn fetch_files(source: &Source, dir: &Path, names: &[String]) -> Result<()> 
     Ok(())
 }
 
+/// How many bytes `fetch_files` would download for `names` into `dir`
+/// (the files not already there whole), if the source says their sizes.
+pub fn download_size(source: &Source, dir: &Path, names: &[String]) -> Option<u64> {
+    let names = missing_files(dir, names);
+    let partial = |name: &String| fs::metadata(dir.join(name)).map_or(0, |m| m.len());
+    let mut total = 0u64;
+    match source {
+        Source::Oci(reference) => {
+            let artifact = oci::Artifact::open(reference).ok()?;
+            for name in &names {
+                total += artifact.size(name)?.saturating_sub(partial(name));
+            }
+        }
+        Source::Http(base) => {
+            for name in &names {
+                total += remote_size(&format!("{base}/{name}"))?.saturating_sub(partial(name));
+            }
+        }
+        Source::Dir(from) => {
+            for name in &names {
+                total += fs::metadata(from.join(name)).ok()?.len();
+            }
+        }
+    }
+    Some(total)
+}
+
+/// The files of `names` that `dir` does not already have whole: same
+/// hash as in the manifest (dir/SHA256SUMS).
+fn missing_files(dir: &Path, names: &[String]) -> Vec<String> {
+    let hashes = manifest_hashes(&fs::read_to_string(dir.join("SHA256SUMS")).unwrap_or_default());
+    names
+        .iter()
+        .filter(|name| {
+            let path = dir.join(name);
+            let whole = path.is_file()
+                && hashes
+                    .iter()
+                    .find(|(n, _)| n == *name)
+                    .is_some_and(|(_, hash)| file_hash(&path).is_ok_and(|h| h == *hash));
+            if whole {
+                println!("{name}: already downloaded");
+            }
+            !whole
+        })
+        .cloned()
+        .collect()
+}
+
 /// Right after boot the network may still be coming up (NetworkManager
 /// itself may not be running yet): wait up to a minute for a connection. If
 /// it never comes, go on and let the download report the error.
@@ -128,27 +183,68 @@ fn wait_for_network() {
     }
 }
 
+/// curl's limits for a connection that hangs (Wi-Fi gone, a server that
+/// stops answering): without them a download can wait forever. Connecting
+/// may take 20 seconds; slower than 1 KB/s for a whole minute counts as
+/// failed (and is retried, see `--retry`).
+pub const STALL_LIMITS: [&str; 6] = [
+    "--connect-timeout",
+    "20",
+    "--speed-limit",
+    "1024",
+    "--speed-time",
+    "60",
+];
+
+/// The same limits, as lines of a curl config file.
+pub const STALL_LIMITS_CONFIG: [&str; 3] = [
+    "connect-timeout = 20",
+    "speed-limit = 1024",
+    "speed-time = 60",
+];
+
 /// Download `url` into the file `to` with curl, retrying on network errors.
 /// `headers` are extra HTTP headers, e.g. "Authorization: Bearer ...".
 pub fn download_with(url: &str, to: &Path, headers: &[String]) -> Result<()> {
-    download_sized(url, to, headers, None)
+    download_sized(url, to, headers, None, false)
 }
 
 /// Like `download_with`, for a file worth a progress line (shown only when
 /// someone is watching, see `progress`): `total` is its size, if known.
+/// A part of the file already in `to` (left by an interrupted attempt) is
+/// kept: only the rest is downloaded. If the server cannot send the rest,
+/// the file is downloaded again from the start.
 pub fn download_large(url: &str, to: &Path, headers: &[String], total: Option<u64>) -> Result<()> {
-    if !progress::watching() {
-        return download_with(url, to, headers);
+    let progress = progress::watching().then_some(total);
+    let partial = fs::metadata(to).is_ok_and(|m| m.len() > 0);
+    if !partial {
+        return download_sized(url, to, headers, progress, false);
     }
-    download_sized(url, to, headers, Some(total))
+    match download_sized(url, to, headers, progress, true) {
+        Err(e) if cannot_resume(&e.to_string()) => {
+            println!("The server cannot continue the download: starting it again.");
+            fs::remove_file(to)?;
+            download_sized(url, to, headers, progress, false)
+        }
+        result => result,
+    }
 }
 
-/// curl, with a progress line when `progress` is Some(size if known).
+/// curl's answer when a download cannot be continued: the server does not
+/// send parts of files (exit code 33), or the part asked for is not there
+/// (HTTP 416, e.g. the file left behind is not the same file).
+fn cannot_resume(error: &str) -> bool {
+    error.contains("(33)") || error.contains("416")
+}
+
+/// curl, with a progress line when `progress` is Some(size if known);
+/// `resume`: continue the part already in `to`.
 fn download_sized(
     url: &str,
     to: &Path,
     headers: &[String],
     progress: Option<Option<u64>>,
+    resume: bool,
 ) -> Result<()> {
     let to_path = to;
     let to = to.to_str().ok_or_else(|| err("non-UTF-8 path"))?;
@@ -165,6 +261,10 @@ fn download_sized(
         "--retry-delay",
         "3",
     ];
+    args.extend(STALL_LIMITS);
+    if resume {
+        args.extend(["--continue-at", "-"]);
+    }
     for h in headers {
         args.push("--header");
         args.push(h);
@@ -183,7 +283,21 @@ fn download_sized(
 
 /// The size of the file at `url` (HTTP Content-Length), if the server says.
 pub fn remote_size(url: &str) -> Option<u64> {
-    let head = output("curl", &["--fail", "--silent", "--head", "--location", url]).ok()?;
+    let head = output(
+        "curl",
+        &[
+            "--fail",
+            "--silent",
+            "--head",
+            "--location",
+            "--connect-timeout",
+            "20",
+            "--max-time",
+            "60",
+            url,
+        ],
+    )
+    .ok()?;
     head.lines()
         .filter_map(|l| {
             let (k, v) = l.split_once(':')?;
@@ -310,12 +424,20 @@ pub fn check_hashes(dir: &Path) -> Result<()> {
         .map_err(|e| err(format!("cannot run sha256sum: {e}")))?
         .success();
     if ok {
-        Ok(())
-    } else {
-        Err(err(
-            "downloaded files do not match the signed manifest; nothing was installed",
-        ))
+        return Ok(());
     }
+    // The next attempt must not continue a damaged file: away with the
+    // files that do not match.
+    let hashes = manifest_hashes(&fs::read_to_string(dir.join("SHA256SUMS")).unwrap_or_default());
+    for (name, hash) in hashes {
+        let path = dir.join(&name);
+        if path.is_file() && file_hash(&path).is_ok_and(|h| h != hash) {
+            let _ = fs::remove_file(&path);
+        }
+    }
+    Err(err(
+        "downloaded files do not match the signed manifest; nothing was installed",
+    ))
 }
 
 /// The newest version among the kernels (xeeonos_<v>.efi) in `dir`.
@@ -353,6 +475,35 @@ mod tests {
             Source::parse("/run/media/usb"),
             Source::Dir("/run/media/usb".into())
         );
+    }
+
+    #[test]
+    fn resume_refused() {
+        assert!(cannot_resume(
+            "curl failed: curl: (33) HTTP server doesn't seem to support byte ranges"
+        ));
+        assert!(cannot_resume(
+            "curl failed: curl: (22) The requested URL returned error: 416"
+        ));
+        assert!(!cannot_resume("curl failed: curl: (28) Operation too slow"));
+    }
+
+    #[test]
+    fn whole_files_are_kept() {
+        let dir = std::env::temp_dir().join(format!("xctl-missing-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("a"), "hello\n").unwrap();
+        fs::write(dir.join("b"), "half").unwrap();
+        fs::write(
+            dir.join("SHA256SUMS"),
+            "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03  a\n\
+             5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03  b\n",
+        )
+        .unwrap();
+        let names = ["a".to_string(), "b".to_string(), "c".to_string()];
+        assert_eq!(missing_files(&dir, &names), ["b", "c"]);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

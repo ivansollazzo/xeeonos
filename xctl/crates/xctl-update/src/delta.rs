@@ -27,7 +27,8 @@ use std::process::{Command, Stdio};
 
 use xctl_delta::{Chunk, Hasher, Index, MAX};
 use xctl_fetch::manifest::{
-    Source, fetch_files, file_hash, manifest_hashes, remote_size, verify_signature,
+    STALL_LIMITS, STALL_LIMITS_CONFIG, Source, fetch_files, file_hash, manifest_hashes,
+    remote_size, verify_signature,
 };
 use xctl_fetch::{oci, progress};
 
@@ -177,6 +178,17 @@ fn try_rebuild(
         return Err(err("the index does not match the signed manifest"));
     }
     let index = Index::parse(&fs::read_to_string(work.join(index_name))?).map_err(err)?;
+    // The rebuilt image is written uncompressed, without its runs of zeros
+    // (a sparse file): that part must fit, with the downloaded chunks.
+    let need = written_size(&index) + 512 * MIB;
+    if let Ok(free) = crate::util::free_space(cache)
+        && need > free
+    {
+        return Err(err(format!(
+            "not enough free space to rebuild the image ({} MB needed)",
+            need / MIB
+        )));
+    }
 
     // What this computer already has.
     progress::status("prepare", Some(version), "");
@@ -295,6 +307,23 @@ fn try_rebuild(
     }
     println!("Delta update: the new /usr image is complete and verified.");
     Ok(())
+}
+
+/// What the rebuilt image takes on disk: its chunks that are not all zeros
+/// (those are skipped, the file is sparse).
+fn written_size(index: &Index) -> u64 {
+    let mut zero: HashMap<u32, [u8; 32]> = HashMap::new();
+    index
+        .chunks
+        .iter()
+        .filter(|c| {
+            let z = zero
+                .entry(c.len)
+                .or_insert_with(|| xctl_delta::sha256(&vec![0u8; c.len as usize]));
+            *z != c.hash
+        })
+        .map(|c| u64::from(c.len))
+        .sum()
 }
 
 /// The device the running /usr is read from (its dm-verity device).
@@ -460,6 +489,7 @@ fn ranged_args(url: &str, headers: &[String], run: (u64, u64), part: &Path) -> V
     .map(|s| s.to_string())
     .collect();
     args.push((run.1 - run.0).to_string());
+    args.extend(STALL_LIMITS.iter().map(|s| s.to_string()));
     for h in headers {
         args.push("--header".into());
         args.push(h.clone());
@@ -487,6 +517,7 @@ fn config_lines(url: &str, headers: &[String], run: (u64, u64), part: &Path) -> 
     .map(|s| s.to_string())
     .collect();
     lines.push(format!("max-filesize = {}", run.1 - run.0));
+    lines.extend(STALL_LIMITS_CONFIG.iter().map(|s| s.to_string()));
     for h in headers {
         lines.push(format!("header = {}", quote(h)));
     }
@@ -511,6 +542,10 @@ fn redirect(url: &str, headers: &[String]) -> Option<String> {
         "0-0",
         "--write-out",
         "%{redirect_url}",
+        "--connect-timeout",
+        "20",
+        "--max-time",
+        "60",
     ];
     for h in headers {
         args.push("--header");
@@ -534,6 +569,27 @@ fn arrived(parts: &[&PathBuf]) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zeros_take_no_room() {
+        let chunk = |data: &[u8]| Chunk {
+            hash: xctl_delta::sha256(data),
+            len: data.len() as u32,
+            blob_offset: 0,
+            blob_len: 0,
+        };
+        let index = Index {
+            image_size: 7000,
+            image_hash: String::new(),
+            chunks: vec![
+                chunk(&[1; 1000]),
+                chunk(&[0; 4000]),
+                chunk(&[0, 2]),
+                chunk(&[0; 1998]),
+            ],
+        };
+        assert_eq!(written_size(&index), 1002);
+    }
 
     fn chunk(blob_offset: u64, blob_len: u32) -> Chunk {
         Chunk {

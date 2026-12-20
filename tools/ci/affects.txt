@@ -28,7 +28,7 @@ base tools/ci/base.sh xctl/crates/xctl-system/src/bootmenu.rs xctl/crates/xctl-s
 snapshots tools/ci/snapshots.sh xctl/crates/xctl-core/src/snapshots.rs xctl/crates/xctl-update/src/update.rs
 hibernate tools/ci/hibernate.sh xctl/crates/xctl-system/src/power.rs mkosi.conf.d/system/mkosi.extra/usr/lib/systemd/sleep.conf.d/ mkosi.conf.d/system/mkosi.extra/usr/lib/systemd/system-sleep/
 branding tools/ci/branding.sh tools/ci/check-screen.py branding/
-desktop tools/ci/desktop.sh xctl/crates/xctl-system/src/graphics.rs tools/ci/check-screen.py branding/system/ xctl/crates/xctl-update/src/interval.rs xctl/crates/xctl-extensions/src/ apps/update/ xctl/crates/xctl-fetch/src/progress.rs xctl/crates/xctl-extensions/src/ extensions/flatpak/ extensions/scanner/ xctl/crates/xctl-extensions/src/
+desktop tools/ci/desktop.sh xctl/crates/xctl-system/src/graphics.rs tools/ci/check-screen.py branding/system/ xctl/crates/xctl-update/src/interval.rs xctl/crates/xctl-extensions/src/ apps/control-panel/ xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-fetch/src/progress.rs xctl/crates/xctl-extensions/src/ extensions/flatpak/ extensions/scanner/ xctl/crates/xctl-extensions/src/
 tools tools/ci/tools.sh mkosi.conf.d/tools/ xctl/crates/xctl-system/src/ssh.rs xctl/crates/xctl-system/src/firewall.rs
 included-extensions tools/ci/included-extensions.sh extensions/flatpak/ extensions/printing/ extensions/scanner/ tools/ext/ xctl/crates/xctl-extensions/src/ xctl/crates/xctl-core/src/apps.rs
 extensions tools/ci/extensions.sh extensions/ tools/ext/

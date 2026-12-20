@@ -1,0 +1,20 @@
+# Turn a system extension on (`xctl extensions enable <name> --yes`), from
+# XeeonOS Control Panel (polkit decides who may). The panel shows what it
+# needs and what it turns off before starting this. The progress of a
+# download goes to /run/xeeonos-extension/status (as for updates).
+[Unit]
+Description=Turn on the XeeonOS system extension %i
+Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/control-panel.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=XCTL_STATUS=/run/xeeonos-extension/status
+RuntimeDirectory=xeeonos-extension
+RuntimeDirectoryPreserve=yes
+ExecStartPre=-/usr/bin/rm -f /run/xeeonos-extension/status
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+ExecStart=/usr/bin/xctl extensions enable %i --yes

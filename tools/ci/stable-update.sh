@@ -2,7 +2,9 @@
 # From the stable version people have today to this build (pull requests to
 # stable, and the publishing of every stable version: docs/updates.md). One
 # story on one disk, made from the files published as
-# ghcr.io/ivansollazzo/xeeonos:stable, as the installer writes them:
+# ghcr.io/xeeonos/xeeonos:stable (or, before the first stable published
+# there, at the old address ghcr.io/ivansollazzo/xeeonos), as the installer
+# writes them:
 #   1. the old version starts; some settings and data are written, and the
 #      CI's optional test extension (ci-hello, published with it and signed
 #      with the XeeonOS key) is downloaded and turned on
@@ -13,17 +15,22 @@
 #      extension works, the seal is intact
 # The disk is made by tools/ext/mkdisk.sh.
 source "$(dirname "$0")/common.sh"
-repo=${XEEONOS_REPOSITORY:-ivansollazzo/xeeonos}
 new=$(dirname "$(find build -name SHA256SUMS -path '*update-system*' -print -quit)")
 [[ -e $new/xeeonos_$VERSION.efi ]] || { echo "no update files of $VERSION in build/" >&2; exit 1; }
 
 echo "::group::0. The stable version published today"
 old_dir=out/old-stable
 mkdir -p "$old_dir"
-token=$(curl -sSf "https://ghcr.io/token?scope=repository:$repo:pull" | jq -r .token)
-auth=(-H "Authorization: Bearer $token")
-manifest=$(curl -sSfL "${auth[@]}" -H "Accept: application/vnd.oci.image.manifest.v1+json" \
-    "https://ghcr.io/v2/$repo/manifests/stable")
+manifest=
+for repo in ${XEEONOS_REPOSITORY:-xeeonos/xeeonos ivansollazzo/xeeonos}; do
+    token=$(curl -sSf "https://ghcr.io/token?scope=repository:$repo:pull" 2>/dev/null | jq -r .token) || continue
+    auth=(-H "Authorization: Bearer $token")
+    manifest=$(curl -sSfL "${auth[@]}" -H "Accept: application/vnd.oci.image.manifest.v1+json" \
+        "https://ghcr.io/v2/$repo/manifests/stable" 2>/dev/null) && break
+    manifest=
+done
+[[ -n $manifest ]] || { echo "no stable version published" >&2; exit 1; }
+echo "Stable from ghcr.io/$repo"
 jq -r '.layers[] | "\(.digest) \(.annotations["org.opencontainers.image.title"])"' <<< "$manifest" |
     while read -r digest file; do
         [[ $file =~ ^[A-Za-z0-9._-]+$ ]] || { echo "odd file name: $file" >&2; exit 1; }

@@ -6,7 +6,7 @@
 # menu, kept for rollback. See docs/boot-menu.md.
 [Unit]
 Description=XeeonOS boot menu
-Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/boot-menu.md
+Documentation=https://github.com/xeeonos/os/blob/testing/docs/boot-menu.md
 After=local-fs.target systemd-bless-boot.service
 ConditionPathExists=/sys/firmware/efi
 

@@ -38,7 +38,7 @@ const LOCALE_DIR: &str = "/usr/share/locale";
 /// Restarts into Recovery once (`xctl recovery --yes`).
 const RECOVERY_SERVICE: &str = "xeeonos-restart-recovery.service";
 const WEBSITE: &str = "https://xeeonos.github.io";
-const ISSUES: &str = "https://github.com/ivansollazzo/xeeonos/issues";
+const ISSUES: &str = "https://github.com/xeeonos/os/issues";
 
 /// The look of the few things GTK and libadwaita do not draw: the tags of
 /// the extensions, the boxes of their icons, the dot in the sidebar.

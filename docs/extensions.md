@@ -46,7 +46,7 @@ first section is shown.
 | Kind | Where it comes from | Can be |
 | --- | --- | --- |
 | Included | inside the system image (`/usr/lib/xeeonos/extensions/<name>.xext`): sealed and updated with the system, on from the start, also when installed from the ISO without a network | turned off and on |
-| Optional | built for every version by the repository [xeeonos-extensions](https://github.com/ivansollazzo/xeeonos-extensions) and published as `ghcr.io/xeeonos/xeeonos-extensions:<version>` (before December 2026: `ghcr.io/ivansollazzo/xeeonos-extensions`) (`xeeonos_<version>.<name>.xext` and its manifest `<name>.conf`, signed with the update key) | downloaded, turned on and off, removed |
+| Optional | built for every version by the repository [xeeonos/extensions](https://github.com/xeeonos/extensions) and published as `ghcr.io/xeeonos/extensions:<version>` (before December 2026: `ghcr.io/ivansollazzo/xeeonos-extensions`) (`xeeonos_<version>.<name>.xext` and its manifest `<name>.conf`, signed with the update key) | downloaded, turned on and off, removed |
 | From a file | `sudo xctl extensions install <file.xext>`: anything, not signed and not checked by XeeonOS (a warning says so) | turned on and off, removed |
 
 **Special** extensions take away something the rest of the system relies on
@@ -70,7 +70,7 @@ Recovery always starts without extensions.
 | `flatpak` | included, special | Applications from Flathub, GNOME Software (see [flatpak.md](flatpak.md)) |
 | `printing` | included, special | Printers: CUPS, network printers, Printers page (see [printing.md](printing.md)) |
 | `scanner` | included, special | Scanners: SANE, driverless scanning (network and USB), Document Scanner (see [scanner.md](scanner.md)) |
-| `podman`, `distrobox`, `docker`, `rocm`, `rocm-sdk`, `thermald`, `tlp`, `dev-tools`, `thinkpad-t14-amd-touchpad` | optional | see [xeeonos-extensions](https://github.com/ivansollazzo/xeeonos-extensions) |
+| `podman`, `distrobox`, `docker`, `rocm`, `rocm-sdk`, `thermald`, `tlp`, `dev-tools`, `thinkpad-t14-amd-touchpad` | optional | see [xeeonos/extensions](https://github.com/xeeonos/extensions) |
 | `ci-hello` | optional, CI only | the test extension of `tools/ci/extensions.sh` |
 
 ## Making one

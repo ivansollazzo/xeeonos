@@ -10,7 +10,7 @@
 # lost it once amdgpu moved into the initrd and udev got there sooner).
 [Unit]
 Description=XeeonOS system extensions
-Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/extensions.md
+Documentation=https://github.com/xeeonos/os/blob/testing/docs/extensions.md
 DefaultDependencies=no
 ConditionDirectoryNotEmpty=/usr/lib/xeeonos/extensions
 # Recovery stays the plain system: an extension can never get in its way.

@@ -69,7 +69,7 @@ writes in `/etc` wins.
 
 `xctl update` installs the newest version of the system's channel into the
 free `/usr` slot; it starts at the next restart. Updates are published to
-`ghcr.io/xeeonos/xeeonos` and signed; only the parts of `/usr` that
+`ghcr.io/xeeonos/os` and signed; only the parts of `/usr` that
 changed are downloaded (delta updates). See [docs/updates.md](docs/updates.md).
 On the desktop, the app XeeonOS Control Panel (`apps/control-panel`,
 "Pannello di controllo XeeonOS" in Italian) notifies a new version, or new
@@ -134,7 +134,7 @@ needs ([docs/maintenance.md](docs/maintenance.md)).
 XeeonOS is built from Arch Linux packages (a dated snapshot of the Arch Linux
 Archive), without Arch's package manager. It is not an official Arch Linux
 product: please report problems with XeeonOS
-[here](https://github.com/ivansollazzo/xeeonos/issues), not to Arch Linux.
+[here](https://github.com/xeeonos/os/issues), not to Arch Linux.
 
 ## Roadmap
 

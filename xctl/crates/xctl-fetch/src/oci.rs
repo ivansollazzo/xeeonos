@@ -23,12 +23,12 @@ use xctl_core::config::REGISTRY_MOVED;
 use xctl_core::util::{Result, err};
 
 /// The same reference at the registry's previous address, if it has one
-/// (config::REGISTRY_MOVED).
+/// (config::REGISTRY_MOVED): `<new>` or `<new>:<tag>` -> the same at `<old>`.
 fn old_address(reference: &str) -> Option<String> {
-    let (new, old) = REGISTRY_MOVED;
-    reference
-        .strip_prefix(new)
-        .map(|rest| format!("{old}{rest}"))
+    REGISTRY_MOVED.iter().find_map(|(new, old)| {
+        let rest = reference.strip_prefix(new)?;
+        (rest.is_empty() || rest.starts_with(':')).then(|| format!("{old}{rest}"))
+    })
 }
 
 /// A reference like `ghcr.io/ivansollazzo/xeeonos:testing`, split up.
@@ -252,13 +252,14 @@ mod tests {
     #[test]
     fn moved_registry() {
         assert_eq!(
-            old_address("ghcr.io/xeeonos/xeeonos:testing").as_deref(),
+            old_address("ghcr.io/xeeonos/os:testing").as_deref(),
             Some("ghcr.io/ivansollazzo/xeeonos:testing")
         );
         assert_eq!(
-            old_address("ghcr.io/xeeonos/xeeonos-extensions").as_deref(),
+            old_address("ghcr.io/xeeonos/extensions").as_deref(),
             Some("ghcr.io/ivansollazzo/xeeonos-extensions")
         );
+        assert_eq!(old_address("ghcr.io/xeeonos/osx:1"), None);
         assert_eq!(old_address("ghcr.io/someone/else:1"), None);
     }
 

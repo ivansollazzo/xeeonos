@@ -37,7 +37,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = os.environ.get("GITHUB_REPOSITORY", "ivansollazzo/xeeonos")
+REPO = os.environ.get("GITHUB_REPOSITORY", "xeeonos/os")
 
 
 def run(*cmd, check=True):

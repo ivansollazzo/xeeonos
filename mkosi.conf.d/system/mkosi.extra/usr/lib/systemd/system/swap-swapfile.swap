@@ -2,7 +2,7 @@
 # first boot), switched on at every boot, behind zram (docs/maintenance.md).
 [Unit]
 Description=Swap file
-Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/maintenance.md
+Documentation=https://github.com/xeeonos/os/blob/testing/docs/maintenance.md
 After=xeeonos-swapfile.service
 ConditionPathExists=/swap/swapfile
 

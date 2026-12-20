@@ -19,7 +19,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:?head, green or settled}
 min_days=${MIN_DAYS:-5}
-repo=${GITHUB_REPOSITORY:-ivansollazzo/xeeonos}
+repo=${GITHUB_REPOSITORY:-xeeonos/os}
 
 snapshot_at() { git show "$1:mkosi.conf" | sed -n 's/^Snapshot=//p'; }
 

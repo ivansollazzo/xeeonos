@@ -70,7 +70,7 @@ module. For everything else, prefer Flatpak (GNOME Software).
 The system image cannot be changed, so software that is not an application
 (a project's toolchain and libraries, another distribution's packages) lives
 in containers, in your home directory. podman and distrobox are optional
-extensions ([xeeonos-extensions](https://github.com/ivansollazzo/xeeonos-extensions)):
+extensions ([xeeonos-extensions](https://github.com/xeeonos/extensions)):
 
 ```
 sudo xctl extensions enable distrobox     # brings podman with it

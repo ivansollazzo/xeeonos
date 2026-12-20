@@ -8,10 +8,10 @@ pub const REGISTRY: &str = "ghcr.io/xeeonos/xeeonos";
 /// with that version, signed with the same key.
 pub const EXT_REGISTRY: &str = "ghcr.io/xeeonos/xeeonos-extensions";
 /// Where updates and extensions were published before the move to the
-/// organization `xeeonos` (December 2026): still published there for a
-/// while. Anything not found under the first prefix is looked for under the
-/// second one (xctl-fetch, oci.rs), so versions published only there, or a
-/// package not public yet, keep working.
+/// organization `xeeonos` (December 2026). Anything not found under the
+/// first prefix is looked for under the second one (xctl-fetch, oci.rs), so
+/// the versions published only there, or a package not public yet, keep
+/// working.
 pub const REGISTRY_MOVED: (&str, &str) = ("ghcr.io/xeeonos/", "ghcr.io/ivansollazzo/");
 /// Public keys allowed to sign updates (OpenPGP keyring, as `gpg --export`).
 pub const KEYRING: &str = "/usr/lib/xeeonos/update-keyring.gpg";

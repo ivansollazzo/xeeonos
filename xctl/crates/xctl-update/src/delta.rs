@@ -178,14 +178,15 @@ fn try_rebuild(
         return Err(err("the index does not match the signed manifest"));
     }
     let index = Index::parse(&fs::read_to_string(work.join(index_name))?).map_err(err)?;
-    // The rebuilt image is written whole (not compressed): it must fit,
-    // with the downloaded chunks, on the disk.
+    // The rebuilt image is written uncompressed, without its runs of zeros
+    // (a sparse file): that part must fit, with the downloaded chunks.
+    let need = written_size(&index) + 512 * MIB;
     if let Ok(free) = crate::util::free_space(cache)
-        && index.image_size + 512 * MIB > free
+        && need > free
     {
         return Err(err(format!(
             "not enough free space to rebuild the image ({} MB needed)",
-            (index.image_size + 512 * MIB) / MIB
+            need / MIB
         )));
     }
 
@@ -306,6 +307,23 @@ fn try_rebuild(
     }
     println!("Delta update: the new /usr image is complete and verified.");
     Ok(())
+}
+
+/// What the rebuilt image takes on disk: its chunks that are not all zeros
+/// (those are skipped, the file is sparse).
+fn written_size(index: &Index) -> u64 {
+    let mut zero: HashMap<u32, [u8; 32]> = HashMap::new();
+    index
+        .chunks
+        .iter()
+        .filter(|c| {
+            let z = zero
+                .entry(c.len)
+                .or_insert_with(|| xctl_delta::sha256(&vec![0u8; c.len as usize]));
+            *z != c.hash
+        })
+        .map(|c| u64::from(c.len))
+        .sum()
 }
 
 /// The device the running /usr is read from (its dm-verity device).
@@ -551,6 +569,27 @@ fn arrived(parts: &[&PathBuf]) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zeros_take_no_room() {
+        let chunk = |data: &[u8]| Chunk {
+            hash: xctl_delta::sha256(data),
+            len: data.len() as u32,
+            blob_offset: 0,
+            blob_len: 0,
+        };
+        let index = Index {
+            image_size: 7000,
+            image_hash: String::new(),
+            chunks: vec![
+                chunk(&[1; 1000]),
+                chunk(&[0; 4000]),
+                chunk(&[0, 2]),
+                chunk(&[0; 1998]),
+            ],
+        };
+        assert_eq!(written_size(&index), 1002);
+    }
 
     fn chunk(blob_offset: u64, blob_len: u32) -> Chunk {
         Chunk {

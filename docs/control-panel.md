@@ -27,16 +27,19 @@ opens it on a section (on the window already open too; the app action
     turned on, built for it.
   - Otherwise "System extension updates available" with their names, when
     the extensions turned on have a newer build for the running version.
+  - "System extensions are ready" when extensions turned on, off or
+    updated wait for a restart to take effect (kernel modules), with
+    **Restart Now**.
   - "XeeonOS 26.12.2 is ready" when a new version is installed and waits
     for the restart (from the app, or `sudo xctl update` in a terminal),
     with **Restart Now**. It comes before the others.
 
   "Open" (or a click) opens the app.
-- **The top bar** (XeeonOS Shell, [desktop.md](desktop.md)): an icon and a
-  tile in the quick settings while an update is available, while one is
-  downloaded and installed (with its percentage; also an extension being
-  turned on), and when one is ready for the restart. The tile opens the
-  app.
+- **The top bar** (XeeonOS Shell, [desktop.md](desktop.md)): while an
+  update (system or extension, also an extension being turned on) is
+  downloaded or installed, an icon in the top bar only. An icon and a tile
+  in the quick settings when an update is available, and when an update or
+  an extension is ready for the restart. The tile opens the app.
 - **The section**:
   - the running version and channel, and when it last looked;
   - a new version: the running one, the new one (with a link to its release
@@ -133,6 +136,9 @@ preferences ──StartUnit──> xeeonos-update-channel@<stable|testing>.servi
   rate=9800000
   ```
 
+- **Extensions waiting for the restart**: `xctl extensions enable|disable`
+  and `xctl update --extensions` add their names to
+  `/run/xeeonos/extensions-restart` (gone with the restart).
 - **A version waiting for the restart**: `xctl update` writes it to
   `/var/lib/xeeonos/update-installed`; the next check removes it once it
   runs. The check does not offer it again meanwhile, and `xctl status` and
@@ -142,8 +148,8 @@ preferences ──StartUnit──> xeeonos-update-channel@<stable|testing>.servi
   (`/etc/systemd/system/xeeonos-update-check.timer.d/xeeonos-interval.conf`;
   1d is the timer's own), or turns it off.
 - **The notification** is a user service (`xeeonos-update-notify.path`
-  watches `update-available`, `extensions-update-available` and
-  `update-installed`; `.service` also runs at login), started with every
+  watches `update-available`, `extensions-update-available`,
+  `update-installed` and `/run/xeeonos/extensions-restart`; `.service` also runs at login), started with every
   GNOME session (`graphical-session.target.wants`). What was notified last
   is kept in `~/.local/share/xeeonos/update-notified`.
 
@@ -171,7 +177,8 @@ The menu entry's name and description are translated in the `.desktop` file
   section with a version waiting for the restart, of the quick settings
   tile, and of the Extensions section; its Italian translation and menu
   entry; the notification unit is active, notifies system extensions, a new
-  version before them and a version installed before all; `xctl extensions
+  version before them, extensions waiting for a restart, and a version
+  installed before all; `xctl extensions
   list --json` lists the included extensions with their titles; polkit asks
   for the password (and keeps it); both update services and the extension
   service write their status file (`phase=failed` with xctl's error); the

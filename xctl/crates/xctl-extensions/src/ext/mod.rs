@@ -346,11 +346,35 @@ fn reported(result: Result<()>) -> Result<()> {
             let mut later: Vec<String> =
                 on.iter().filter(|n| !active.contains(n)).cloned().collect();
             later.extend(active.iter().filter(|n| !on.contains(n)).cloned());
+            note_restart(&later);
             progress::status("done", None, &later.join(" "));
         }
         Err(e) => progress::status("failed", None, &e.to_string()),
     }
     result
+}
+
+/// Add `names` to the extensions waiting for a restart (config::EXT_RESTART),
+/// for the notification and the top bar. Only root can write it.
+pub fn note_restart(names: &[String]) {
+    let file = Path::new(config::EXT_RESTART);
+    let mut all: Vec<String> = fs::read_to_string(file)
+        .unwrap_or_default()
+        .split_whitespace()
+        .map(str::to_string)
+        .collect();
+    for n in names {
+        if !all.contains(n) {
+            all.push(n.clone());
+        }
+    }
+    if all.is_empty() {
+        return;
+    }
+    if let Some(dir) = file.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    let _ = fs::write(file, all.join(" ") + "\n");
 }
 
 /// The extensions `name` needs, directly or through others, those it needs

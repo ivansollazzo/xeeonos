@@ -1,7 +1,9 @@
 # A notification when the daily check (xeeonos-update-check.timer) found a
 # new version ("XeeonOS <version> is available") or new builds of system
 # extensions, and when a new version is installed and waits for a restart
-# ("XeeonOS <version> is ready", with Restart Now): at login, and whenever
+# ("XeeonOS <version> is ready", with Restart Now), and when extensions
+# turned on, off or updated wait for a restart (also with Restart Now): at
+# login, and whenever
 # xctl notes one (xeeonos-update-notify.path). Each one once.
 # See docs/control-panel.md.
 [Unit]

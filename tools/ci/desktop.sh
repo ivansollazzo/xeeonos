@@ -281,8 +281,9 @@ echo "DOCKSTEP-sizes-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -oE 'X
 # - its Italian translation (the texts of XeeonOS Updates before it) and
 #   menu entry;
 # - the notification: on in the user's session (its path unit watches),
-#   for new builds of system extensions, a new version before them, and a
-#   new version installed (waiting for a restart) before all;
+#   for new builds of system extensions, a new version before them,
+#   extensions waiting for a restart before that, and a new version
+#   installed (waiting for a restart) before all;
 # - the list of extensions for the app (xctl extensions list --json);
 # - polkit always asks for the password of an administrator (and keeps
 #   it for a while), checked for the session's GNOME Shell;
@@ -303,11 +304,15 @@ sed s,^,NOTIFIED-, "$notified"
 echo 99.1.1 > /var/lib/xeeonos/update-available
 runuser -u test -- env $user_env xeeonos-control-panel --notify
 sed s,^,NOTIFIED-, "$notified"
+mkdir -p /run/xeeonos
+echo rocm > /run/xeeonos/extensions-restart
+runuser -u test -- env $user_env xeeonos-control-panel --notify
+sed s,^,NOTIFIED-, "$notified"
 echo 99.2.1 > /var/lib/xeeonos/update-installed
 runuser -u test -- env $user_env xeeonos-control-panel --notify
 sed s,^,NOTIFIED-, "$notified"
 rm -f /var/lib/xeeonos/update-available /var/lib/xeeonos/extensions-update-available \
-    /var/lib/xeeonos/update-installed
+    /var/lib/xeeonos/update-installed /run/xeeonos/extensions-restart
 runuser -u test -- xctl extensions list --json --offline > /tmp/ext.json 2>&1
 python3 -c 'import json,sys; d=json.load(open("/tmp/ext.json")); print("EXTJSON-" + " ".join(sorted(e["name"] + ":" + e["title"] for e in d["installed"])))' \
     || sed s,^,EXTJSON-ERROR-, /tmp/ext.json
@@ -454,6 +459,7 @@ TIMEOUT=2400 tools/boot-test.sh \
     --expect "NOTIFY-active" \
     --expect "NOTIFIED-extensions rocm newer build" \
     --expect "NOTIFIED-system 99.1.1" \
+    --expect "NOTIFIED-restart rocm" \
     --expect "NOTIFIED-installed 99.2.1" \
     --expect "EXTJSON-.*flatpak:Flatpak printing:Printing scanner:Scanner" \
     --expect "EXTUNIT-phase=failed" \

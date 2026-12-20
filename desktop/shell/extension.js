@@ -13,11 +13,11 @@
 // - the overview and the app grid over the blurred, darkened wallpaper.
 // - Straight to the desktop after login, also when the dock was enabled
 //   after the start.
-// - XeeonOS updates: an icon in the top bar and a tile in the quick
-//   settings when an update is available, while one is downloaded and
-//   installed (with its progress), and when one is ready and waits for a
-//   restart (files written by xctl, see docs/control-panel.md); the tile
-//   opens XeeonOS Control Panel.
+// - XeeonOS updates: an icon in the top bar while an update (system or
+//   extension) is downloaded and installed; an icon and a tile in the quick
+//   settings when an update is available, and when an update or an
+//   extension is ready and waits for a restart (files written by xctl, see
+//   docs/control-panel.md); the tile opens XeeonOS Control Panel.
 
 import Cairo from 'cairo';
 import Clutter from 'gi://Clutter';
@@ -43,6 +43,8 @@ const INSTALLED_UPDATE = 'update-installed';
 // What xctl is doing, written while a unit of XeeonOS Control Panel runs:
 // an update (system or extensions), or an extension turned on or off.
 const RUN_DIRS = {'xeeonos-update': 'update', 'xeeonos-extension': 'extension'};
+// The extensions whose change waits for a restart (names on one line).
+const EXT_RESTART = '/run/xeeonos/extensions-restart';
 const BUSY_PHASES = ['check', 'prepare', 'download', 'verify', 'install'];
 const CONTROL_PANEL = 'io.github.ivansollazzo.XeeonosControlPanel';
 
@@ -50,13 +52,11 @@ const CONTROL_PANEL = 'io.github.ivansollazzo.XeeonosControlPanel';
 const WORDS = {
     en: {
         update: 'XeeonOS update', ready: '%s ready', extensions: 'System extensions', newer: 'Updates ready',
-        updating: 'Updating XeeonOS', downloading: 'Downloading %d%', installing: 'Installing…',
-        preparing: 'Preparing…', restart: 'Restart to use it', restartThem: 'Restart to use them',
+        restart: 'Restart to use it', restartThem: 'Restart to use them',
     },
     it: {
         update: 'Aggiornamento', ready: '%s pronto', extensions: 'Estensioni di sistema', newer: 'Aggiornamenti pronti',
-        updating: 'Aggiornamento in corso', downloading: 'Download al %d%', installing: 'Installazione…',
-        preparing: 'Preparazione…', restart: 'Riavvia per usarlo', restartThem: 'Riavvia per usarle',
+        restart: 'Riavvia per usarlo', restartThem: 'Riavvia per usarle',
     },
 };
 
@@ -1425,7 +1425,7 @@ class UpdateIndicator extends SystemIndicator {
         // The status directories appear with the first unit that writes there.
         this._runDirs = new Map();
         this._watch('/run', name => {
-            if (RUN_DIRS[name])
+            if (RUN_DIRS[name] || name === 'xeeonos')
                 this._watchRunDirs();
             return false;
         });
@@ -1448,12 +1448,16 @@ class UpdateIndicator extends SystemIndicator {
         }
     }
 
+    // /run/xeeonos and the status directories, once they exist.
     _watchRunDirs() {
-        for (const dir of Object.keys(RUN_DIRS)) {
+        const wanted = {xeeonos: name => name === 'extensions-restart'};
+        for (const dir of Object.keys(RUN_DIRS))
+            wanted[dir] = name => name === 'status';
+        for (const [dir, test] of Object.entries(wanted)) {
             const path = `/run/${dir}`;
             if (this._runDirs.has(dir) || !GLib.file_test(path, GLib.FileTest.IS_DIR))
                 continue;
-            if (this._watch(path, name => name === 'status'))
+            if (this._watch(path, test))
                 this._runDirs.set(dir, true);
         }
         this._queueSync();
@@ -1515,38 +1519,28 @@ class UpdateIndicator extends SystemIndicator {
         this._draw();
     }
 
-    // What to show: an update running, then one ready for the restart, then
-    // one available.
+    // What to show: an update running (an icon in the top bar only), then
+    // one ready for the restart, then one available (icon and tile).
     _state() {
         const w = words();
         const update = this._statuses?.update;
         const extension = this._statuses?.extension;
         const runs = name => this._running.some(u => u === name || (name.endsWith('*') &&
             u.startsWith(name.slice(0, -1))));
-        const progress = s => {
-            if (s.phase === 'download' && s.percent)
-                return w.downloading.replace('%d', s.percent);
-            return s.phase === 'install' ? w.installing : w.preparing;
-        };
-        if (update && BUSY_PHASES.includes(update.phase)) {
-            if (runs('xeeonos-update.service'))
-                return {icon: 'emblem-synchronizing-symbolic', title: w.updating, subtitle: progress(update)};
-            if (runs('xeeonos-update-extensions.service'))
-                return {icon: 'emblem-synchronizing-symbolic', title: w.extensions, subtitle: progress(update)};
-        }
-        if (extension && BUSY_PHASES.includes(extension.phase) && runs('xeeonos-extension-*')) {
-            return {icon: 'emblem-synchronizing-symbolic', title: w.extensions, subtitle: progress(extension),
-                section: 'extensions'};
-        }
+        const busyIcon = s => s.phase === 'install' ? 'emblem-synchronizing-symbolic' : 'folder-download-symbolic';
+        if (update && BUSY_PHASES.includes(update.phase) &&
+            (runs('xeeonos-update.service') || runs('xeeonos-update-extensions.service')))
+            return {icon: busyIcon(update), iconOnly: true};
+        if (extension && BUSY_PHASES.includes(extension.phase) && runs('xeeonos-extension-*'))
+            return {icon: busyIcon(extension), iconOnly: true};
         const installed = readText(`${STATE_DIR}/${INSTALLED_UPDATE}`);
-        if (installed && installed !== this._version) {
+        if (installed && installed !== this._version)
             return {icon: 'system-reboot-symbolic', title: `XeeonOS ${installed}`, subtitle: w.restart};
-        }
         if (update?.phase === 'done' && update.version && update.version !== this._version && !update.detail)
             return {icon: 'system-reboot-symbolic', title: `XeeonOS ${update.version}`, subtitle: w.restart};
-        if ((update?.phase === 'done' && update.detail) || (extension?.phase === 'done' && extension.detail)) {
+        if (readText(EXT_RESTART)) {
             return {icon: 'system-reboot-symbolic', title: w.extensions, subtitle: w.restartThem,
-                section: update?.phase === 'done' && update.detail ? 'updates' : 'extensions'};
+                section: 'extensions'};
         }
         // The system first (XeeonOS Control Panel updates its extensions with it).
         const system = readText(`${STATE_DIR}/${SYSTEM_UPDATE}`);
@@ -1563,13 +1557,15 @@ class UpdateIndicator extends SystemIndicator {
         const state = this._state();
         if (state) {
             this._icon.icon_name = state.icon;
-            this._toggle.icon_name = state.icon;
-            this._toggle.title = state.title;
-            this._toggle.subtitle = state.subtitle;
-            this._toggle.section = state.section ?? 'updates';
+            if (!state.iconOnly) {
+                this._toggle.icon_name = state.icon;
+                this._toggle.title = state.title;
+                this._toggle.subtitle = state.subtitle;
+                this._toggle.section = state.section ?? 'updates';
+            }
         }
         this._icon.visible = Boolean(state);
-        this._toggle.visible = Boolean(state);
+        this._toggle.visible = Boolean(state) && !state.iconOnly;
     }
 
     destroy() {

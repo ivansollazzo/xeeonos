@@ -39,6 +39,9 @@ pub const EXT_AVAILABLE: &str = "/var/lib/xeeonos/extensions-update-available";
 /// Written by `xctl update` (as root): the version installed that waits for
 /// a restart.
 pub const INSTALLED: &str = "/var/lib/xeeonos/update-installed";
+/// Written by xctl (as root): the extensions whose change (turned on, off
+/// or updated) waits for a restart. Gone with the restart.
+pub const EXT_RESTART: &str = "/run/xeeonos/extensions-restart";
 const TIMER: &str = "xeeonos-update-check.timer";
 const INTERVAL_DROP_IN: &str =
     "/etc/systemd/system/xeeonos-update-check.timer.d/xeeonos-interval.conf";
@@ -826,11 +829,12 @@ pub fn phase_text(s: &Status) -> String {
 }
 
 /// What the notification says (key, title, body): a new version installed
-/// and waiting for a restart first, then a new version to install; else new
-/// builds of system extensions. The key keeps each one from being shown
-/// twice.
+/// and waiting for a restart first, then extensions waiting for a restart,
+/// then a new version to install; else new builds of system extensions. The
+/// key keeps each one from being shown twice.
 pub fn notification_for(
     installed: Option<&str>,
+    ext_restart: Option<&str>,
     available: Option<&str>,
     ext_note: Option<&str>,
 ) -> Option<(String, String, String)> {
@@ -839,6 +843,15 @@ pub fn notification_for(
             format!("installed {v}"),
             tr("XeeonOS {version} is ready").replace("{version}", v),
             tr("Restart the computer to start using it."),
+        ));
+    }
+    let restart: Vec<&str> = ext_restart.unwrap_or_default().split_whitespace().collect();
+    if !restart.is_empty() {
+        return Some((
+            format!("restart {}", restart.join(" ")),
+            tr("System extensions are ready"),
+            tr("Restart the computer to finish the changes to: {names}.")
+                .replace("{names}", &restart.join(", ")),
         ));
     }
     if let Some(v) = available.map(str::trim).filter(|v| !v.is_empty()) {
@@ -865,10 +878,12 @@ pub fn notification_for(
 /// a new version installed and waiting for a restart, once each.
 pub fn notify(app: &adw::Application) {
     let installed = installed_waiting();
+    let ext_restart = fs::read_to_string(EXT_RESTART).ok();
     let available = fs::read_to_string(AVAILABLE).ok();
     let ext_note = fs::read_to_string(EXT_AVAILABLE).ok();
     let Some((key, title, body)) = notification_for(
         installed.as_deref(),
+        ext_restart.as_deref(),
         available.as_deref(),
         ext_note.as_deref(),
     ) else {
@@ -884,7 +899,7 @@ pub fn notify(app: &adw::Application) {
     let n = gio::Notification::new(&title);
     n.set_body(Some(&body));
     n.set_default_action("app.activate");
-    if installed.is_some() {
+    if key.starts_with("installed ") || key.starts_with("restart ") {
         n.add_button(&tr("Restart Now"), "app.reboot");
     } else {
         n.add_button(&tr("Open"), "app.activate");
@@ -958,14 +973,29 @@ mod tests {
 
     #[test]
     fn notifications() {
-        let (key, title, _) = notification_for(Some("26.12.3\n"), Some("26.12.2\n"), None).unwrap();
+        let (key, title, _) =
+            notification_for(Some("26.12.3\n"), Some("rocm\n"), Some("26.12.2\n"), None).unwrap();
         assert_eq!(key, "installed 26.12.3");
         assert_eq!(title, "XeeonOS 26.12.3 is ready");
-        let (key, title, _) =
-            notification_for(None, Some("26.12.2\n"), Some("rocm newer build\n")).unwrap();
+        let (key, title, body) =
+            notification_for(None, Some("rocm amdgpu\n"), Some("26.12.2\n"), None).unwrap();
+        assert_eq!(key, "restart rocm amdgpu");
+        assert_eq!(title, "System extensions are ready");
+        assert_eq!(
+            body,
+            "Restart the computer to finish the changes to: rocm, amdgpu."
+        );
+        let (key, title, _) = notification_for(
+            None,
+            Some(""),
+            Some("26.12.2\n"),
+            Some("rocm newer build\n"),
+        )
+        .unwrap();
         assert_eq!(key, "system 26.12.2");
         assert_eq!(title, "XeeonOS 26.12.2 is available");
         let (key, title, body) = notification_for(
+            None,
             None,
             None,
             Some("rocm newer build\ndocker not downloaded\n"),
@@ -974,8 +1004,11 @@ mod tests {
         assert_eq!(key, "extensions rocm newer build;docker not downloaded");
         assert_eq!(title, "System extension updates available");
         assert_eq!(body, "New builds of: rocm, docker.");
-        assert_eq!(notification_for(Some(""), Some(""), Some("")), None);
-        assert_eq!(notification_for(None, None, None), None);
+        assert_eq!(
+            notification_for(Some(""), Some(""), Some(""), Some("")),
+            None
+        );
+        assert_eq!(notification_for(None, None, None, None), None);
     }
 
     #[test]

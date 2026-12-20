@@ -22,6 +22,11 @@ pub const UPDATE_INSTALLED: &str = "/var/lib/xeeonos/update-installed";
 /// turned on that have a newer build, one per line ("<name> <reason>"), for
 /// XeeonOS Control Panel. Absent: none.
 pub const EXT_UPDATE_AVAILABLE: &str = "/var/lib/xeeonos/extensions-update-available";
+/// The extensions turned on, off or updated whose change waits for a
+/// restart (names on one line), written by `xctl extensions enable|disable`
+/// and `xctl update --extensions`: XeeonOS Control Panel notifies it, the
+/// top bar shows it. In /run: gone with the restart.
+pub const EXT_RESTART: &str = "/run/xeeonos/extensions-restart";
 /// Disk problems found by the last `xctl health` (xeeonos-health.timer).
 pub const HEALTH: &str = "/var/lib/xeeonos/health";
 /// Update settings written by the administrator (docs/updates.md).

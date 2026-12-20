@@ -114,6 +114,7 @@ pub fn refresh(from: Option<String>, keyrings: &[PathBuf], check: bool) -> Resul
         );
     }
     set_update_note(&[]);
+    super::note_restart(&later);
     // detail: those that need a restart (the app offers one).
     progress::status("done", None, &later.join(" "));
     Ok(())

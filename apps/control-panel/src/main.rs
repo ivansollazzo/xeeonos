@@ -348,6 +348,10 @@ fn main() -> glib::ExitCode {
         && app.is_remote()
     {
         app.activate_action("open-section", Some(&name.to_variant()));
+        // Sent before the end: the call only queues it on the bus.
+        if let Some(bus) = app.dbus_connection() {
+            let _ = bus.flush_sync(gio::Cancellable::NONE);
+        }
         return glib::ExitCode::SUCCESS;
     }
     let open = gio::SimpleAction::new("open-section", Some(glib::VariantTy::STRING));

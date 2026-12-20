@@ -12,7 +12,7 @@
 #   <out dir>     holds xeeonos_<version>.<name>.xext and <name>.conf (and
 #                 those of the extensions it needs)
 #   <system dir>  the system's update files (a build's update artifact, or
-#                 xeeonos-extensions' tools/fetch-system.sh --boot <version>)
+#                 xeeonos/extensions' tools/fetch-system.sh --boot <version>)
 # boot-test.sh is the one of this repository (tools/boot-test.sh).
 set -euo pipefail
 tools=$(realpath "$(dirname "$0")")

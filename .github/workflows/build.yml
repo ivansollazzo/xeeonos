@@ -10,7 +10,7 @@ name: Build
 # stable run every test (no targeting), plus the update from the stable
 # version published today to this build (Test stable-update); the publishing
 # of stable runs it too. The optional extensions are built, tried and
-# published only by xeeonos-extensions, for every version published here
+# published only by xeeonos/extensions, for every version published here
 # (it is told at the end of the publish job).
 on:
   push:

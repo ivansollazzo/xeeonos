@@ -157,7 +157,7 @@ itself:
    the channel `stable`, and the GitHub release `v26.12.2` with the ISO
    (which tags the commit `v26.12.2`). If anything is red, nothing is
    published ("Re-run failed jobs" tries again). The optional extensions
-   are then published by xeeonos-extensions, which builds them for every
+   are then published by xeeonos/extensions, which builds them for every
    published version; `xctl update` waits for the ones turned on.
 
 On `stable` a ruleset requires a pull request with every check green; nobody

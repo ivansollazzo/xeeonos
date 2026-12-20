@@ -37,7 +37,7 @@ running version); `--installed` and `--available` show only one of them,
 and `xctl extensions search <text>` looks in both, by name and description.
 The second one is read from the extensions' registry: the manifests
 (`<name>.conf`) published next to the images and listed in the signed
-`SHA256SUMS`, so an extension added to xeeonos-extensions later shows up
+`SHA256SUMS`, so an extension added to xeeonos/extensions later shows up
 without a system update. Without a network, or with `--offline`, only the
 first section is shown.
 
@@ -55,7 +55,7 @@ when they are turned off: XeeonOS shows a warning and asks first.
 Every extension is built for one exact version of XeeonOS, from the same Arch
 snapshot. `sudo xctl update` also downloads the new version's copy of the
 optional extensions that are on, and keeps the old one for going back
-(`xctl rollback`). Every XeeonOS build tells xeeonos-extensions, which builds
+(`xctl rollback`). Every XeeonOS build tells xeeonos/extensions, which builds
 and publishes its extensions by itself soon after; until they are out,
 `sudo xctl update` waits (installs nothing and says why), so an update never
 takes an extension away. An extension from a file made for another version is left
@@ -75,7 +75,7 @@ Recovery always starts without extensions.
 
 ## Making one
 
-The included ones are here, the optional ones in xeeonos-extensions, made
+The included ones are here, the optional ones in xeeonos/extensions, made
 the same way. One directory per extension in `extensions/<name>/`:
 
 - `extension.conf`, the manifest (shell syntax):
@@ -119,10 +119,10 @@ the same way. One directory per extension in `extensions/<name>/`:
 
 `tools/ext/mkext.sh` builds them (CI builds the included ones before the
 system). It is the only build tool for extensions: the optional ones of
-xeeonos-extensions are built with it too, by that repository's own
+xeeonos/extensions are built with it too, by that repository's own
 workflow (`.github/workflows/extension.yml` there), which also checks each
 image (`tools/ext/check.sh`) and tries it in a virtual machine
-(`tools/ext/boot-check.sh`), then publishes it. Only xeeonos-extensions
+(`tools/ext/boot-check.sh`), then publishes it. Only xeeonos/extensions
 builds and publishes the optional extensions. Only `/usr`
 is laid over the system: what packages put in `/etc` moves to
 `/usr/share/factory/etc`, `/opt/<x>` to `/usr/lib/xeeonos/opt/<x>` (with a link

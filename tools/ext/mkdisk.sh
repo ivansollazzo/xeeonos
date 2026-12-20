@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A bootable XeeonOS disk, as the installer writes it, made from the files of
-# a published update (a build's update artifact, or xeeonos-extensions' tools/fetch-system.sh
+# a published update (a build's update artifact, or xeeonos/extensions' tools/fetch-system.sh
 # --boot): the ESP (systemd-boot
 # from the system itself and the Unified Kernel Image), then /usr and its
 # verity hashes in slot A. The first boot adds slot B and the data partition

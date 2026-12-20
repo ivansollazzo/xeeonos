@@ -8,7 +8,7 @@
 #
 # The one tool for every extension: those of this repository (included:
 # flatpak, printing, scanner; and the CI's test extensions) and the optional
-# ones of xeeonos-extensions, whose CI runs it from here.
+# ones of xeeonos/extensions, whose CI runs it from here.
 #
 #   Default=no    optional: <out dir>/xeeonos_<version>.<name>.xext and its
 #                 manifest <out dir>/<name>.conf. It fits only <version>

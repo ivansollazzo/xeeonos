@@ -4,7 +4,7 @@ use super::*;
 
 /// `xctl update --extensions [--check] [--from <source>] [--keyring <file>]`:
 /// the optional extensions turned on, for the installed version, again from
-/// their registry when it has a newer build of them (xeeonos-extensions can
+/// their registry when it has a newer build of them (xeeonos/extensions can
 /// publish an extension again for the same XeeonOS version, with a fix), or
 /// when they are on but not downloaded. The system is not touched.
 pub fn refresh(from: Option<String>, keyrings: &[PathBuf], check: bool) -> Result<()> {

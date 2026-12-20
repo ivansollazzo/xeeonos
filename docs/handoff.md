@@ -18,11 +18,11 @@ everyday work, versions and channels, what is left to do.
   Bluetooth; module `tools` (SSH, server off, `xctl ssh-server on|off`;
   FUSE 2 for AppImages); system extensions (`xctl extensions`: flatpak and
   printing included; the optional ones, podman, distrobox, docker, rocm,
-  rocm-sdk and the T14 touchpad, in the repository `xeeonos-extensions`).
+  rocm-sdk and the T14 touchpad, in the repository `xeeonos/extensions`).
 - **Releases**: `testing` and `stable`, moved by a calendar of workflows
   (below). Stable so far: 26.11.1, 26.11.2, 26.12.1, 26.12.2,
   26.12.3.
-- **`.xapp` apps**: optional extension `xapp` of `xeeonos-extensions`, on
+- **`.xapp` apps**: optional extension `xapp` of `xeeonos/extensions`, on
   testing only. It works (signed format, sandbox, permissions, `xapp
   create` wizard), but development is **paused** since 3 December 2026: it
   is fixed only if it breaks. The recipes live in `xeeonos/xapplications`.
@@ -110,10 +110,10 @@ takes effect once it reaches stable.
 
 The secret `XEEONOS_BOT_TOKEN` is needed (already set up): GitHub → your
 avatar → Settings → Developer settings → Fine-grained tokens → Generate
-new token; the repositories xeeonos and xeeonos-extensions; permissions
-"Contents" and "Pull requests" read and write. Then in the repository:
-Settings → Secrets and variables → Actions → New repository secret, name
-`XEEONOS_BOT_TOKEN`.
+new token; resource owner `xeeonos`, the repositories xeeonos/core and
+xeeonos/extensions; permissions "Contents" and "Pull requests" read and
+write. Then in the organization: Settings → Secrets and variables → Actions
+→ New organization secret, name `XEEONOS_BOT_TOKEN`.
 
 ## Versions and channels
 
@@ -152,12 +152,12 @@ A system changes channel with `sudo xctl channel set testing` (or
 
 Extensions fit exactly one version: every published version has its own.
 The optional ones are built and published by the repository
-`xeeonos-extensions` (branches `testing` and `stable` as here), by itself,
+`xeeonos/extensions` (branches `testing` and `stable` as here), by itself,
 every time XeeonOS publishes a version, and each one comes out as soon as
 it is green: only it builds and publishes the optional ones, xeeonos builds
 only the included ones. The tools that build and try extensions are one
 set, in `tools/ext/` of this repository; the workflow `extension.yml` of
-xeeonos-extensions uses them ([extensions.md](extensions.md)).
+xeeonos/extensions uses them ([extensions.md](extensions.md)).
 
 ## The keys
 

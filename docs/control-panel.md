@@ -163,20 +163,13 @@ preferences ──StartUnit──> xeeonos-update-channel@<stable|testing>.servi
 ## Languages
 
 The texts are written in English, and translated with gettext:
-`apps/control-panel/po/<language>.po` (Italian: `it.po`), compiled into the
-image by `mkosi.profiles/gnome/mkosi.build.chroot`. The app follows the
-language of the system. To add a language, or after changing texts:
-
-```sh
-cd apps/control-panel
-xgettext --language=C --keyword=tr --from-code=UTF-8 --add-comments=Translators \
-    --no-location --package-name=xeeonos-control-panel \
-    -o po/xeeonos-control-panel.pot src/*.rs
-msgmerge --update po/it.po po/xeeonos-control-panel.pot     # or msginit for a new one
-```
+`apps/control-panel/po/<language>.po` (Italian, German, French, Spanish,
+Portuguese of Brazil), compiled into the image by `apps/build.sh`. The app
+follows the language of the system. After changing texts, see
+[translations.md](translations.md).
 
 The menu entry's name and description are translated in the `.desktop` file
-(`Name[it]=`).
+(`Name[it]=`, `Name[de]=`, ...).
 
 ## Tests (CI)
 

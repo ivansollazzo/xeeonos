@@ -58,6 +58,23 @@ const WORDS = {
         update: 'Aggiornamento', ready: '%s pronto', extensions: 'Estensioni di sistema', newer: 'Aggiornamenti pronti',
         restart: 'Riavvia per usarlo', restartThem: 'Riavvia per usarle',
     },
+    de: {
+        update: 'XeeonOS-Update', ready: '%s bereit', extensions: 'Systemerweiterungen', newer: 'Updates bereit',
+        restart: 'Neu starten, um es zu verwenden', restartThem: 'Neu starten, um sie zu verwenden',
+    },
+    fr: {
+        update: 'Mise à jour de XeeonOS', ready: '%s prête', extensions: 'Extensions système', newer: 'Mises à jour prêtes',
+        restart: 'Redémarrer pour l\'utiliser', restartThem: 'Redémarrer pour les utiliser',
+    },
+    es: {
+        update: 'Actualización de XeeonOS', ready: '%s lista', extensions: 'Extensiones de sistema', newer: 'Actualizaciones listas',
+        restart: 'Reinicia para usarla', restartThem: 'Reinicia para usarlas',
+    },
+    // pt_BR (GLib also gives "pt").
+    pt: {
+        update: 'Atualização do XeeonOS', ready: '%s pronta', extensions: 'Extensões de sistema', newer: 'Atualizações prontas',
+        restart: 'Reinicie para usá-la', restartThem: 'Reinicie para usá-las',
+    },
 };
 
 function words() {

@@ -11,5 +11,5 @@ ConditionPathExists=/sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-
 
 [Service]
 Type=oneshot
-ExecStart=-/usr/bin/plymouth display-message --text="This version of XeeonOS did not start correctly. Restarting…"
+ExecStart=-/usr/lib/xeeonos/boot-failed-message
 ExecStart=/usr/bin/systemctl --no-block reboot

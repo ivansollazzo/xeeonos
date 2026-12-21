@@ -1,0 +1,636 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: xctl\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Rollback"
+msgstr "Ripristino"
+
+msgid "Restore data"
+msgstr "Ripristina i dati"
+
+msgid ""
+"Bring back settings and users' files as they were in {name}?\n"
+"\n"
+"The current state is saved first as one more snapshot."
+msgstr ""
+"Riportare le impostazioni e i file degli utenti com'erano in {name}?\n"
+"\n"
+"Prima lo stato attuale viene salvato come un'altra istantanea."
+
+msgid "There are no snapshots yet."
+msgstr "Non ci sono ancora istantanee."
+
+msgid "Settings and users' files as they were at:"
+msgstr "Impostazioni e file degli utenti com'erano il:"
+
+msgid "Done: settings and files are back as in {name}."
+msgstr "Fatto: impostazioni e file sono tornati com'erano in {name}."
+
+msgid "Continue"
+msgstr "Continua"
+
+msgid "Back"
+msgstr "Indietro"
+
+msgid "Yes"
+msgstr "Sì"
+
+msgid "No"
+msgstr "No"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Special extension"
+msgstr "Estensione speciale"
+
+msgid ""
+"{warning}\n"
+"\n"
+"Turn {name} off?"
+msgstr ""
+"{warning}\n"
+"\n"
+"Disattivare {name}?"
+
+msgid "Extension from a file"
+msgstr "Estensione da un file"
+
+msgid ""
+"{warning}\n"
+"\n"
+"Install {name}?"
+msgstr ""
+"{warning}\n"
+"\n"
+"Installare {name}?"
+
+msgid "Disk password"
+msgstr "Password del disco"
+
+msgid "The current disk password (or the recovery key):"
+msgstr "La password attuale del disco (o la chiave di ripristino):"
+
+msgid "Turn the disk password off (the computer starts without it)"
+msgstr "Disattiva la password del disco (il computer si avvia senza)"
+
+msgid "Stop opening the disk with the TPM (ask the password)"
+msgstr "Non aprire più il disco con il TPM (chiedi la password)"
+
+msgid "Open the disk with the TPM on this computer (needs Secure Boot)"
+msgstr "Apri il disco con il TPM di questo computer (serve Secure Boot)"
+
+msgid "Turn on a disk password (instant)"
+msgstr "Attiva una password del disco (immediato)"
+
+msgid "Turn on a disk password and re-encrypt everything (slow)"
+msgstr "Attiva una password del disco e cifra di nuovo tutto (lento)"
+
+msgid "on, opened by the TPM on this computer"
+msgstr "attiva, il disco viene aperto dal TPM di questo computer"
+
+msgid "on: a password is asked at every start"
+msgstr "attiva: viene chiesta a ogni avvio"
+
+msgid "off: the disk opens without a password"
+msgstr "disattivata: il disco si apre senza password"
+
+msgid "Disk encryption"
+msgstr "Cifratura del disco"
+
+msgid "The data on this disk is encrypted. Disk password: {state}."
+msgstr "I dati di questo disco sono cifrati. Password del disco: {state}."
+
+msgid "Done: the disk password is asked at every start."
+msgstr "Fatto: la password del disco viene chiesta a ogni avvio."
+
+msgid ""
+"TPM unlock is on: this computer opens the disk by itself while Secure Boot "
+"is unchanged. The password and the recovery key still work."
+msgstr ""
+"Lo sblocco con il TPM è attivo: questo computer apre il disco da solo finché"
+" Secure Boot non cambia. La password e la chiave di ripristino funzionano "
+"ancora."
+
+msgid "Done: no disk password is asked now."
+msgstr "Fatto: ora non viene chiesta nessuna password del disco."
+
+msgid ""
+"Re-encrypting the whole data partition. This takes a while; the computer can"
+" be used meanwhile, but do not turn it off."
+msgstr ""
+"Nuova cifratura dell'intera partizione dei dati. Ci vuole un po'; nel "
+"frattempo il computer si può usare, ma non spegnerlo."
+
+msgid ""
+"The new disk password. It is asked every time the computer starts, before "
+"anything else (with the keyboard layout of the system):"
+msgstr ""
+"La nuova password del disco. Viene chiesta a ogni avvio del computer, prima "
+"di tutto il resto (con il layout di tastiera del sistema):"
+
+msgid "The password cannot be empty."
+msgstr "La password non può essere vuota."
+
+msgid "The same password again:"
+msgstr "Di nuovo la stessa password:"
+
+msgid "The passwords do not match, try again."
+msgstr "Le password non coincidono, riprova."
+
+msgid "Recovery key"
+msgstr "Chiave di ripristino"
+
+msgid ""
+"The data on the disk is always encrypted. Should a password be asked every time the computer starts?\n"
+"\n"
+"- Yes: a stolen disk cannot be read without the password. You choose it at the first start, and get a recovery key.\n"
+"- No: the computer starts without it.\n"
+"\n"
+"It can be changed at any time (xctl encryption, or Recovery)."
+msgstr ""
+"I dati sul disco sono sempre cifrati. Chiedere una password a ogni avvio del computer?\n"
+"\n"
+"- Sì: un disco rubato non si può leggere senza la password. La scegli al primo avvio e ricevi una chiave di ripristino.\n"
+"- No: il computer si avvia senza.\n"
+"\n"
+"Si può cambiare in qualsiasi momento (xctl encryption, o Ripristino)."
+
+msgid "XeeonOS is installed"
+msgstr "XeeonOS è installato"
+
+msgid ""
+"{done}\n"
+"\n"
+"Restart now?"
+msgstr ""
+"{done}\n"
+"\n"
+"Riavviare ora?"
+
+msgid "Downloading XeeonOS (about 2 GB)..."
+msgstr "Download di XeeonOS (circa 2 GB)..."
+
+msgid "Writing the system..."
+msgstr "Scrittura del sistema..."
+
+msgid "Installing the boot loader..."
+msgstr "Installazione del boot loader..."
+
+msgid "XeeonOS cannot be installed here"
+msgstr "XeeonOS non si può installare qui"
+
+msgid "Before installing"
+msgstr "Prima di installare"
+
+msgid ""
+"{problems}\n"
+"\n"
+"Install anyway?"
+msgstr ""
+"{problems}\n"
+"\n"
+"Installare comunque?"
+
+msgid "Installing XeeonOS"
+msgstr "Installazione di XeeonOS"
+
+msgid "Connecting to the network..."
+msgstr "Connessione alla rete..."
+
+msgid "Network"
+msgstr "Rete"
+
+msgid ""
+"This installation medium downloads XeeonOS (about 2 GB): it needs a connection to the Internet, and there is none.\n"
+"\n"
+"Set up the network now?"
+msgstr ""
+"Questo supporto di installazione scarica XeeonOS (circa 2 GB): serve una connessione a Internet, e non ce n'è.\n"
+"\n"
+"Configurare la rete ora?"
+
+msgid "Memory"
+msgstr "Memoria"
+
+msgid "Disk health"
+msgstr "Salute dei dischi"
+
+msgid "Power supply"
+msgstr "Alimentazione"
+
+msgid "The computer started in UEFI mode."
+msgstr "Il computer è partito in modalità UEFI."
+
+msgid ""
+"The computer started in legacy BIOS mode: XeeonOS needs UEFI. Turn on UEFI "
+"in the firmware settings (and turn off CSM or Legacy), then start the "
+"installation medium again."
+msgstr ""
+"Il computer è partito in modalità BIOS legacy: XeeonOS ha bisogno di UEFI. "
+"Attiva UEFI nelle impostazioni del firmware (e disattiva CSM o Legacy), poi "
+"riavvia dalla chiavetta."
+
+msgid "On."
+msgstr "Attivo."
+
+msgid ""
+"In setup mode: the keys of XeeonOS are enrolled at the first start, and "
+"Secure Boot turns on."
+msgstr ""
+"In modalità setup: le chiavi di XeeonOS vengono registrate al primo avvio e "
+"Secure Boot si attiva."
+
+msgid "Off. XeeonOS works without it; it can be turned on later."
+msgstr "Disattivo. XeeonOS funziona anche senza; si può attivare dopo."
+
+msgid "{gb} GB: XeeonOS needs at least 2 GB of memory."
+msgstr "{gb} GB: XeeonOS ha bisogno di almeno 2 GB di memoria."
+
+msgid "{gb} GB: XeeonOS works, but 4 GB or more are recommended."
+msgstr "{gb} GB: XeeonOS funziona, ma sono consigliati 4 GB o più."
+
+msgid "{gb} GB."
+msgstr "{gb} GB."
+
+msgid "Disks found: {n}; none reports problems."
+msgstr "Dischi trovati: {n}; nessuno segnala problemi."
+
+msgid ""
+"{disks}: reports that it is failing (SMART). Better not to install on it, "
+"and to copy its files somewhere safe."
+msgstr ""
+"{disks}: segnala che si sta guastando (SMART). Meglio non installarci sopra "
+"e copiare i suoi file al sicuro."
+
+msgid "Charger connected (battery {level}%)."
+msgstr "Caricabatterie collegato (batteria {level}%)."
+
+msgid "Battery {level}%."
+msgstr "Batteria {level}%."
+
+msgid "Battery {level}%: connect the charger before installing."
+msgstr "Batteria {level}%: collega il caricabatterie prima di installare."
+
+msgid "Install XeeonOS"
+msgstr "Installa XeeonOS"
+
+msgid "How do you want to install XeeonOS?"
+msgstr "Come vuoi installare XeeonOS?"
+
+msgid ""
+"No disk fits. XeeonOS needs {size} on a whole disk, or {size} of free space next to another system.\n"
+"\n"
+"{why}"
+msgstr ""
+"Nessun disco va bene. XeeonOS ha bisogno di {size} su un disco intero, o di {size} di spazio libero accanto a un altro sistema.\n"
+"\n"
+"{why}"
+
+msgid "Choose the disk:"
+msgstr "Scegli il disco:"
+
+msgid "Looking at the partitions..."
+msgstr "Lettura delle partizioni..."
+
+msgid "Manual installation"
+msgstr "Installazione manuale"
+
+msgid "New partition"
+msgstr "Nuova partizione"
+
+msgid "Remove the new partition {title} ({size})?"
+msgstr "Togliere la nuova partizione {title} ({size})?"
+
+msgid "Restore: leave it as it is"
+msgstr "Ripristina: lasciala com'è"
+
+msgid "Delete (everything on it is lost)"
+msgstr "Elimina (tutto ciò che contiene va perso)"
+
+msgid "Use as the EFI System Partition"
+msgstr "Usa come partizione di sistema EFI"
+
+msgid "Partition"
+msgstr "Partizione"
+
+msgid "Give it to XeeonOS"
+msgstr "Dalla a XeeonOS"
+
+msgid "Create a partition here"
+msgstr "Crea qui una partizione"
+
+msgid "Free space"
+msgstr "Spazio libero"
+
+msgid "{size} of free space"
+msgstr "{size} di spazio libero"
+
+msgid "A partition is at least 16 MiB."
+msgstr "Una partizione è di almeno 16 MiB."
+
+msgid "File system:"
+msgstr "File system:"
+
+msgid "Name (label):"
+msgstr "Nome (etichetta):"
+
+msgid "Data"
+msgstr "Dati"
+
+msgid "XeeonOS"
+msgstr "XeeonOS"
+
+msgid "A new one (1 GiB of the space for XeeonOS)"
+msgstr "Una nuova (1 GiB dello spazio per XeeonOS)"
+
+msgid "EFI System Partition"
+msgstr "Partizione di sistema EFI"
+
+msgid "Where systemd-boot goes (and the kernels, if it has room):"
+msgstr "Dove va systemd-boot (e i kernel, se c'è spazio):"
+
+msgid ""
+"{text}\n"
+"\n"
+"In GiB (or M for MiB):"
+msgstr ""
+"{text}\n"
+"\n"
+"In GiB (o M per MiB):"
+
+msgid "\"{answer}\" is not a size, e.g. 40 or 40G or 500M."
+msgstr "\"{answer}\" non è una dimensione, ad es. 40 o 40G o 500M."
+
+msgid "Summary"
+msgstr "Riepilogo"
+
+msgid ""
+"{summary}\n"
+"\n"
+"The boot menu also offers the other systems. Install?"
+msgstr ""
+"{summary}\n"
+"\n"
+"Il menu di avvio offre anche gli altri sistemi. Installare?"
+
+msgid "Starting..."
+msgstr "Avvio..."
+
+msgid "(step {step} of {steps})"
+msgstr "(passo {step} di {steps})"
+
+msgid "Advanced settings (nmtui)"
+msgstr "Impostazioni avanzate (nmtui)"
+
+msgid "Done"
+msgstr "Fatto"
+
+msgid "Choose a connection to set up. Saved networks connect by themselves."
+msgstr ""
+"Scegli una connessione da configurare. Le reti salvate si connettono da "
+"sole."
+
+msgid "It did not work: {error}"
+msgstr "Non ha funzionato: {error}"
+
+msgid "Configuring {device}..."
+msgstr "Configurazione di {device}..."
+
+msgid ""
+"{device} is configured.\n"
+"\n"
+"{status}"
+msgstr ""
+"{device} è configurato.\n"
+"\n"
+"{status}"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Looking for networks..."
+msgstr "Ricerca delle reti..."
+
+msgid "No Wi-Fi networks found."
+msgstr "Nessuna rete Wi-Fi trovata."
+
+msgid "Choose a network:"
+msgstr "Scegli una rete:"
+
+msgid "Password for {ssid}:"
+msgstr "Password per {ssid}:"
+
+msgid "Connecting to {ssid}..."
+msgstr "Connessione a {ssid}..."
+
+msgid ""
+"Connected to {ssid}.\n"
+"\n"
+"{status}"
+msgstr ""
+"Connesso a {ssid}.\n"
+"\n"
+"{status}"
+
+msgid "Automatic (DHCP)"
+msgstr "Automatico (DHCP)"
+
+msgid "Manual: address, gateway, DNS"
+msgstr "Manuale: indirizzo, gateway, DNS"
+
+msgid "Address"
+msgstr "Indirizzo"
+
+msgid "How does this connection get its address?"
+msgstr "Come ottiene il suo indirizzo questa connessione?"
+
+msgid "Address and prefix (e.g. 192.168.1.20/24):"
+msgstr "Indirizzo e prefisso (ad es. 192.168.1.20/24):"
+
+msgid "Gateway (e.g. 192.168.1.1):"
+msgstr "Gateway (ad es. 192.168.1.1):"
+
+msgid "DNS servers, separated by commas:"
+msgstr "Server DNS, separati da virgole:"
+
+msgid "Recovery"
+msgstr "Ripristino"
+
+msgid ""
+"Restart into Recovery now?\n"
+"\n"
+"Recovery can reinstall XeeonOS, go back to the previous version, change the network settings, open a shell or erase everything."
+msgstr ""
+"Riavviare ora in Ripristino?\n"
+"\n"
+"Ripristino può reinstallare XeeonOS, tornare alla versione precedente, cambiare le impostazioni di rete, aprire una shell o cancellare tutto."
+
+msgid "What do you want to do?"
+msgstr "Cosa vuoi fare?"
+
+msgid ""
+"It did not work:\n"
+"\n"
+"{error}"
+msgstr ""
+"Non ha funzionato:\n"
+"\n"
+"{error}"
+
+msgid "Restart the computer"
+msgstr "Riavvia il computer"
+
+msgid "The password of {user}, an administrator of this computer:"
+msgstr "La password di {user}, amministratore di questo computer:"
+
+msgid "Restart the computer?"
+msgstr "Riavviare il computer?"
+
+msgid "Wrong password. Try again."
+msgstr "Password errata. Riprova."
+
+msgid "Reinstall XeeonOS"
+msgstr "Reinstalla XeeonOS"
+
+msgid ""
+"The system files of this version are sealed and intact.\n"
+"\n"
+"Download the newest version of XeeonOS and install it? Users, files and settings stay. This needs the network."
+msgstr ""
+"I file di sistema di questa versione sono sigillati e integri.\n"
+"\n"
+"Scaricare la versione più recente di XeeonOS e installarla? Utenti, file e impostazioni restano. Serve la rete."
+
+msgid "Shell"
+msgstr "Shell"
+
+msgid "The name of an administrator (you will be asked for the password):"
+msgstr "Il nome di un amministratore (ti verrà chiesta la password):"
+
+msgid "Erase everything"
+msgstr "Cancella tutto"
+
+msgid ""
+"This erases all users, settings and files on this computer. The computer then starts again with the first-boot setup.\n"
+"\n"
+"Type {word} to confirm:"
+msgstr ""
+"Questo cancella tutti gli utenti, le impostazioni e i file di questo computer. Poi il computer riparte con la configurazione del primo avvio.\n"
+"\n"
+"Scrivi {word} per confermare:"
+
+msgid "Nothing changed."
+msgstr "Non è cambiato niente."
+
+msgid "All data will be erased at the restart."
+msgstr "Tutti i dati verranno cancellati al riavvio."
+
+msgid "Restart"
+msgstr "Riavvia"
+
+msgid "Done. Restart now to start the new version?"
+msgstr "Fatto. Riavviare ora per usare la nuova versione?"
+
+msgid "Other..."
+msgstr "Altra..."
+
+msgid "Welcome to XeeonOS"
+msgstr "Benvenuto in XeeonOS"
+
+msgid "Choose your language:"
+msgstr "Scegli la lingua:"
+
+msgid "Language"
+msgstr "Lingua"
+
+msgid "A language, e.g. nl_NL.UTF-8:"
+msgstr "Una lingua, ad es. nl_NL.UTF-8:"
+
+msgid "Keyboard"
+msgstr "Tastiera"
+
+msgid "Choose the keyboard layout. It works as soon as you choose it."
+msgstr "Scegli il layout della tastiera. Funziona appena lo scegli."
+
+msgid "A keyboard layout, e.g. sv-latin1:"
+msgstr "Un layout di tastiera, ad es. sv-latin1:"
+
+msgid "Time zone"
+msgstr "Fuso orario"
+
+msgid "Now: {timezone}. Choose the region:"
+msgstr "Ora: {timezone}. Scegli la regione:"
+
+msgid "Choose the city:"
+msgstr "Scegli la città:"
+
+msgid "Applications"
+msgstr "Applicazioni"
+
+msgid ""
+"Install the default applications from Flathub?\n"
+"\n"
+"Web browser, mail, text editor, image and document viewers, calculator, videos, camera, calendar, contacts and a few more.\n"
+"\n"
+"They are downloaded in the background as soon as there is a network connection. Any of them can be removed later, and others added, with Software."
+msgstr ""
+"Installare le applicazioni predefinite da Flathub?\n"
+"\n"
+"Browser web, posta, editor di testo, visualizzatori di immagini e documenti, calcolatrice, video, fotocamera, calendario, contatti e poche altre.\n"
+"\n"
+"Vengono scaricate in background appena c'è una connessione di rete. Ognuna si può togliere in seguito, e se ne possono aggiungere altre, con Software."
+
+msgid "Computer name"
+msgstr "Nome del computer"
+
+msgid "The name of this computer on the network:"
+msgstr "Il nome di questo computer in rete:"
+
+msgid "Your account"
+msgstr "Il tuo account"
+
+msgid "Your full name:"
+msgstr "Il tuo nome completo:"
+
+msgid "Your user name (lowercase letters and digits):"
+msgstr "Il tuo nome utente (lettere minuscole e cifre):"
+
+msgid "Password for {user}:"
+msgstr "Password per {user}:"
+
+msgid ""
+"Make {user} an administrator?\n"
+"\n"
+"An administrator can change the system settings and use sudo. The first account is usually an administrator."
+msgstr ""
+"Rendere {user} amministratore?\n"
+"\n"
+"Un amministratore può cambiare le impostazioni del sistema e usare sudo. Il primo account di solito è amministratore."
+
+msgid ""
+"You chose to protect this disk with a password, asked at every start before anything else.\n"
+"\n"
+"Use your account password for the disk too?\n"
+"\n"
+"(It is typed with the keyboard layout of the system.)"
+msgstr ""
+"Hai scelto di proteggere questo disco con una password, chiesta a ogni avvio prima di tutto il resto.\n"
+"\n"
+"Usare la password dell'account anche per il disco?\n"
+"\n"
+"(Si scrive con il layout di tastiera del sistema.)"
+
+msgid ""
+"This computer has a TPM chip and Secure Boot is on: the TPM can open the disk by itself when this system starts unchanged, so the password is needed only if something changed (another system, the firmware settings).\n"
+"\n"
+"Use the TPM?"
+msgstr ""
+"Questo computer ha un chip TPM e Secure Boot è attivo: il TPM può aprire il disco da solo quando questo sistema si avvia senza modifiche, quindi la password serve solo se è cambiato qualcosa (un altro sistema, le impostazioni del firmware).\n"
+"\n"
+"Usare il TPM?"

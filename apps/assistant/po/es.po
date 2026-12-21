@@ -1,0 +1,965 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: xeeonos-assistant\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Looking at the computer..."
+msgstr "Examinando el ordenador..."
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Keyboard"
+msgstr "Teclado"
+
+msgid "Install XeeonOS"
+msgstr "Instalar XeeonOS"
+
+msgid ""
+"This program installs XeeonOS {version} on the computer. Choose the language"
+" and press Install."
+msgstr ""
+"Este programa instala XeeonOS {version} en el ordenador. Elige el idioma y "
+"pulsa Instalar."
+
+msgid ""
+"This program installs XeeonOS on the computer. Choose the language and press"
+" Install."
+msgstr ""
+"Este programa instala XeeonOS en el ordenador. Elige el idioma y pulsa "
+"Instalar."
+
+msgid "Welcome"
+msgstr "Bienvenido"
+
+msgid "Looking at the disks..."
+msgstr "Examinando los discos..."
+
+msgid "XeeonOS cannot be installed here"
+msgstr "XeeonOS no se puede instalar aquí"
+
+msgid "The problem below must be fixed first."
+msgstr "Primero hay que resolver el problema de abajo."
+
+msgid "Before installing"
+msgstr "Antes de instalar"
+
+msgid "XeeonOS can be installed, but read this first."
+msgstr "XeeonOS se puede instalar, pero lee esto primero."
+
+msgid "Install Anyway"
+msgstr "Instalar de todos modos"
+
+msgid "Memory"
+msgstr "Memoria"
+
+msgid "Disk health"
+msgstr "Estado de los discos"
+
+msgid "Power supply"
+msgstr "Alimentación"
+
+msgid "The computer started in UEFI mode."
+msgstr "El ordenador se inició en modo UEFI."
+
+msgid ""
+"The computer started in legacy BIOS mode: XeeonOS needs UEFI. Turn on UEFI "
+"in the firmware settings (and turn off CSM or Legacy), then start the "
+"installation medium again."
+msgstr ""
+"El ordenador se inició en modo BIOS antiguo: XeeonOS necesita UEFI. Activa "
+"UEFI en la configuración del firmware (y desactiva CSM o Legacy) y vuelve a "
+"iniciar el medio de instalación."
+
+msgid "On."
+msgstr "Activado."
+
+msgid ""
+"In setup mode: the keys of XeeonOS are enrolled at the first start, and "
+"Secure Boot turns on."
+msgstr ""
+"En modo de configuración: las claves de XeeonOS se registran en el primer "
+"inicio y Secure Boot se activa."
+
+msgid "Off. XeeonOS works without it; it can be turned on later."
+msgstr "Desactivado. XeeonOS funciona sin él; se puede activar más adelante."
+
+msgid "{gb} GB: XeeonOS needs at least 2 GB of memory."
+msgstr "{gb} GB: XeeonOS necesita al menos 2 GB de memoria."
+
+msgid "{gb} GB: XeeonOS works, but 4 GB or more are recommended."
+msgstr "{gb} GB: XeeonOS funciona, pero se recomiendan 4 GB o más."
+
+msgid "{gb} GB."
+msgstr "{gb} GB."
+
+msgid "Disks found: {n}; none reports problems."
+msgstr "Discos encontrados: {n}; ninguno informa de problemas."
+
+msgid ""
+"{disks}: reports that it is failing (SMART). Better not to install on it, "
+"and to copy its files somewhere safe."
+msgstr ""
+"{disks}: informa de que está fallando (SMART). Mejor no instalar en él y "
+"copiar sus archivos a un lugar seguro."
+
+msgid "Charger connected (battery {level}%)."
+msgstr "Cargador conectado (batería {level} %)."
+
+msgid "Battery {level}%."
+msgstr "Batería {level} %."
+
+msgid "Battery {level}%: connect the charger before installing."
+msgstr "Batería {level} %: conecta el cargador antes de instalar."
+
+msgid "EFI partition"
+msgstr "Partición EFI"
+
+msgid "Boot (kernels)"
+msgstr "Arranque (núcleos)"
+
+msgid "New partition"
+msgstr "Partición nueva"
+
+msgid "Partition"
+msgstr "Partición"
+
+msgid "Erase the whole disk {disk} and install XeeonOS"
+msgstr "Borrar todo el disco {disk} e instalar XeeonOS"
+
+msgid "Install XeeonOS in the free space of {disk}"
+msgstr "Instalar XeeonOS en el espacio libre de {disk}"
+
+msgid "Create a new EFI partition (1 GiB)"
+msgstr "Crear una partición EFI nueva (1 GiB)"
+
+msgid "Create a boot partition (1 GiB) for the kernels"
+msgstr "Crear una partición de arranque (1 GiB) para los núcleos"
+
+msgid "Use the existing EFI partition"
+msgstr "Usar la partición EFI existente"
+
+msgid "Resize {name}: {from} → {to}"
+msgstr "Cambiar el tamaño de {name}: {from} → {to}"
+
+msgid "Delete {name}, {size}"
+msgstr "Eliminar {name}, {size}"
+
+msgid "Create the partition {name}: {fs}, {size}"
+msgstr "Crear la partición {name}: {fs}, {size}"
+
+msgid "Create a new EFI partition ({size})"
+msgstr "Crear una partición EFI nueva ({size})"
+
+msgid "Create a boot partition ({size}) for the kernels"
+msgstr "Crear una partición de arranque ({size}) para los núcleos"
+
+msgid "Use {name} as the EFI partition"
+msgstr "Usar {name} como partición EFI"
+
+msgid "Create XeeonOS ({size})"
+msgstr "Crear XeeonOS ({size})"
+
+msgid "Erase a disk and install XeeonOS"
+msgstr "Borrar un disco e instalar XeeonOS"
+
+msgid "Everything on the chosen disk is erased."
+msgstr "Se borra todo el contenido del disco elegido."
+
+msgid "Install next to another system"
+msgstr "Instalar junto a otro sistema"
+
+msgid ""
+"In the free space of a disk with Windows or another Linux. The other "
+"partitions are not touched."
+msgstr ""
+"En el espacio libre de un disco con Windows u otro Linux. Las demás "
+"particiones no se tocan."
+
+msgid "Manual"
+msgstr "Manual"
+
+msgid ""
+"Resize, delete and create partitions; choose the EFI partition and the space"
+" for XeeonOS."
+msgstr ""
+"Cambiar el tamaño, eliminar y crear particiones; elegir la partición EFI y "
+"el espacio para XeeonOS."
+
+msgid "How do you want to install XeeonOS?"
+msgstr "¿Cómo quieres instalar XeeonOS?"
+
+msgid "too small: XeeonOS needs at least {size}"
+msgstr "demasiado pequeño: XeeonOS necesita al menos {size}"
+
+msgid "no GPT partition table"
+msgstr "sin tabla de particiones GPT"
+
+msgid "{free} free: XeeonOS needs {size}"
+msgstr "{free} libres: XeeonOS necesita {size}"
+
+msgid "empty"
+msgstr "vacío"
+
+msgid "1 partition"
+msgstr "1 partición"
+
+msgid "{n} partitions"
+msgstr "{n} particiones"
+
+msgid "Next"
+msgstr "Siguiente"
+
+msgid "reports that it is failing"
+msgstr "informa de que está fallando"
+
+msgid "No disk found"
+msgstr "No se ha encontrado ningún disco"
+
+msgid "XeeonOS goes into the free space of the disk"
+msgstr "XeeonOS va en el espacio libre del disco"
+
+msgid "Then you choose what to do with its partitions"
+msgstr "Después eliges qué hacer con sus particiones"
+
+msgid "Choose the Disk"
+msgstr "Elegir el disco"
+
+msgid "Ask for a password at startup"
+msgstr "Pedir una contraseña al iniciar"
+
+msgid "A stolen disk cannot be read without the password."
+msgstr "Un disco robado no se puede leer sin la contraseña."
+
+msgid ""
+"You choose the password at the first start, and get a recovery key to keep. Without a password the computer starts without asking for it.\n"
+"\n"
+"You can change it at any time, in the settings or in Recovery."
+msgstr ""
+"Eliges la contraseña en el primer inicio y recibes una clave de recuperación para guardar. Sin contraseña, el ordenador se inicia sin pedirla.\n"
+"\n"
+"Puedes cambiarlo en cualquier momento, en la configuración o en Recuperación."
+
+msgid "Disk Password"
+msgstr "Contraseña del disco"
+
+msgid "The data on the disk is always encrypted."
+msgstr "Los datos del disco están siempre cifrados."
+
+msgid "Checking the plan..."
+msgstr "Comprobando el plan..."
+
+msgid "The plan does not work"
+msgstr "El plan no funciona"
+
+msgid "Disk"
+msgstr "Disco"
+
+msgid "Mode"
+msgstr "Modo"
+
+msgid "Erase the disk"
+msgstr "Borrar el disco"
+
+msgid "Next to another system"
+msgstr "Junto a otro sistema"
+
+msgid "Password at startup"
+msgstr "Contraseña al iniciar"
+
+msgid "Yes"
+msgstr "Sí"
+
+msgid "No"
+msgstr "No"
+
+msgid "What will be done"
+msgstr "Lo que se hará"
+
+msgid "Erase and Install"
+msgstr "Borrar e instalar"
+
+msgid "Install"
+msgstr "Instalar"
+
+msgid "Everything on {disk} will be erased."
+msgstr "Se borrará todo el contenido de {disk}."
+
+msgid "The partitions to delete will be erased with everything on them."
+msgstr "Las particiones que se eliminan se borrarán con todo su contenido."
+
+msgid "It cannot be undone."
+msgstr "No se puede deshacer."
+
+msgid "To confirm, type {disk}"
+msgstr "Para confirmar, escribe {disk}"
+
+msgid "Ready to Install"
+msgstr "Listo para instalar"
+
+msgid "Downloading the system"
+msgstr "Descargando el sistema"
+
+msgid "Checking the signature and the files"
+msgstr "Comprobando la firma y los archivos"
+
+msgid "Creating the partitions"
+msgstr "Creando las particiones"
+
+msgid "Writing the system"
+msgstr "Escribiendo el sistema"
+
+msgid "Installing the boot loader"
+msgstr "Instalando el cargador de arranque"
+
+msgid "Installing XeeonOS"
+msgstr "Instalando XeeonOS"
+
+msgid "Do not turn off the computer."
+msgstr "No apagues el ordenador."
+
+msgid "Restart"
+msgstr "Reiniciar"
+
+msgid "XeeonOS is installed"
+msgstr "XeeonOS está instalado"
+
+msgid "Remove the installation medium and restart the computer."
+msgstr "Quita el medio de instalación y reinicia el ordenador."
+
+msgid "Try Again"
+msgstr "Reintentar"
+
+msgid "Save the Log to a USB Stick"
+msgstr "Guardar el registro en una memoria USB"
+
+msgid "Show the Details"
+msgstr "Mostrar los detalles"
+
+msgid "The installation did not succeed"
+msgstr "La instalación no se ha completado"
+
+msgid "Saved: {file}"
+msgstr "Guardado: {file}"
+
+msgid "The log was not saved"
+msgstr "El registro no se ha guardado"
+
+msgid "Plug in a USB stick (FAT, exFAT or NTFS) and try again."
+msgstr "Conecta una memoria USB (FAT, exFAT o NTFS) e inténtalo de nuevo."
+
+msgid "Restart the computer?"
+msgstr "¿Reiniciar el ordenador?"
+
+msgid "Power off the computer?"
+msgstr "¿Apagar el ordenador?"
+
+msgid "Power Off"
+msgstr "Apagar"
+
+msgid "Looking..."
+msgstr "Buscando..."
+
+msgid ""
+"XeeonOS is downloaded from the Internet (about 2 GB). A cable works by "
+"itself; or choose a Wi-Fi network."
+msgstr ""
+"XeeonOS se descarga de Internet (unos 2 GB). Un cable funciona solo; o elige"
+" una red Wi-Fi."
+
+msgid ""
+"A cable works by itself; or choose a Wi-Fi network. You can also do it "
+"later."
+msgstr ""
+"Un cable funciona solo; o elige una red Wi-Fi. También puedes hacerlo más "
+"tarde."
+
+msgid "Network"
+msgstr "Red"
+
+msgid "Connected to the Internet"
+msgstr "Conectado a Internet"
+
+msgid "Not connected"
+msgstr "Sin conexión"
+
+msgid "Skip"
+msgstr "Omitir"
+
+msgid "Password"
+msgstr "Contraseña"
+
+msgid "The password of the Wi-Fi network:"
+msgstr "La contraseña de la red Wi-Fi:"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Connect"
+msgstr "Conectar"
+
+msgid "Connecting to {name}..."
+msgstr "Conectando a {name}..."
+
+msgid "Could not connect"
+msgstr "No se ha podido conectar"
+
+msgid "New"
+msgstr "Nueva"
+
+msgid "Resize"
+msgstr "Cambiar tamaño"
+
+msgid "Delete"
+msgstr "Eliminar"
+
+msgid "Undo Changes"
+msgstr "Deshacer los cambios"
+
+msgid "Partitions"
+msgstr "Particiones"
+
+msgid "Free space"
+msgstr "Espacio libre"
+
+msgid "to delete"
+msgstr "se eliminará"
+
+msgid "Ready"
+msgstr "Listo"
+
+msgid "nothing is written before the summary."
+msgstr "no se escribe nada antes del resumen."
+
+msgid "Almost ready"
+msgstr "Casi listo"
+
+msgid ""
+"A boot partition (1 GiB) is added by itself: the EFI partition is too small "
+"for the kernels."
+msgstr ""
+"Se añade sola una partición de arranque (1 GiB): la partición EFI es "
+"demasiado pequeña para los núcleos."
+
+msgid "system (two copies) + encrypted user data"
+msgstr "sistema (dos copias) + datos de usuario cifrados"
+
+msgid "from the space for XeeonOS"
+msgstr "del espacio para XeeonOS"
+
+msgid "the EFI partition is too small for the kernels"
+msgstr "la partición EFI es demasiado pequeña para los núcleos"
+
+msgid "{size} used"
+msgstr "{size} en uso"
+
+msgid "To delete"
+msgstr "Para eliminar"
+
+msgid "Restore"
+msgstr "Restaurar"
+
+msgid "Remove"
+msgstr "Quitar"
+
+msgid "Automatic"
+msgstr "Automático"
+
+msgid "Size…"
+msgstr "Tamaño…"
+
+msgid "Use for XeeonOS"
+msgstr "Usar para XeeonOS"
+
+msgid "Create…"
+msgstr "Crear…"
+
+msgid "Resized"
+msgstr "Cambiada de tamaño"
+
+msgid "Leave as Is"
+msgstr "Dejar como está"
+
+msgid "EFI"
+msgstr "EFI"
+
+msgid "Choose the EFI partition (or create a new one)."
+msgstr "Elige la partición EFI (o crea una nueva)."
+
+msgid ""
+"Choose the space for XeeonOS: a free area, or a partition to give to "
+"XeeonOS."
+msgstr ""
+"Elige el espacio para XeeonOS: una zona libre o una partición para dar a "
+"XeeonOS."
+
+msgid "XeeonOS needs at least {min}; the space chosen is {size}."
+msgstr "XeeonOS necesita al menos {min}; el espacio elegido es de {size}."
+
+msgid ""
+"{size} would stay free: give it to XeeonOS or create a partition there "
+"(XeeonOS takes all the free space at its first start)."
+msgstr ""
+"Quedarían libres {size}: dáselos a XeeonOS o crea ahí una partición (XeeonOS"
+" ocupa todo el espacio libre en su primer inicio)."
+
+msgid "The space for XeeonOS is not free space."
+msgstr "El espacio para XeeonOS no es espacio libre."
+
+msgid "{name} cannot be smaller than {min}: its files need the space."
+msgstr ""
+"{name} no puede ser más pequeña que {min}: sus archivos necesitan el "
+"espacio."
+
+msgid ""
+"{name} belongs to another system of a kind XeeonOS uses for itself: delete "
+"it, or XeeonOS would take it for its own."
+msgstr ""
+"{name} pertenece a otro sistema de un tipo que XeeonOS usa para sí mismo: "
+"elimínala, o XeeonOS la tomaría como propia."
+
+msgid ""
+"The disk has an old MBR partition table: the partition editor works only on "
+"GPT disks."
+msgstr ""
+"El disco tiene una tabla de particiones MBR antigua: el editor de "
+"particiones solo funciona con discos GPT."
+
+msgid ""
+"{name}: {size} now, at least {min} (its files need the space). The space "
+"freed comes after it."
+msgstr ""
+"{name}: {size} ahora, al menos {min} (sus archivos necesitan el espacio). El"
+" espacio liberado queda detrás."
+
+msgid "New size"
+msgstr "Tamaño nuevo"
+
+msgid "ext4 (Linux)"
+msgstr "ext4 (Linux)"
+
+msgid "NTFS (Windows)"
+msgstr "NTFS (Windows)"
+
+msgid "exFAT (every system)"
+msgstr "exFAT (todos los sistemas)"
+
+msgid "FAT32 (every system)"
+msgstr "FAT32 (todos los sistemas)"
+
+msgid "File system"
+msgstr "Sistema de archivos"
+
+msgid "Name"
+msgstr "Nombre"
+
+msgid "Size"
+msgstr "Tamaño"
+
+msgid "New Partition"
+msgstr "Partición nueva"
+
+msgid "In the free space."
+msgstr "En el espacio libre."
+
+msgid "Create"
+msgstr "Crear"
+
+msgid ""
+"At least {min}. What stays free must then get a partition: XeeonOS takes all"
+" the free space at its first start."
+msgstr ""
+"Al menos {min}. Lo que quede libre debe recibir luego una partición: XeeonOS"
+" ocupa todo el espacio libre en su primer inicio."
+
+msgid "OK"
+msgstr "Aceptar"
+
+msgid "Starting..."
+msgstr "Iniciando..."
+
+msgid "Administrator"
+msgstr "Administrador"
+
+msgid "Wrong password. Try again."
+msgstr "Contraseña incorrecta. Inténtalo de nuevo."
+
+msgid "Unlock"
+msgstr "Desbloquear"
+
+msgid "Recovery needs the password of an administrator of this computer."
+msgstr ""
+"Recuperación necesita la contraseña de un administrador de este ordenador."
+
+msgid ""
+"Recovery needs the password of {user}, an administrator of this computer."
+msgstr ""
+"Recuperación necesita la contraseña de {user}, un administrador de este "
+"ordenador."
+
+msgid "Reinstall XeeonOS"
+msgstr "Reinstalar XeeonOS"
+
+msgid ""
+"Download the newest version of the channel. Users, files and settings stay."
+msgstr ""
+"Descargar la versión más reciente del canal. Los usuarios, archivos y "
+"ajustes se conservan."
+
+msgid "Go Back to the Previous Version"
+msgstr "Volver a la versión anterior"
+
+msgid "There is no previous version on this disk"
+msgstr "No hay ninguna versión anterior en este disco"
+
+msgid "Restore Data from a Snapshot"
+msgstr "Restaurar los datos de una instantánea"
+
+msgid "Settings and files as they were before an update"
+msgstr "Ajustes y archivos como estaban antes de una actualización"
+
+msgid "Connected"
+msgstr "Conectado"
+
+msgid "On · unlocked by the TPM"
+msgstr "Activada · desbloqueada por el TPM"
+
+msgid "On"
+msgstr "Activada"
+
+msgid "Off"
+msgstr "Desactivada"
+
+msgid "Terminal"
+msgstr "Terminal"
+
+msgid "Needs the password of an administrator"
+msgstr "Necesita la contraseña de un administrador"
+
+msgid "Install XeeonOS on Another Disk"
+msgstr "Instalar XeeonOS en otro disco"
+
+msgid "As from the installation medium"
+msgstr "Como desde el medio de instalación"
+
+msgid "Erase Everything and Start Again"
+msgstr "Borrar todo y empezar de nuevo"
+
+msgid ""
+"Users, files and settings are erased; the first-boot setup starts again"
+msgstr ""
+"Se borran los usuarios, archivos y ajustes; la configuración del primer "
+"inicio empieza de nuevo"
+
+msgid "XeeonOS {version} · What do you want to do?"
+msgstr "XeeonOS {version} · ¿Qué quieres hacer?"
+
+msgid "Done"
+msgstr "Hecho"
+
+msgid "It did not work"
+msgstr "No ha funcionado"
+
+msgid "Back to Recovery"
+msgstr "Volver a Recuperación"
+
+msgid "No network"
+msgstr "Sin red"
+
+msgid ""
+"Reinstalling downloads XeeonOS: connect to the Internet first (Network)."
+msgstr ""
+"La reinstalación descarga XeeonOS: conéctate primero a Internet (Red)."
+
+msgid "Reinstall XeeonOS?"
+msgstr "¿Reinstalar XeeonOS?"
+
+msgid ""
+"The newest version of XeeonOS is downloaded and installed next to this one. "
+"Users, files and settings stay."
+msgstr ""
+"La versión más reciente de XeeonOS se descarga e instala junto a esta. Los "
+"usuarios, archivos y ajustes se conservan."
+
+msgid "Reinstall"
+msgstr "Reinstalar"
+
+msgid "Reinstalling XeeonOS"
+msgstr "Reinstalando XeeonOS"
+
+msgid "Restart to start the new version."
+msgstr "Reinicia para usar la nueva versión."
+
+msgid "Go back to XeeonOS {version}?"
+msgstr "¿Volver a XeeonOS {version}?"
+
+msgid ""
+"The computer starts the previous version from now on. Your data is not "
+"changed."
+msgstr ""
+"A partir de ahora el ordenador inicia la versión anterior. Tus datos no "
+"cambian."
+
+msgid "Go Back"
+msgstr "Volver"
+
+msgid "Going Back"
+msgstr "Volviendo"
+
+msgid "Restart to start the previous version."
+msgstr "Reinicia para usar la versión anterior."
+
+msgid "Restore and Restart"
+msgstr "Restaurar y reiniciar"
+
+msgid "No snapshots yet: one is taken before every update."
+msgstr "Aún no hay instantáneas: se toma una antes de cada actualización."
+
+msgid ""
+"The data as it is now is saved as a snapshot before restoring: you can go "
+"back."
+msgstr ""
+"Los datos actuales se guardan en una instantánea antes de restaurar: puedes "
+"volver atrás."
+
+msgid "Restore Data"
+msgstr "Restaurar los datos"
+
+msgid ""
+"Choose a snapshot. Settings and files go back to that moment; the system "
+"(/usr) does not change."
+msgstr ""
+"Elige una instantánea. Los ajustes y archivos vuelven a ese momento; el "
+"sistema (/usr) no cambia."
+
+msgid "Restoring Data"
+msgstr "Restaurando los datos"
+
+msgid "Restart to use the restored data."
+msgstr "Reinicia para usar los datos restaurados."
+
+msgid "Unlock with the security chip (TPM)"
+msgstr "Desbloquear con el chip de seguridad (TPM)"
+
+msgid ""
+"Only with Secure Boot on: the password is needed only if something changes."
+msgstr ""
+"Solo con Secure Boot activado: la contraseña solo hace falta si algo cambia."
+
+msgid "The new disk password:"
+msgstr "La nueva contraseña del disco:"
+
+msgid "The current disk password (or the recovery key):"
+msgstr "La contraseña actual del disco (o la clave de recuperación):"
+
+msgid "Recovery Key"
+msgstr "Clave de recuperación"
+
+msgid ""
+"If you forget the disk password, this key is the only way to read your data."
+msgstr ""
+"Si olvidas la contraseña del disco, esta clave es la única forma de leer tus"
+" datos."
+
+msgid "It is shown only now."
+msgstr "Solo se muestra ahora."
+
+msgid "TPM"
+msgstr "TPM"
+
+msgid "Repeat the password"
+msgstr "Repetir la contraseña"
+
+msgid "There is no administrator on this computer."
+msgstr "No hay ningún administrador en este ordenador."
+
+msgid ""
+"The terminal asks for the password of the administrator. In it, sudo -i "
+"gives root rights."
+msgstr ""
+"El terminal pide la contraseña del administrador. En él, sudo -i da derechos"
+" de root."
+
+msgid "Open the Terminal"
+msgstr "Abrir el terminal"
+
+#. Translators: the word typed to confirm erasing everything.
+msgid "ERASE"
+msgstr "BORRAR"
+
+msgid "Users, files, settings and applications are erased."
+msgstr "Se borran los usuarios, archivos, ajustes y aplicaciones."
+
+msgid ""
+"At the restart the computer is as just installed and the first-boot setup "
+"starts. The XeeonOS system stays."
+msgstr ""
+"Al reiniciar, el ordenador queda como recién instalado y empieza la "
+"configuración del primer inicio. El sistema XeeonOS se conserva."
+
+msgid "To confirm, type {word}"
+msgstr "Para confirmar, escribe {word}"
+
+msgid "Erase and Restart"
+msgstr "Borrar y reiniciar"
+
+msgid "Setting up XeeonOS..."
+msgstr "Configurando XeeonOS..."
+
+msgid "Welcome to XeeonOS"
+msgstr "Bienvenido a XeeonOS"
+
+msgid "Choose your language"
+msgstr "Elige tu idioma"
+
+msgid "Choose the keyboard layout"
+msgstr "Elige la distribución del teclado"
+
+msgid "Search for a city"
+msgstr "Buscar una ciudad"
+
+msgid "Time zone"
+msgstr "Zona horaria"
+
+msgid "Time Zone"
+msgstr "Zona horaria"
+
+msgid "The clock follows it"
+msgstr "El reloj la sigue"
+
+msgid "Install the default applications"
+msgstr "Instalar las aplicaciones predeterminadas"
+
+msgid "Any of them can be removed later, and others added, with Software."
+msgstr ""
+"Cualquiera de ellas se puede quitar más tarde, y añadir otras, con Software."
+
+msgid ""
+"Web browser, mail, text editor, image and document viewers, calculator, "
+"videos, camera, calendar, contacts and a few more, from Flathub. They are "
+"downloaded in the background as soon as there is a network connection."
+msgstr ""
+"Navegador web, correo, editor de texto, visores de imágenes y documentos, "
+"calculadora, vídeos, cámara, calendario, contactos y algunas más, desde "
+"Flathub. Se descargan en segundo plano en cuanto hay conexión de red."
+
+msgid "Applications"
+msgstr "Aplicaciones"
+
+msgid "Full name"
+msgstr "Nombre completo"
+
+msgid "User name"
+msgstr "Nombre de usuario"
+
+msgid "Computer name"
+msgstr "Nombre del ordenador"
+
+msgid "Can install updates and change the system settings (sudo)."
+msgstr ""
+"Puede instalar actualizaciones y cambiar los ajustes del sistema (sudo)."
+
+msgid "Your Account"
+msgstr "Tu cuenta"
+
+msgid "With this account you log in to the computer."
+msgstr "Con esta cuenta inicias sesión en el ordenador."
+
+msgid ""
+"A user name starts with a lowercase letter and has lowercase letters, "
+"digits, '-' and '_' only."
+msgstr ""
+"Un nombre de usuario empieza por una letra minúscula y solo tiene "
+"minúsculas, dígitos, '-' y '_'."
+
+msgid "A computer name has letters, digits and '-' only."
+msgstr "Un nombre de ordenador solo tiene letras, dígitos y '-'."
+
+msgid "The passwords do not match."
+msgstr "Las contraseñas no coinciden."
+
+msgid "Use the account password"
+msgstr "Usar la contraseña de la cuenta"
+
+msgid "One password less to remember"
+msgstr "Una contraseña menos que recordar"
+
+msgid "Use another password"
+msgstr "Usar otra contraseña"
+
+msgid "Disk password"
+msgstr "Contraseña del disco"
+
+msgid "At the start it is typed with the keyboard layout of the system."
+msgstr "Al iniciar se escribe con la distribución de teclado del sistema."
+
+msgid ""
+"You chose to ask for a password at every start. Without it, the disk cannot "
+"be read."
+msgstr ""
+"Elegiste pedir una contraseña en cada inicio. Sin ella, el disco no se puede"
+" leer."
+
+msgid "The setup did not succeed"
+msgstr "La configuración no se ha completado"
+
+msgid "I saved the key in a safe place"
+msgstr "He guardado la clave en un lugar seguro"
+
+msgid ""
+"If you forget the disk password, this key is the only way to read your data."
+" Write it down or take a photo, and keep it somewhere safe."
+msgstr ""
+"Si olvidas la contraseña del disco, esta clave es la única forma de leer tus"
+" datos. Apúntala o hazle una foto, y guárdala en un lugar seguro."
+
+msgid "Start Using XeeonOS"
+msgstr "Empezar a usar XeeonOS"
+
+msgid "All Done"
+msgstr "Todo listo"
+
+msgid ""
+"XeeonOS is set up. The default applications are downloaded in the "
+"background."
+msgstr ""
+"XeeonOS está configurado. Las aplicaciones predeterminadas se descargan en "
+"segundo plano."
+
+msgid "XeeonOS is set up."
+msgstr "XeeonOS está configurado."
+
+msgid "Step {i} of {n}"
+msgstr "Paso {i} de {n}"
+
+msgid "Use the Text Version"
+msgstr "Usar la versión de texto"
+
+msgid "Power"
+msgstr "Energía"
+
+msgid "Accessibility"
+msgstr "Accesibilidad"
+
+msgid "Large Text"
+msgstr "Texto grande"
+
+msgid "High Contrast"
+msgstr "Alto contraste"
+
+msgid "Setup"
+msgstr "Configuración"
+
+msgid "XeeonOS Recovery"
+msgstr "Recuperación de XeeonOS"
+
+msgid "Something went wrong."
+msgstr "Algo ha salido mal."
+
+#. Translators: the decimal separator, "." in English.
+msgid "decimal-separator"
+msgstr ","

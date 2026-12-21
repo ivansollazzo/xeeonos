@@ -1,0 +1,14 @@
+#!/bin/bash
+# The boot screen's message when a new version did not start correctly
+# (xeeonos-boot-failed.service), in the language of the system.
+lang=$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tr -d '"' | tail -n 1)
+case ${lang%%[_.@]*} in
+    it) text="Questa versione di XeeonOS non si è avviata correttamente. Riavvio…" ;;
+    de) text="Diese Version von XeeonOS ist nicht richtig gestartet. Neustart…" ;;
+    fr) text="Cette version de XeeonOS n'a pas démarré correctement. Redémarrage…" ;;
+    es) text="Esta versión de XeeonOS no se ha iniciado correctamente. Reiniciando…" ;;
+    pt) text="Esta versão do XeeonOS não iniciou corretamente. Reiniciando…" ;;
+    *) text="This version of XeeonOS did not start correctly. Restarting…" ;;
+esac
+echo "$text"
+plymouth display-message --text="$text"

@@ -1,6 +1,7 @@
 //! `xctl extensions install <file>`: an extension image made by someone else (not verified).
 
 use super::*;
+use xctl_core::i18n::tr;
 
 /// `xctl extensions install <file> [--yes]`: an extension image from a file. Nobody
 /// signed it and XeeonOS cannot check it: say so and ask first.
@@ -56,8 +57,10 @@ pub(super) fn install(args: &[String]) -> Result<()> {
             ));
         }
         if !crate::ui::yes_no(
-            "Extension from a file",
-            &format!("{warning}\n\nInstall {name}?"),
+            &tr("Extension from a file"),
+            &tr("{warning}\n\nInstall {name}?")
+                .replace("{warning}", &warning.to_string())
+                .replace("{name}", &name.to_string()),
             true,
         )? {
             println!("Nothing changed.");

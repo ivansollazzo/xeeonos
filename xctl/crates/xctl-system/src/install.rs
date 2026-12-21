@@ -48,6 +48,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use xctl_core::i18n::tr;
 
 use disks::{Disk, ESP_TYPE, XBOOTLDR_TYPE, human};
 use plan::{ESP_NEEDS_BYTES, MIN_BYTES, Mode, NewBoot, Plan};
@@ -225,12 +226,14 @@ pub fn run_install(args: &[String]) -> Result<()> {
                 return Err(err("stopped; nothing was changed"));
             };
             p.encrypt = ui::yes_no(
-                "Disk password",
-                "The data on the disk is always encrypted. Should a password be asked \
+                &tr("Disk password"),
+                &tr(
+                    "The data on the disk is always encrypted. Should a password be asked \
                  every time the computer starts?\n\n- Yes: a stolen disk cannot be read \
                  without the password. You choose it at the first start, and get a \
                  recovery key.\n- No: the computer starts without it.\n\nIt can be \
                  changed at any time (xctl encryption, or Recovery).",
+                ),
                 false,
             )?;
             p.language = Some(language);
@@ -275,8 +278,8 @@ pub fn run_install(args: &[String]) -> Result<()> {
             if ui::interactive()
                 && std::env::var_os("XCTL_STATUS").is_none()
                 && ui::yes_no(
-                    "XeeonOS is installed",
-                    &format!("{done}\n\nRestart now?"),
+                    &tr("XeeonOS is installed"),
+                    &tr("{done}\n\nRestart now?").replace("{done}", &done.to_string()),
                     false,
                 )?
             {
@@ -552,9 +555,12 @@ fn show_checks() -> Result<bool> {
     if !errors.is_empty() {
         let text: Vec<String> = errors
             .iter()
-            .map(|c| format!("{}: {}", c.title, c.text))
+            .map(|c| {
+                let (title, text) = checks::shown(c);
+                format!("{title}: {text}")
+            })
             .collect();
-        ui::message("XeeonOS cannot be installed here", &text.join("\n\n"))?;
+        ui::message(&tr("XeeonOS cannot be installed here"), &text.join("\n\n"))?;
         return Ok(false);
     }
     if warnings.is_empty() {
@@ -562,11 +568,14 @@ fn show_checks() -> Result<bool> {
     }
     let text: Vec<String> = warnings
         .iter()
-        .map(|c| format!("- {}: {}", c.title, c.text))
+        .map(|c| {
+            let (title, text) = checks::shown(c);
+            format!("- {title}: {text}")
+        })
         .collect();
     ui::yes_no(
-        "Before installing",
-        &format!("{}\n\nInstall anyway?", text.join("\n")),
+        &tr("Before installing"),
+        &tr("{problems}\n\nInstall anyway?").replace("{problems}", &text.join("\n").to_string()),
         false,
     )
 }
@@ -646,12 +655,17 @@ fn wait_for_network() -> Result<()> {
         crate::util::online(60);
         return Ok(());
     }
-    ui::working("Installing XeeonOS", "Connecting to the network...");
+    ui::working(
+        &tr("Installing XeeonOS"),
+        &tr("Connecting to the network..."),
+    );
     while !crate::util::online(15) {
         let set_up = ui::yes_no(
-            "Network",
-            "This installation medium downloads XeeonOS (about 2 GB): it needs a \
+            &tr("Network"),
+            &tr(
+                "This installation medium downloads XeeonOS (about 2 GB): it needs a \
              connection to the Internet, and there is none.\n\nSet up the network now?",
+            ),
             false,
         )?;
         if !set_up {

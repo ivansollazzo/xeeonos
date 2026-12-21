@@ -4,10 +4,14 @@
 //!
 //! Each function shows one window and returns the answer; `None` means the
 //! user chose "Back"/"Cancel" (or pressed Esc).
+//!
+//! The callers give their texts already translated (`i18n::tr`); the
+//! buttons are translated here.
 
 use std::io::IsTerminal;
 use std::process::{Command, Stdio};
 
+use crate::i18n::tr;
 use crate::util::{Result, err};
 
 /// newt colors: white on black, the selection in reverse (black on white),
@@ -88,11 +92,12 @@ pub fn menu(
     items: &[(String, String)],
     default: Option<&str>,
 ) -> Result<Option<String>> {
+    let (ok, back) = (tr("Continue"), tr("Back"));
     let mut args = vec!["--title", title, "--notags"];
     if let Some(d) = default {
         args.extend(["--default-item", d]);
     }
-    args.extend(["--ok-button", "Continue", "--cancel-button", "Back"]);
+    args.extend(["--ok-button", &ok, "--cancel-button", &back]);
     args.extend(["--menu", text, HEIGHT, WIDTH, LIST_HEIGHT]);
     for (tag, desc) in items {
         args.push(tag);
@@ -104,13 +109,14 @@ pub fn menu(
 /// A line of text, pre-filled with `init`.
 pub fn input(title: &str, text: &str, init: &str) -> Result<Option<String>> {
     let h = height(text, 8);
+    let (ok, back) = (tr("Continue"), tr("Back"));
     whiptail(&[
         "--title",
         title,
         "--ok-button",
-        "Continue",
+        &ok,
         "--cancel-button",
-        "Back",
+        &back,
         "--inputbox",
         text,
         &h,
@@ -121,13 +127,14 @@ pub fn input(title: &str, text: &str, init: &str) -> Result<Option<String>> {
 
 /// A secret: what is typed is not shown.
 pub fn password(title: &str, text: &str) -> Result<Option<String>> {
+    let (ok, back) = (tr("Continue"), tr("Back"));
     whiptail(&[
         "--title",
         title,
         "--ok-button",
-        "Continue",
+        &ok,
         "--cancel-button",
-        "Back",
+        &back,
         "--passwordbox",
         text,
         "12",
@@ -138,7 +145,8 @@ pub fn password(title: &str, text: &str) -> Result<Option<String>> {
 /// A yes/no question. With `default_no`, "No" is selected first (for
 /// questions where "Yes" cannot be undone).
 pub fn yes_no(title: &str, text: &str, default_no: bool) -> Result<bool> {
-    let mut args = vec!["--title", title];
+    let (yes, no) = (tr("Yes"), tr("No"));
+    let mut args = vec!["--title", title, "--yes-button", &yes, "--no-button", &no];
     if default_no {
         args.push("--defaultno");
     }
@@ -149,7 +157,17 @@ pub fn yes_no(title: &str, text: &str, default_no: bool) -> Result<bool> {
 
 /// A message with an OK button.
 pub fn message(title: &str, text: &str) -> Result<()> {
-    whiptail(&["--title", title, "--msgbox", text, &height(text, 7), WIDTH])?;
+    let ok = tr("OK");
+    whiptail(&[
+        "--title",
+        title,
+        "--ok-button",
+        &ok,
+        "--msgbox",
+        text,
+        &height(text, 7),
+        WIDTH,
+    ])?;
     Ok(())
 }
 

@@ -22,6 +22,7 @@
 //! input (the graphical Recovery asks it itself).
 
 use std::process::Command;
+use xctl_core::i18n::tr;
 
 use serde_json::{Value, json};
 
@@ -113,10 +114,12 @@ fn restart_into_recovery(yes: bool) -> Result<()> {
     }
     if !yes
         && !ui::yes_no(
-            "Recovery",
-            "Restart into Recovery now?\n\nRecovery can reinstall XeeonOS, go back to the \
+            &tr("Recovery"),
+            &tr(
+                "Restart into Recovery now?\n\nRecovery can reinstall XeeonOS, go back to the \
              previous version, change the network settings, open a shell or erase \
              everything.",
+            ),
             true,
         )?
     {
@@ -205,15 +208,18 @@ fn menu() -> Result<()> {
     let mut last: Option<String> = None;
     loop {
         let chosen = ui::menu(
-            "Recovery",
-            "What do you want to do?",
+            &tr("Recovery"),
+            &tr("What do you want to do?"),
             &items,
             last.as_deref(),
         )?;
         // "Back" has nowhere to go: the menu is the whole of Recovery.
         let Some(name) = chosen else { continue };
         if let Err(e) = perform(&name, false, unlocked.as_deref()) {
-            ui::message("Recovery", &format!("It did not work:\n\n{e}"))?;
+            ui::message(
+                &tr("Recovery"),
+                &tr("It did not work:\n\n{error}").replace("{error}", &e.to_string()),
+            )?;
         }
         last = Some(name);
     }
@@ -229,7 +235,7 @@ fn unlock() -> Result<Option<String>> {
     }
     let mut items: Vec<(String, String)> =
         accounts.iter().map(|a| (a.clone(), a.clone())).collect();
-    items.push(("-restart".into(), "Restart the computer".into()));
+    items.push(("-restart".into(), tr("Restart the computer")));
     let mut last: Option<String> = None;
     loop {
         let text = "Recovery needs the password of an administrator of this computer. \
@@ -237,7 +243,7 @@ fn unlock() -> Result<Option<String>> {
         let user = if accounts.len() == 1 {
             accounts[0].clone()
         } else {
-            match ui::menu("Recovery", text, &items, last.as_deref())? {
+            match ui::menu(&tr("Recovery"), text, &items, last.as_deref())? {
                 Some(u) if u == "-restart" => {
                     reboot()?;
                     continue;
@@ -248,11 +254,14 @@ fn unlock() -> Result<Option<String>> {
         };
         last = Some(user.clone());
         let Some(password) = ui::password(
-            "Recovery",
-            &format!("The password of {user}, an administrator of this computer:"),
+            &tr("Recovery"),
+            &tr("The password of {user}, an administrator of this computer:")
+                .replace("{user}", &user.to_string()),
         )?
         else {
-            if accounts.len() == 1 && ui::yes_no("Recovery", "Restart the computer?", true)? {
+            if accounts.len() == 1
+                && ui::yes_no(&tr("Recovery"), &tr("Restart the computer?"), true)?
+            {
                 reboot()?;
             }
             continue;
@@ -260,7 +269,7 @@ fn unlock() -> Result<Option<String>> {
         if check_password(&user, &password) {
             return Ok(Some(user));
         }
-        ui::message("Recovery", "Wrong password. Try again.")?;
+        ui::message(&tr("Recovery"), &tr("Wrong password. Try again."))?;
     }
 }
 
@@ -294,10 +303,12 @@ fn perform(action: &str, yes: bool, unlocked: Option<&str>) -> Result<()> {
 fn reinstall(yes: bool) -> Result<()> {
     if !yes
         && !ui::yes_no(
-            "Reinstall XeeonOS",
-            "The system files of this version are sealed and intact.\n\nDownload the \
+            &tr("Reinstall XeeonOS"),
+            &tr(
+                "The system files of this version are sealed and intact.\n\nDownload the \
              newest version of XeeonOS and install it? Users, files and settings stay. \
              This needs the network.",
+            ),
             false,
         )?
     {
@@ -317,8 +328,8 @@ fn shell(unlocked: Option<&str>) -> Result<()> {
         return run("su", &["--login", user]);
     }
     let Some(user) = ui::input(
-        "Shell",
-        "The name of an administrator (you will be asked for the password):",
+        &tr("Shell"),
+        &tr("The name of an administrator (you will be asked for the password):"),
         "",
     )?
     else {
@@ -348,23 +359,24 @@ fn shell(unlocked: Option<&str>) -> Result<()> {
 fn erase(yes: bool) -> Result<()> {
     if !yes {
         let answer = ui::input(
-            "Erase everything",
-            &format!(
+            &tr("Erase everything"),
+            &tr(
                 "This erases all users, settings and files on this computer. The \
                  computer then starts again with the first-boot setup.\n\nType \
-                 {ERASE_WORD} to confirm:"
-            ),
+                 {word} to confirm:",
+            )
+            .replace("{word}", ERASE_WORD),
             "",
         )?;
         if answer.as_deref() != Some(ERASE_WORD) {
-            ui::message("Erase everything", "Nothing changed.")?;
+            ui::message(&tr("Erase everything"), &tr("Nothing changed."))?;
             return Ok(());
         }
     }
     run("/usr/lib/systemd/systemd-factory-reset", &["request"])?;
     ui::working(
-        "Erase everything",
-        "All data will be erased at the restart.",
+        &tr("Erase everything"),
+        &tr("All data will be erased at the restart."),
     );
     reboot()
 }
@@ -486,8 +498,8 @@ fn offer_reboot(yes: bool) -> Result<()> {
         return Ok(());
     }
     if ui::yes_no(
-        "Restart",
-        "Done. Restart now to start the new version?",
+        &tr("Restart"),
+        &tr("Done. Restart now to start the new version?"),
         false,
     )? {
         reboot()

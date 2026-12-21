@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use super::disks::{self, GIB};
 use crate::secureboot;
+use xctl_core::i18n::tr;
 
 /// Below this, XeeonOS is not installed; below RAM_WARN it works, slowly.
 const RAM_MIN: u64 = 2 * GIB;
@@ -59,6 +60,49 @@ pub fn to_json(list: &[Check]) -> Value {
             }))
             .collect::<Vec<_>>()
     )
+}
+
+/// A check's title and text for the dialog windows, in the language of the
+/// moment: the texts of the graphical installer (`key` and `values`), else
+/// xctl's English. (The JSON stays in English: the graphical installer
+/// translates it itself.)
+pub fn shown(c: &Check) -> (String, String) {
+    let title = match c.id {
+        "memory" => tr("Memory"),
+        "disks" => tr("Disk health"),
+        "power" => tr("Power supply"),
+        _ => c.title.to_string(),
+    };
+    let text = match c.key {
+        "uefi-ok" => tr("The computer started in UEFI mode."),
+        "uefi-error" => tr(
+            "The computer started in legacy BIOS mode: XeeonOS needs UEFI. Turn on UEFI in the firmware settings (and turn off CSM or Legacy), then start the installation medium again.",
+        ),
+        "secureboot-on" => tr("On."),
+        "secureboot-setup" => tr(
+            "In setup mode: the keys of XeeonOS are enrolled at the first start, and Secure Boot turns on.",
+        ),
+        "secureboot-off" => tr("Off. XeeonOS works without it; it can be turned on later."),
+        "memory-error" => tr("{gb} GB: XeeonOS needs at least 2 GB of memory."),
+        "memory-warning" => tr("{gb} GB: XeeonOS works, but 4 GB or more are recommended."),
+        "memory-ok" => tr("{gb} GB."),
+        "disks-ok" => tr("Disks found: {n}; none reports problems."),
+        "disks-warning" => tr(
+            "{disks}: reports that it is failing (SMART). Better not to install on it, and to copy its files somewhere safe.",
+        ),
+        "power-mains" => tr("Charger connected (battery {level}%)."),
+        "power-ok" => tr("Battery {level}%."),
+        "power-warning" => tr("Battery {level}%: connect the charger before installing."),
+        _ => return (title, c.text.clone()),
+    };
+    let value = |k: &str| match &c.values[k] {
+        Value::String(s) => s.clone(),
+        other => other.to_string(),
+    };
+    let text = ["gb", "n", "disks", "level"]
+        .iter()
+        .fold(text, |t, k| t.replace(&format!("{{{k}}}"), &value(k)));
+    (title, text)
 }
 
 fn uefi() -> Check {

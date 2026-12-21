@@ -33,6 +33,7 @@
 
 use std::io::{BufRead, Write};
 use std::process::{Command, Stdio};
+use xctl_core::i18n::tr;
 
 use serde_json::Value;
 
@@ -64,8 +65,8 @@ pub fn run_encryption(args: &[String]) -> Result<()> {
                 let password = match from_stdin {
                     true => read_stdin_line()?,
                     false => match ui::password(
-                        "Disk password",
-                        "The current disk password (or the recovery key):",
+                        &tr("Disk password"),
+                        &tr("The current disk password (or the recovery key):"),
                     )? {
                         Some(p) => p,
                         None => return Ok(()),
@@ -119,8 +120,8 @@ pub fn run_encryption(args: &[String]) -> Result<()> {
             let password = match from_stdin {
                 true => read_stdin_line()?,
                 false => match ui::password(
-                    "Disk password",
-                    "The current disk password (or the recovery key):",
+                    &tr("Disk password"),
+                    &tr("The current disk password (or the recovery key):"),
                 )? {
                     Some(p) => p,
                     None => return Ok(()),
@@ -141,37 +142,38 @@ pub fn screen() -> Result<()> {
     let items: Vec<(String, String)> = if on {
         let mut items = vec![(
             "off".into(),
-            "Turn the disk password off (the computer starts without it)".into(),
+            tr("Turn the disk password off (the computer starts without it)"),
         )];
         if tpm {
             items.push((
                 "tpm-off".into(),
-                "Stop opening the disk with the TPM (ask the password)".into(),
+                tr("Stop opening the disk with the TPM (ask the password)"),
             ));
         } else {
             items.push((
                 "tpm-on".into(),
-                "Open the disk with the TPM on this computer (needs Secure Boot)".into(),
+                tr("Open the disk with the TPM on this computer (needs Secure Boot)"),
             ));
         }
         items
     } else {
         vec![
-            ("on".into(), "Turn on a disk password (instant)".into()),
+            ("on".into(), tr("Turn on a disk password (instant)")),
             (
                 "reencrypt".into(),
-                "Turn on a disk password and re-encrypt everything (slow)".into(),
+                tr("Turn on a disk password and re-encrypt everything (slow)"),
             ),
         ]
     };
     let state = match (on, tpm) {
-        (true, true) => "on, opened by the TPM on this computer",
-        (true, false) => "on: a password is asked at every start",
-        _ => "off: the disk opens without a password",
+        (true, true) => tr("on, opened by the TPM on this computer"),
+        (true, false) => tr("on: a password is asked at every start"),
+        _ => tr("off: the disk opens without a password"),
     };
     let Some(choice) = ui::menu(
-        "Disk encryption",
-        &format!("The data on this disk is encrypted. Disk password: {state}."),
+        &tr("Disk encryption"),
+        &tr("The data on this disk is encrypted. Disk password: {state}.")
+            .replace("{state}", &state),
         &items,
         None,
     )?
@@ -181,40 +183,45 @@ pub fn screen() -> Result<()> {
     if choice == "tpm-off" {
         tpm_off()?;
         return ui::message(
-            "Disk encryption",
-            "Done: the disk password is asked at every start.",
+            &tr("Disk encryption"),
+            &tr("Done: the disk password is asked at every start."),
         );
     }
     if choice == "tpm-on" {
         let Some(password) = ui::password(
-            "Disk password",
-            "The current disk password (or the recovery key):",
+            &tr("Disk password"),
+            &tr("The current disk password (or the recovery key):"),
         )?
         else {
             return Ok(());
         };
         tpm_on(&password)?;
-        return ui::message("Disk encryption", TPM_ON_TEXT);
+        return ui::message(&tr("Disk encryption"), &tr(TPM_ON_TEXT));
     }
     if choice == "off" {
         let Some(password) = ui::password(
-            "Disk password",
-            "The current disk password (or the recovery key):",
+            &tr("Disk password"),
+            &tr("The current disk password (or the recovery key):"),
         )?
         else {
             return Ok(());
         };
         turn_off(&password)?;
-        return ui::message("Disk encryption", "Done: no disk password is asked now.");
+        return ui::message(
+            &tr("Disk encryption"),
+            &tr("Done: no disk password is asked now."),
+        );
     }
     let Some(password) = ask_new_password("Disk password")? else {
         return Ok(());
     };
     if choice == "reencrypt" {
         ui::working(
-            "Disk encryption",
-            "Re-encrypting the whole data partition. This takes a while; the \
+            &tr("Disk encryption"),
+            &tr(
+                "Re-encrypting the whole data partition. This takes a while; the \
              computer can be used meanwhile, but do not turn it off.",
+            ),
         );
     }
     let key = turn_on(&password, choice == "reencrypt")?;
@@ -226,23 +233,25 @@ pub fn ask_new_password(title: &str) -> Result<Option<String>> {
     loop {
         let Some(first) = ui::password(
             title,
-            "The new disk password. It is asked every time the computer starts, \
+            &tr(
+                "The new disk password. It is asked every time the computer starts, \
              before anything else (with the keyboard layout of the system):",
+            ),
         )?
         else {
             return Ok(None);
         };
         if first.is_empty() {
-            ui::message(title, "The password cannot be empty.")?;
+            ui::message(title, &tr("The password cannot be empty."))?;
             continue;
         }
-        let Some(again) = ui::password(title, "The same password again:")? else {
+        let Some(again) = ui::password(title, &tr("The same password again:"))? else {
             continue;
         };
         if again == first {
             return Ok(Some(first));
         }
-        ui::message(title, "The passwords do not match, try again.")?;
+        ui::message(title, &tr("The passwords do not match, try again."))?;
     }
 }
 
@@ -254,7 +263,7 @@ pub fn show_recovery_key(key: &str) -> Result<()> {
          Write it down and keep it somewhere safe: it is shown only now."
     );
     if ui::interactive() {
-        ui::message("Recovery key", &text)
+        ui::message(&tr("Recovery key"), &text)
     } else {
         println!("{text}");
         Ok(())

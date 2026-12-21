@@ -14,3 +14,11 @@ target=$cache/xctl-target
 cargo build --release --locked -p xctl \
     --manifest-path "$SRCDIR/xctl/Cargo.toml" --target-dir "$target"
 install -Dm0755 "$target/release/xctl" "$DESTDIR/usr/bin/xctl"
+
+# The translations of the dialog windows (installer, setup, Recovery):
+# xctl/po/<language>.po -> /usr/share/locale/<language>/LC_MESSAGES/xctl.mo
+for po in "$SRCDIR"/xctl/po/*.po; do
+    lang=$(basename "$po" .po)
+    install -d "$DESTDIR/usr/share/locale/$lang/LC_MESSAGES"
+    msgfmt --check -o "$DESTDIR/usr/share/locale/$lang/LC_MESSAGES/xctl.mo" "$po"
+done

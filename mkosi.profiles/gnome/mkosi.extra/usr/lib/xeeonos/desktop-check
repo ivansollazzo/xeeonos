@@ -1,0 +1,37 @@
+#!/bin/bash
+# Is the desktop up? Part of the check that a new version started correctly
+# (boot-complete.target, docs/rollback.md): the login screen (or a desktop
+# session) must have GNOME Shell running within a few minutes of GDM
+# starting. A version whose login screen never appears stays "on trial", and
+# xeeonos-boot-failed.service restarts the computer for its next attempt, or
+# for the previous version.
+#
+# A start that does not go to the desktop (Recovery, tests that run a
+# command instead of the normal boot target) has nothing to check.
+set -u
+timeout=${XEEONOS_DESKTOP_TIMEOUT:-180}
+
+case $(systemctl show -P ActiveState display-manager.service) in
+    active | activating | reloading) ;;
+    *)
+        echo "No login screen in this start: nothing to check."
+        exit 0
+        ;;
+esac
+
+for ((i = 0; i < timeout; i++)); do
+    for s in $(loginctl list-sessions --no-legend | awk '{print $1}'); do
+        class=$(loginctl show-session "$s" -P Class 2>/dev/null)
+        [[ $class == greeter || $class == user ]] || continue
+        [[ $(loginctl show-session "$s" -P Type 2>/dev/null) == wayland ]] || continue
+        name=$(loginctl show-session "$s" -P Name 2>/dev/null)
+        if [[ -n $name ]] && pgrep -u "$name" -x gnome-shell > /dev/null; then
+            echo "The desktop is up (session $s, $class, user $name)."
+            exit 0
+        fi
+    done
+    systemctl -q is-failed display-manager.service && break
+    sleep 1
+done
+echo "The login screen did not appear within $timeout seconds." >&2
+exit 1

@@ -1,0 +1,15 @@
+# A check of the start failed (boot-complete.target: xeeonos-boot-check,
+# xeeonos-desktop-check). While the running version is on trial (boot
+# counting: the variable LoaderBootCountPath), restart: the next attempt, or
+# after the last one the previous version. A version already known to be good
+# stays up, so that it can be repaired. See docs/rollback.md.
+[Unit]
+Description=Restart after a failed start of a new version
+Documentation=https://github.com/xeeonos/core/blob/testing/docs/rollback.md
+DefaultDependencies=no
+ConditionPathExists=/sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/plymouth display-message --text="This version of XeeonOS did not start correctly. Restarting…"
+ExecStart=/usr/bin/systemctl --no-block reboot

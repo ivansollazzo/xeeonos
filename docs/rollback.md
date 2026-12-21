@@ -14,8 +14,17 @@ and at every start systemd-boot moves one attempt from "left" to "done"
 (`+2-1`, `+1-2`, `+0-3`). The start counts as successful when the system
 reaches `boot-complete.target`, which requires `xeeonos-boot-check.service`
 (`xctl status --check`: `/usr` read-only and verity-protected, Btrfs data,
-two `/usr` slots). Then `systemd-bless-boot` removes the counter
+two `/usr` slots) and, with the desktop, `xeeonos-desktop-check.service`:
+the login screen (or a desktop session) has GNOME Shell running within
+3 minutes of GDM starting. Then `systemd-bless-boot` removes the counter
 (`xeeonos_<version>.efi`): the version is good from then on.
+
+If one of these checks fails while the version is on trial,
+`xeeonos-boot-failed.service` restarts the computer: the next attempt, or
+after the last one the previous version. So a version whose login screen
+never appears goes back by itself, without anyone pressing the power button.
+A version already known to be good stays up instead, so that it can be
+repaired.
 
 If the attempts run out, the entry has 0 attempts left: systemd-boot considers
 it bad and starts the previous version, which is still in the boot menu

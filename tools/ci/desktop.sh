@@ -51,6 +51,11 @@ else
     diag gdm-greeter
 fi
 systemctl is-active display-manager.service | sed s,^,GDM-,
+# The check that makes a new version count as started (docs/rollback.md)
+# finds the login screen.
+systemctl start xeeonos-desktop-check.service
+journalctl -b --no-pager -o cat -u xeeonos-desktop-check.service | grep '^The desktop is up' | sed s,^,BOOTCHECK-,
+systemctl list-dependencies --plain --no-pager boot-complete.target | grep -q xeeonos-desktop-check.service && echo BOOTCHECK-required
 # The login screen waited for the graphics driver (bochs, the VM's card):
 # started on the firmware's screen, it would lose it to the driver.
 journalctl -b --no-pager -o cat -u xeeonos-graphics.service | grep ^Graphics: | sed s,^,GFX-,
@@ -451,6 +456,8 @@ TIMEOUT=2400 tools/boot-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \
     --expect "GDM-active" \
+    --expect "BOOTCHECK-The desktop is up \(session [0-9a-z]+, greeter, user gdm-greeter" \
+    --expect "BOOTCHECK-required" \
     --expect "GFX-Graphics: [0-9a-f:.]+ bochs[-_]drm \(card[0-9]+\), ready" \
     --expect "GDM-AFTER-GRAPHICS" \
     --expect "KB-.*X11 Layout: it" \

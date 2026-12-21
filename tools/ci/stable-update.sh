@@ -30,8 +30,18 @@ if [[ -z $token ]]; then
     exit 0
 fi
 auth=(-H "Authorization: Bearer $token")
-manifest=$(curl -sSfL "${auth[@]}" -H "Accept: application/vnd.oci.image.manifest.v1+json" \
-    "https://ghcr.io/v2/$repo/manifests/stable")
+manifest=$(curl -sSL "${auth[@]}" -H "Accept: application/vnd.oci.image.manifest.v1+json" \
+    -w '\n%{http_code}' "https://ghcr.io/v2/$repo/manifests/stable")
+code=${manifest##*$'\n'}
+manifest=${manifest%$'\n'*}
+if [[ $code == 404 ]]; then
+    # The package exists (testing builds), but no stable version was
+    # published at this address yet: the first stable has nothing to update from.
+    echo "::warning::No stable version published at ghcr.io/$repo yet: nothing to update from, test skipped"
+    echo "::endgroup::"
+    exit 0
+fi
+[[ $code == 200 ]] || { echo "ghcr.io answered $code for $repo:stable" >&2; exit 1; }
 jq -r '.layers[] | "\(.digest) \(.annotations["org.opencontainers.image.title"])"' <<< "$manifest" |
     while read -r digest file; do
         [[ $file =~ ^[A-Za-z0-9._-]+$ ]] || { echo "odd file name: $file" >&2; exit 1; }

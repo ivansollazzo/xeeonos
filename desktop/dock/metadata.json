@@ -1,0 +1,17 @@
+{
+  "shell-version": [
+    "45",
+    "46",
+    "47",
+    "48",
+    "49",
+    "50",
+    "51"
+  ],
+  "uuid": "xeeonos-dock@xeeonos.github.io",
+  "name": "XeeonOS Dock",
+  "description": "The dock of XeeonOS: applications, running windows and the app grid.",
+  "url": "https://github.com/xeeonos/core",
+  "gettext-domain": "xeeonos-dock",
+  "version": 111
+}

@@ -131,17 +131,24 @@ the defaults are in `zz-xeeonos.gschema.override`.
     frame.
 
     It also closes the login overview when XeeonOS Dock was enabled after
-    the start (GNOME loads extensions asynchronously), and shows an
-    **update** icon in the top bar while an update or an extension is
-    downloaded and installed, and an icon with a tile in the quick settings
-    when an update is available or an update or extension waits for the
-    restart (the tile opens XeeonOS Control Panel,
-    [control-panel.md](control-panel.md)).
-  - **XeeonOS Dock** (`desktop/dock`): Dash to Dock with its own name, UUID
+    the start (GNOME loads extensions asynchronously; with the dock turned
+    off it leaves GNOME's overview open, where the dash opens apps), and
+    shows an **update** icon in the top bar while an update or an extension
+    is downloaded and installed, when an update is available, and when an
+    update or extension waits for the restart; clicking it opens the
+    Updates page of Settings ([settings.md](settings.md)).
+  - **XeeonOS Dock** (`desktop/dock`): a fork of Dash to Dock, copied once
+    into the repository (from micheleg/dash-to-dock, version 111) and kept
+    by XeeonOS from then on, with no upstream sync: its own name, UUID
     (`xeeonos-dock@xeeonos.github.io`) and settings schema
-    (`org.gnome.shell.extensions.xeeonos-dock`), made by `fork.sh` from the
-    upstream commit pinned in `upstream.conf`, like Ubuntu's dock. A
-    floating dock at the bottom with the look of GNOME's own dash (built-in
+    (`org.gnome.shell.extensions.xeeonos-dock`), with XeeonOS's defaults in
+    the schema. It has no preferences window: its settings are the Dock
+    page of Settings (size, position, hide automatically, dots of open
+    apps), and its right-click menu on the app grid button has only "Dock
+    Settings…", which opens that page. A click on an icon focuses the app,
+    minimizes it if it is already focused, or shows the previews of its
+    windows. The original authors are credited in `desktop/dock/README.md`
+    and the GPL licence. A floating dock at the bottom with the look of GNOME's own dash (built-in
     theme), that moves out of the way of windows, with
     Files, Firefox, Ptyxis, Calendar, Clocks, Weather, Software and
     Settings, dots for running applications, the count of unread
@@ -161,9 +168,14 @@ the defaults are in `zz-xeeonos.gschema.override`.
   the boot screen; the small logo at the bottom is
   `org.gnome.login-screen logo`.
 
-To move XeeonOS Dock or the live icons to a newer upstream version, change
-`COMMIT` in their `upstream.conf` and look at the screenshots of "Test
-desktop".
+To move the live icons to a newer upstream version, change `COMMIT` in
+their `upstream.conf` and look at the screenshots of "Test desktop".
+XeeonOS Dock is ours: a new GNOME version is supported by changing its
+code (and `shell-version` in its `metadata.json`).
+
+Turning XeeonOS Dock off (Extensions app or `gnome-extensions disable`)
+gives GNOME's own behaviour: the dash in the overview, the overview open
+after login, and the Dock row gone from Settings.
 
 ## Settings
 

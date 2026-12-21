@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The XeeonOS desktop (docs/desktop.md): Settings > Appearance > Glass,
+     read by XeeonOS Shell (desktop/shell) and, through the file the shell
+     writes, by the glass module (desktop/glass). -->
+<schemalist>
+  <schema id="io.github.xeeonos.desktop" path="/io/github/xeeonos/desktop/">
+    <key name="glass" type="b">
+      <default>true</default>
+      <summary>Glass</summary>
+      <description>The blurred wallpaper behind the parts below that are on. Off: all of them are opaque. Also off while high contrast is on.</description>
+    </key>
+    <key name="glass-top-bar" type="b">
+      <default>true</default>
+      <summary>Glass: top bar</summary>
+      <description>The top bar clear over the wallpaper while no window touches it.</description>
+    </key>
+    <key name="glass-dock" type="b">
+      <default>true</default>
+      <summary>Glass: dock</summary>
+      <description>The dock as dark glass.</description>
+    </key>
+    <key name="glass-menus" type="b">
+      <default>true</default>
+      <summary>Glass: menus</summary>
+      <description>Quick settings, calendar and the menus of the top bar and of the dock as dark glass.</description>
+    </key>
+    <key name="glass-overview" type="b">
+      <default>true</default>
+      <summary>Glass: overview and app grid</summary>
+      <description>The overview and the app grid over the blurred wallpaper.</description>
+    </key>
+    <key name="glass-sidebars" type="b">
+      <default>true</default>
+      <summary>Glass: window sidebars</summary>
+      <description>The sidebars of applications designed for GNOME (libadwaita) over the blurred wallpaper.</description>
+    </key>
+    <key name="glass-excluded-apps" type="as">
+      <default>[]</default>
+      <summary>Applications without glass sidebars</summary>
+      <description>Application ids whose sidebars stay opaque.</description>
+    </key>
+  </schema>
+</schemalist>

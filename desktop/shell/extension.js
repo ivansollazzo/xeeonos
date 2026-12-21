@@ -1387,6 +1387,301 @@ class OverviewGlass {
     }
 }
 
+// --- Window sidebars: the blurred wallpaper behind the window ---------------
+
+// The glass module (desktop/glass, in every libadwaita application) marks
+// a window that shows a sidebar next to its content; the application's
+// xeeonos.css then makes that window's background clear, its content
+// opaque and the sidebar a veil (85%). What shows through is drawn here:
+// behind every window of those applications, inside the window's frame
+// and its rounded corners, the 64-pixel copy of the wallpaper stretched
+// (the same blur as the dock), placed where the window is on its monitor.
+// Opaque windows hide it. It is a child of the window's own actor, below
+// the window, so it moves with it and is part of every copy GNOME makes
+// of the window (overview, switching workspace) without anything to do.
+//
+// The applications come from ~/.config/xeeonos/glass/seen (one file per
+// application that showed a sidebar, written by the module); what the
+// module may do comes from glass.conf, written here from the settings.
+const GLASS_DIR = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'xeeonos', 'glass']);
+const WINDOW_RADIUS = 15; // libadwaita's --window-radius
+
+const WINDOW_DECLARATIONS = `
+uniform vec2 size;
+uniform float radius;
+${GLASS_GLSL}
+`;
+const WINDOW_CODE = `
+vec2 p = cogl_tex_coord_in[0].xy * size;
+float inside = clamp(0.5 - xeeonos_box(p, vec2(0.0), size, radius), 0.0, 1.0);
+cogl_color_out *= inside;
+`;
+
+const WindowMask = GObject.registerClass(
+class WindowMask extends Clutter.ShaderEffect {
+    vfunc_get_static_snippet() {
+        return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, WINDOW_DECLARATIONS, WINDOW_CODE);
+    }
+
+    shape(width, height, radius) {
+        this.set_uniform_float('size', 2, [width, height]);
+        this.set_uniform_float('radius', 1, [radius]);
+    }
+});
+
+// The application id of a window, as the module writes it: the Flatpak id
+// or the GApplication id (Wayland's app id).
+function windowAppId(win) {
+    return win.get_sandboxed_app_id?.() || win.get_gtk_application_id?.() || win.get_wm_class() || '';
+}
+
+const WindowGlass = GObject.registerClass(
+class WindowGlass extends Clutter.Actor {
+    constructor(wallpaper, win, actor) {
+        super({name: 'xeeonosWindowGlass', reactive: false, clip_to_allocation: true});
+        this._wallpaper = wallpaper;
+        this._win = win;
+        this._mask = new WindowMask();
+        this.add_effect(this._mask);
+        this._wall = new St.Widget({reactive: false});
+        this.add_child(this._wall);
+        actor.insert_child_below(this, null);
+        this._shape = this._wallKey = '';
+        win.connectObject(
+            'position-changed', () => this._sync(),
+            'size-changed', () => this._sync(),
+            'notify::fullscreen', () => this._sync(),
+            this);
+        // Also when the window's actor goes, taking us with it.
+        this.connect('destroy', () => {
+            this.gone = true;
+            win.disconnectObject(this);
+        });
+        this._sync();
+    }
+
+    _sync() {
+        const win = this._win;
+        const frame = win.get_frame_rect();
+        const buffer = win.get_buffer_rect();
+        if (frame.width <= 0 || frame.height <= 0)
+            return;
+        const f = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        // Square corners when the window fills the height of the work area
+        // (maximized, tiled to one side) or the screen.
+        const area = win.get_work_area_current_monitor();
+        const square = win.fullscreen || frame.height >= area.height;
+        const radius = square ? 0 : WINDOW_RADIUS * f;
+        this.set_position(frame.x - buffer.x, frame.y - buffer.y);
+        this.set_size(frame.width, frame.height);
+        const shape = `${frame.width}x${frame.height} ${radius}`;
+        if (shape !== this._shape) {
+            this._shape = shape;
+            this._mask.shape(frame.width, frame.height, radius);
+        }
+        const monitor = Main.layoutManager.monitors[win.get_monitor()] ?? Main.layoutManager.primaryMonitor;
+        const at = this._wallpaper.placement(monitor);
+        const path = this._wallpaper.path;
+        if (!at || !path) {
+            // No wallpaper: GNOME's own background colour.
+            if (this._wallKey !== 'none') {
+                this._wallKey = 'none';
+                this._wall.set_style('background-color: #222226;');
+            }
+            this._wall.set_position(0, 0);
+            this._wall.set_size(frame.width, frame.height);
+            return;
+        }
+        const ww = at.pixel * this._wallpaper.pixbuf.get_width();
+        const wh = at.pixel * this._wallpaper.pixbuf.get_height();
+        const key = `${path} ${ww}x${wh}`;
+        if (key !== this._wallKey) {
+            this._wallKey = key;
+            const file = Gio.File.new_for_path(path).get_uri();
+            this._wall.set_style(`background-image: url("${file}"); background-size: cover;`);
+            this._wall.set_size(ww, wh);
+        }
+        this._wall.set_position(at.left - frame.x, at.top - frame.y);
+    }
+
+    wallpaperChanged() {
+        this._wallKey = '';
+        this._sync();
+    }
+});
+
+class WindowGlasses {
+    constructor(wallpaper, excluded) {
+        this._wallpaper = wallpaper;
+        this._excluded = new Set(excluded);
+        this._glasses = new Map(); // Meta.Window -> WindowGlass
+        this._seen = new Set();
+        const seen = Gio.File.new_for_path(GLib.build_filenamev([GLASS_DIR, 'seen']));
+        try {
+            seen.make_directory_with_parents(null);
+        } catch {}
+        this._monitor = seen.monitor_directory(Gio.FileMonitorFlags.NONE, null);
+        this._monitor.connectObject('changed', () => this._readSeen(), this);
+        global.display.connectObject('window-created', (_d, win) => this._add(win), this);
+        this._readSeen();
+    }
+
+    _readSeen() {
+        const seen = new Set();
+        try {
+            const dir = Gio.File.new_for_path(GLib.build_filenamev([GLASS_DIR, 'seen']));
+            const list = dir.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
+            for (let info; (info = list.next_file(null));)
+                seen.add(info.get_name());
+        } catch {}
+        const added = [...seen].filter(id => !this._seen.has(id));
+        this._seen = seen;
+        if (added.length)
+            console.log(`XeeonOS Shell: window glass for ${[...seen].sort().join(' ')}`);
+        for (const actor of global.get_window_actors())
+            this._add(actor.meta_window);
+    }
+
+    _wanted(win) {
+        const type = win.get_window_type();
+        if (type !== Meta.WindowType.NORMAL && type !== Meta.WindowType.DIALOG)
+            return false;
+        const id = windowAppId(win);
+        return this._seen.has(id) && !this._excluded.has(id);
+    }
+
+    _add(win) {
+        if (this._glasses.has(win) || !this._wanted(win))
+            return;
+        const actor = win.get_compositor_private();
+        if (!actor) {
+            // Not drawn yet: when it is shown.
+            win.connectObject('shown', () => {
+                win.disconnectObject(this);
+                this._add(win);
+            }, this);
+            return;
+        }
+        const glass = new WindowGlass(this._wallpaper, win, actor);
+        this._glasses.set(win, glass);
+        glass.connect('destroy', () => this._glasses.delete(win));
+        console.log(`XeeonOS Shell: window glass behind ${windowAppId(win)} (${this._glasses.size} windows)`);
+    }
+
+    _remove(win) {
+        const glass = this._glasses.get(win);
+        this._glasses.delete(win);
+        win.disconnectObject(this);
+        if (glass && !glass.gone)
+            glass.destroy();
+    }
+
+    wallpaperChanged() {
+        for (const glass of this._glasses.values())
+            glass.wallpaperChanged();
+    }
+
+    destroy() {
+        this._monitor.disconnectObject(this);
+        this._monitor.cancel();
+        global.display.disconnectObject(this);
+        for (const win of [...this._glasses.keys()])
+            this._remove(win);
+        for (const actor of global.get_window_actors())
+            actor.meta_window.disconnectObject(this);
+    }
+}
+
+// What the glass module may do (glass.conf, read by every libadwaita
+// application): sidebars on or off, and the applications left out.
+function writeGlassConf(sidebars, excluded) {
+    const text = `[Glass]\nSidebars=${sidebars}\nExcluded=${excluded.map(id => `${id};`).join('')}\n`;
+    try {
+        GLib.mkdir_with_parents(GLASS_DIR, 0o700);
+        const path = GLib.build_filenamev([GLASS_DIR, 'glass.conf']);
+        if (readText(path) !== text)
+            GLib.file_set_contents(path, text);
+    } catch (e) {
+        console.warn(`XeeonOS Shell: glass.conf not written: ${e.message}`);
+    }
+}
+
+// --- Glass on and off (Settings > Appearance > Glass) ----------------------
+
+// Each part of the glass is on while its own setting and the main one are
+// on, and high contrast (Accessibility) is off: then GNOME's own opaque
+// look. A part turned off is taken away whole (as when the extension is
+// turned off), a part turned on is made again.
+const GLASS_PARTS = ['top-bar', 'dock', 'menus', 'overview', 'sidebars'];
+
+class Glass {
+    constructor(wallpaper) {
+        this._wallpaper = wallpaper;
+        this._parts = {};
+        this._settings = new Gio.Settings({schema_id: 'io.github.xeeonos.desktop'});
+        this._a11y = new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.interface'});
+        this._settings.connectObject('changed', () => this._apply(), this);
+        this._a11y.connectObject('changed::high-contrast', () => this._apply(), this);
+        this._apply();
+    }
+
+    _make(name) {
+        switch (name) {
+        case 'top-bar': return new TopBar(this._wallpaper);
+        case 'dock': return new DockGlasses(this._wallpaper);
+        case 'menus': return new MenuGlass(this._wallpaper);
+        case 'overview': return new OverviewGlass(this._wallpaper);
+        case 'sidebars': return new WindowGlasses(this._wallpaper, this._excluded);
+        }
+        return null;
+    }
+
+    _apply() {
+        const all = this._settings.get_boolean('glass') && !this._a11y.get_boolean('high-contrast');
+        const excluded = this._settings.get_strv('glass-excluded-apps');
+        const changedExcluded = excluded.join(';') !== (this._excluded ?? []).join(';');
+        this._excluded = excluded;
+        const on = [];
+        for (const name of GLASS_PARTS) {
+            let want = all && this._settings.get_boolean(`glass-${name}`);
+            // A new list of applications left out: the sidebars again.
+            if (name === 'sidebars' && changedExcluded && this._parts[name]) {
+                this._parts[name].destroy();
+                delete this._parts[name];
+            }
+            if (want && !this._parts[name])
+                this._parts[name] = this._make(name);
+            else if (!want && this._parts[name]) {
+                this._parts[name].destroy();
+                delete this._parts[name];
+            }
+            if (want)
+                on.push(name);
+        }
+        writeGlassConf(Boolean(this._parts.sidebars), excluded);
+        const state = on.join(' ') || 'none';
+        if (state !== this._state) {
+            this._state = state;
+            console.log(`XeeonOS Shell: glass on: ${state}`);
+        }
+    }
+
+    wallpaperChanged() {
+        this._parts['top-bar']?.update(true);
+        for (const name of ['dock', 'menus', 'overview', 'sidebars'])
+            this._parts[name]?.wallpaperChanged();
+    }
+
+    destroy() {
+        this._settings.disconnectObject(this);
+        this._a11y.disconnectObject(this);
+        for (const part of Object.values(this._parts))
+            part.destroy();
+        this._parts = {};
+        writeGlassConf(false, this._excluded ?? []);
+    }
+}
+
 // --- XeeonOS updates -------------------------------------------------------
 
 // The status file of xctl: key=value lines (phase, version, percent, detail).
@@ -1604,16 +1899,8 @@ class UpdateIndicator extends PanelMenu.Button {
 export default class XeeonosShell extends Extension {
     enable() {
         const cache = GLib.build_filenamev([GLib.get_user_cache_dir(), 'xeeonos-shell']);
-        this._wallpaper = new SmallWallpaper(cache, () => {
-            this._bar?.update(true);
-            this._glasses?.wallpaperChanged();
-            this._menus?.wallpaperChanged();
-            this._overview?.wallpaperChanged();
-        });
-        this._bar = new TopBar(this._wallpaper);
-        this._glasses = new DockGlasses(this._wallpaper);
-        this._menus = new MenuGlass(this._wallpaper);
-        this._overview = new OverviewGlass(this._wallpaper);
+        this._wallpaper = new SmallWallpaper(cache, () => this._glass?.wallpaperChanged());
+        this._glass = new Glass(this._wallpaper);
         this._login = new LoginOverview();
         this._updates = new UpdateIndicator();
         Main.panel.addToStatusArea('xeeonos-updates', this._updates, 0, 'right');
@@ -1622,12 +1909,8 @@ export default class XeeonosShell extends Extension {
     disable() {
         this._updates?.destroy();
         this._login?.destroy();
-        this._overview?.destroy();
-        this._menus?.destroy();
-        this._glasses?.destroy();
-        this._bar?.destroy();
+        this._glass?.destroy();
         this._wallpaper?.destroy();
-        this._updates = this._login = this._overview = this._menus = this._glasses = this._bar =
-            this._wallpaper = null;
+        this._updates = this._login = this._glass = this._wallpaper = null;
     }
 }

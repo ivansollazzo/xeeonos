@@ -57,3 +57,30 @@
     --thumbnail-bg-color: #27272a;
   }
 }
+
+/* Glass (docs/desktop.md): a window with a sidebar next to its content,
+ * marked `xeeonos-glass` by the glass module (desktop/glass) when Settings >
+ * Appearance > Glass allows it, has a clear background; XeeonOS Shell draws
+ * the blurred wallpaper behind it. The content stays opaque and the
+ * sidebar is its own colour at 85% over the wallpaper. A sidebar inside a
+ * sidebar, and the middle pane of three, keep libadwaita's own rules
+ * (more specific than these). */
+window.xeeonos-glass.background {
+  background-color: transparent;
+}
+
+window.xeeonos-glass .content-pane {
+  background-color: var(--window-bg-color);
+}
+
+window.xeeonos-glass .sidebar-pane {
+  background-color: color-mix(in srgb, var(--sidebar-bg-color) 85%, transparent);
+}
+
+window.xeeonos-glass .sidebar-pane:backdrop {
+  background-color: color-mix(in srgb, var(--sidebar-backdrop-color) 85%, transparent);
+}
+
+window.xeeonos-glass .sidebar-pane .sidebar-pane {
+  background-color: transparent;
+}

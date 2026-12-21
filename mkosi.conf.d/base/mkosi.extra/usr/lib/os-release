@@ -4,5 +4,5 @@ ID_LIKE=arch
 DEFAULT_HOSTNAME=xeeonos
 LOGO=xeeonos
 ANSI_COLOR="38;2;23;147;209"
-HOME_URL="https://github.com/ivansollazzo/xeeonos"
-BUG_REPORT_URL="https://github.com/ivansollazzo/xeeonos/issues"
+HOME_URL="https://github.com/xeeonos/core"
+BUG_REPORT_URL="https://github.com/xeeonos/core/issues"

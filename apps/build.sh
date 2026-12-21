@@ -38,7 +38,7 @@ for app in "$@"; do
     case $app in
         control-panel)
             # Menu entry and D-Bus activation.
-            id=io.github.ivansollazzo.XeeonosControlPanel
+            id=io.github.xeeonos.ControlPanel
             install -Dm0644 "$apps/control-panel/data/$id.desktop" "$DESTDIR/usr/share/applications/$id.desktop"
             install -Dm0644 "$apps/control-panel/data/$id.service" "$DESTDIR/usr/share/dbus-1/services/$id.service"
             ;;

@@ -2,11 +2,11 @@
 
 /// Where updates are published: one OCI artifact per version, tagged with
 /// the exact version and with its channel.
-pub const REGISTRY: &str = "ghcr.io/ivansollazzo/xeeonos";
+pub const REGISTRY: &str = "ghcr.io/xeeonos/core";
 /// Where the optional extensions are published (the repository
-/// xeeonos-extensions): one OCI artifact per XeeonOS version, tagged
+/// xeeonos/extensions): one OCI artifact per XeeonOS version, tagged
 /// with that version, signed with the same key.
-pub const EXT_REGISTRY: &str = "ghcr.io/ivansollazzo/xeeonos-extensions";
+pub const EXT_REGISTRY: &str = "ghcr.io/xeeonos/extensions";
 /// Public keys allowed to sign updates (OpenPGP keyring, as `gpg --export`).
 pub const KEYRING: &str = "/usr/lib/xeeonos/update-keyring.gpg";
 /// Download directory; the sysupdate.d transfer files read from here.

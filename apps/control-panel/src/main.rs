@@ -32,13 +32,13 @@ use extensions::Extensions;
 use system::{reboot, running_version, start_unit};
 use updates::Updates;
 
-const APP_ID: &str = "io.github.ivansollazzo.XeeonosControlPanel";
+const APP_ID: &str = "io.github.xeeonos.ControlPanel";
 const DOMAIN: &str = "xeeonos-control-panel";
 const LOCALE_DIR: &str = "/usr/share/locale";
 /// Restarts into Recovery once (`xctl recovery --yes`).
 const RECOVERY_SERVICE: &str = "xeeonos-restart-recovery.service";
 const WEBSITE: &str = "https://xeeonos.github.io";
-const ISSUES: &str = "https://github.com/ivansollazzo/xeeonos/issues";
+const ISSUES: &str = "https://github.com/xeeonos/core/issues";
 
 /// The look of the few things GTK and libadwaita do not draw: the tags of
 /// the extensions, the boxes of their icons, the dot in the sidebar.

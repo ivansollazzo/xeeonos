@@ -46,7 +46,7 @@ const RUN_DIRS = {'xeeonos-update': 'update', 'xeeonos-extension': 'extension'};
 // The extensions whose change waits for a restart (names on one line).
 const EXT_RESTART = '/run/xeeonos/extensions-restart';
 const BUSY_PHASES = ['check', 'prepare', 'download', 'verify', 'install'];
-const CONTROL_PANEL = 'io.github.ivansollazzo.XeeonosControlPanel';
+const CONTROL_PANEL = 'io.github.xeeonos.ControlPanel';
 
 // The few words of the extension, in the languages of XeeonOS.
 const WORDS = {

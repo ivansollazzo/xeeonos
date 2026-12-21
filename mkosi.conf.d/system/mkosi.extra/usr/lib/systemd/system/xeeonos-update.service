@@ -4,7 +4,7 @@
 # /run/xeeonos-update/status, which the app reads for its progress bar.
 [Unit]
 Description=Install the newest version of XeeonOS
-Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/control-panel.md
+Documentation=https://github.com/xeeonos/core/blob/testing/docs/control-panel.md
 Wants=network-online.target
 After=network-online.target
 

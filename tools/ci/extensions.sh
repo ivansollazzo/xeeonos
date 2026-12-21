@@ -15,7 +15,7 @@
 #      --no-apply, so only from the next restart
 #   3. the extension from the file works, and its Setup ran again
 # (The real optional extensions are built and checked in the repository
-# xeeonos-extensions.)
+# xeeonos/extensions.)
 source "$(dirname "$0")/common.sh"
 fresh_disk
 system=$(dirname "$(find build -name SHA256SUMS -path '*update-system*' -print -quit)")

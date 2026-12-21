@@ -2,7 +2,7 @@
 # app XeeonOS Control Panel (polkit decides who may). See docs/recovery.md.
 [Unit]
 Description=Restart into XeeonOS Recovery
-Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/recovery.md
+Documentation=https://github.com/xeeonos/core/blob/testing/docs/recovery.md
 
 [Service]
 Type=oneshot

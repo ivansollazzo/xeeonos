@@ -5,7 +5,7 @@
 # Updates notifies both (docs/control-panel.md).
 [Unit]
 Description=Check for a new XeeonOS version
-Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/maintenance.md
+Documentation=https://github.com/xeeonos/core/blob/testing/docs/maintenance.md
 Wants=network-online.target
 After=network-online.target NetworkManager.service
 

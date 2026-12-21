@@ -89,11 +89,74 @@ pub(super) fn activate() -> Result<()> {
         }
         run_program("systemd-sysext", &["refresh"])?;
     }
-    after_refresh()?;
+    // The same extensions as at the last boot: what it did for them
+    // (users and groups in /etc, compiled settings) is still there.
+    let key = activation_key(&version, &active);
+    let same = fs::read_to_string(config::EXTENSIONS_ACTIVATED).is_ok_and(|k| k == key);
+    after_boot_refresh(same)?;
+    if !same {
+        let _ = fs::write(config::EXTENSIONS_ACTIVATED, &key);
+    }
     bring_in(&active)?;
     let names: Vec<&str> = active.iter().map(|e| e.name.as_str()).collect();
     println!("Extensions: {}", names.join(", "));
     Ok(())
+}
+
+/// What a boot lays over /usr: the version, and each extension's image (path,
+/// size, time). A new download, a file installed again or another version
+/// changes it.
+fn activation_key(version: &str, active: &[Extension]) -> String {
+    let mut lines = vec![format!("version {version}")];
+    let mut exts: Vec<&Extension> = active.iter().collect();
+    exts.sort_by(|a, b| a.name.cmp(&b.name));
+    for ext in exts {
+        let Some(image) = ext.image(version) else {
+            continue;
+        };
+        let (size, time) = fs::metadata(&image)
+            .map(|m| {
+                let time = m
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map_or(0, |d| d.as_secs());
+                (m.len(), time)
+            })
+            .unwrap_or((0, 0));
+        lines.push(format!("{} {} {size} {time}", ext.name, image.display()));
+    }
+    lines.join("\n") + "\n"
+}
+
+/// after_refresh() for a boot. If the boot before laid the same extensions,
+/// systemd-sysusers has nothing to add and the settings compiled then are
+/// copied instead of compiled again. Units and device rules are always
+/// loaded: the service manager and udev started before the extensions were
+/// there.
+fn after_boot_refresh(same: bool) -> Result<()> {
+    if same {
+        println!("Extensions: the same as at the last boot");
+    } else {
+        run_program("systemd-sysusers", &[])?;
+    }
+    let _ = run_program("udevadm", &["control", "--reload"]);
+    let cached = Path::new(config::EXTENSIONS_SCHEMAS_CACHE).join("gschemas.compiled");
+    let copied = same
+        && fs::create_dir_all(config::SCHEMAS_RUN).is_ok()
+        && fs::copy(
+            &cached,
+            Path::new(config::SCHEMAS_RUN).join("gschemas.compiled"),
+        )
+        .is_ok();
+    if !copied {
+        compile_schemas();
+        let made = Path::new(config::SCHEMAS_RUN).join("gschemas.compiled");
+        if made.exists() && fs::create_dir_all(config::EXTENSIONS_SCHEMAS_CACHE).is_ok() {
+            let _ = fs::copy(&made, &cached);
+        }
+    }
+    run_program("systemctl", &["daemon-reload"])
 }
 
 /// Turn `ext` on in the running system: lay it over /usr with the others

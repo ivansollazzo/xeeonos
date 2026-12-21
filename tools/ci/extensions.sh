@@ -88,6 +88,8 @@ echo \"ORDER extensions \$ext udev-trigger \$udev\"
 journalctl -b --no-pager | grep -i 'ordering cycle' || echo CYCLE-none
 grep -c 'set up' /var/lib/ci-hello/setup | sed s,^,SETUP-TIMES-,
 cat /run/ci-hello-boot | sed s,^,BOOT-,
+grep -q '^ci-hello ' /var/lib/xeeonos/extensions-activated && echo ACTIVATED-recorded
+test -s /var/cache/xctl/gsettings/gschemas.compiled && [ \"\$(sha256sum < /var/cache/xctl/gsettings/gschemas.compiled)\" = \"\$(sha256sum < /run/xeeonos/gsettings/gschemas.compiled)\" ] && echo SCHEMAS-cached
 command -v flatpak >/dev/null || echo FLATPAK-still-gone
 command -v lpstat >/dev/null && echo PRINTING-there
 xctl extensions remove printing 2>&1 | sed s,^,REMOVE-,
@@ -108,6 +110,8 @@ xctl extensions list --offline
     --expect "ORDER-extensions-before-udev" \
     --expect "CYCLE-none" \
     --expect "BOOT-ci-hello" \
+    --expect "ACTIVATED-recorded" \
+    --expect "SCHEMAS-cached" \
     --expect "FLATPAK-still-gone" \
     --expect "PRINTING-there" \
     --expect "REMOVE-.*cannot be removed" \

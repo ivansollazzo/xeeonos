@@ -220,11 +220,19 @@ fn current_interval() -> String {
         .unwrap_or_else(|| "1d".into())
 }
 
+/// A check mark in a circle (shipped with the app: Adwaita has none).
+const UP_TO_DATE_ICON: &str = "xeeonos-up-to-date-symbolic";
+
 pub struct Updates {
     /// The section, for the content side of the window.
     pub page: adw::NavigationPage,
     toasts: adw::ToastOverlay,
     status: adw::StatusPage,
+    /// Turns while the system is checked or an update starts; a real
+    /// download shows the progress bar instead.
+    spinner: gtk::Spinner,
+    /// What is being done, under the spinner or the bar.
+    phase: gtk::Label,
     progress: gtk::ProgressBar,
     detail: gtk::Label,
     list: gtk::ListBox,
@@ -244,10 +252,19 @@ impl Updates {
             .icon_name("software-update-available-symbolic")
             .vexpand(true)
             .build();
-        let progress = gtk::ProgressBar::builder()
-            .show_text(true)
+        let spinner = gtk::Spinner::builder()
+            .width_request(32)
+            .height_request(32)
+            .halign(gtk::Align::Center)
             .visible(false)
             .build();
+        let phase = gtk::Label::builder()
+            .wrap(true)
+            .justify(gtk::Justification::Center)
+            .css_classes(["dim-label"])
+            .visible(false)
+            .build();
+        let progress = gtk::ProgressBar::builder().visible(false).build();
         let detail = gtk::Label::builder()
             .wrap(true)
             .justify(gtk::Justification::Center)
@@ -281,7 +298,9 @@ impl Updates {
             .width_request(360)
             .build();
         column.append(&list);
+        column.append(&spinner);
         column.append(&progress);
+        column.append(&phase);
         column.append(&detail);
         column.append(&notes);
         column.append(&main);
@@ -314,6 +333,8 @@ impl Updates {
             page,
             toasts: toasts.clone(),
             status,
+            spinner,
+            phase,
             progress,
             detail,
             list,
@@ -461,10 +482,10 @@ impl Updates {
         self.status.set_title(&title);
         self.status.set_description(Some(&description));
         self.status.set_icon_name(Some(match &state {
-            State::UpToDate => "emblem-ok-symbolic",
+            State::UpToDate => UP_TO_DATE_ICON,
             State::DoneSystem(_) => "system-reboot-symbolic",
             State::DoneExtensions(l) if !l.is_empty() => "system-reboot-symbolic",
-            State::DoneExtensions(_) => "emblem-ok-symbolic",
+            State::DoneExtensions(_) => UP_TO_DATE_ICON,
             State::Failed(_) => "dialog-warning-symbolic",
             State::Extensions(_) | State::Installing(_, Kind::Extensions) => {
                 "application-x-addon-symbolic"
@@ -482,11 +503,14 @@ impl Updates {
         self.cancel
             .set_visible(matches!(state, State::Installing(..)));
         self.cancel.set_sensitive(true);
-        self.progress.set_visible(busy);
-        if busy {
-            self.progress.set_fraction(0.0);
-            self.progress.set_text(Some(""));
-        }
+        // Busy: the spinner turns until a download says how far it is.
+        self.spinner.set_visible(busy);
+        self.spinner.set_spinning(busy);
+        self.progress.set_visible(false);
+        self.progress.set_fraction(0.0);
+        self.phase
+            .set_visible(matches!(state, State::Installing(..)));
+        self.phase.set_label(&tr("Starting…"));
         match &state {
             State::Failed(e) => {
                 self.detail.set_label(e);
@@ -542,7 +566,6 @@ impl Updates {
             return;
         }
         self.show(State::Checking);
-        self.pulse_while(|s| matches!(s, State::Checking));
         let ui = self.clone();
         glib::spawn_future_local(async move {
             let (ok, out, errors) = run(&[XCTL, "update", "--check"]).await;
@@ -637,23 +660,24 @@ impl Updates {
         });
     }
 
-    /// The progress bar for a status.
+    /// The spinner or the progress bar for a status: the bar only once a
+    /// download says how far it is.
     fn progress_from(&self, status: Option<&Status>) {
         let Some(s) = status else {
-            self.progress.pulse();
-            self.progress.set_text(Some(&tr("Starting…")));
+            self.phase.set_label(&tr("Starting…"));
             return;
         };
         let what = phase_text(s);
-        match (s.phase.as_str(), s.percent) {
-            ("download", Some(p)) => {
+        let percent = s.percent.filter(|_| s.phase == "download");
+        self.spinner.set_visible(percent.is_none());
+        self.spinner.set_spinning(percent.is_none());
+        self.progress.set_visible(percent.is_some());
+        match percent {
+            Some(p) => {
                 self.progress.set_fraction(f64::from(p) / 100.0);
-                self.progress.set_text(Some(&format!("{what} {p}%")));
+                self.phase.set_label(&format!("{what} {p}%"));
             }
-            _ => {
-                self.progress.pulse();
-                self.progress.set_text(Some(&what));
-            }
+            None => self.phase.set_label(&what),
         }
         match download_text(s).filter(|_| s.phase == "download") {
             Some(text) => {
@@ -662,21 +686,6 @@ impl Updates {
             }
             None => self.detail.set_visible(false),
         }
-    }
-
-    /// Move the progress bar while `busy` says so (no percentage known).
-    fn pulse_while(self: &Rc<Self>, busy: fn(&State) -> bool) {
-        let weak = Rc::downgrade(self);
-        glib::timeout_add_local(Duration::from_millis(150), move || {
-            let Some(ui) = weak.upgrade() else {
-                return glib::ControlFlow::Break;
-            };
-            if !busy(&ui.state.borrow()) {
-                return glib::ControlFlow::Break;
-            }
-            ui.progress.pulse();
-            glib::ControlFlow::Continue
-        });
     }
 
     /// The update preferences: channel and how often to look for updates.

@@ -177,16 +177,49 @@ pub async fn stop_unit(unit: &str) -> Result<(), String> {
         .map_err(|e| e.message().to_string())
 }
 
+/// The id systemd gives each run of a unit (empty before the first).
+fn invocation_id(unit: &str) -> String {
+    std::process::Command::new("systemctl")
+        .args(["show", "-P", "InvocationID", unit])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
+}
+
+/// Start `unit` and wait until this run of it has ended (up to `limit`),
+/// calling `tick` twice a second meanwhile.
+///
+/// Right after StartUnit the job may still wait in systemd's queue and the
+/// unit still look "inactive": the run counts as ended only once it was
+/// seen running or got a new invocation id, or after 10 seconds of neither
+/// (a condition that kept it from running).
+pub async fn start_and_wait(
+    unit: &str,
+    limit: Duration,
+    mut tick: impl FnMut(),
+) -> Result<(), String> {
+    let before = invocation_id(unit);
+    start_unit(unit).await?;
+    let mut seen = false;
+    let mut waited = Duration::ZERO;
+    let step = Duration::from_millis(500);
+    while waited < limit {
+        if service_running(unit) {
+            seen = true;
+        } else if seen || invocation_id(unit) != before || waited >= Duration::from_secs(10) {
+            break;
+        }
+        tick();
+        glib::timeout_future(step).await;
+        waited += step;
+    }
+    Ok(())
+}
+
 /// Start a short service and wait for its end (up to 2 minutes): did it
 /// work?
 pub async fn run_unit(unit: &str) -> Result<(), String> {
-    start_unit(unit).await?;
-    for _ in 0..240 {
-        if !service_running(unit) {
-            break;
-        }
-        glib::timeout_future(Duration::from_millis(500)).await;
-    }
+    start_and_wait(unit, Duration::from_secs(120), || {}).await?;
     if service_failed(unit) {
         Err(tr("It did not work (see journalctl -u {unit}).").replace("{unit}", unit))
     } else {

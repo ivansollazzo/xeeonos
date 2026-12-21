@@ -303,6 +303,7 @@ echo "DOCKSTEP-sizes-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -oE 'X
 # - the check interval (xctl update --set-check-interval, as the app's
 #   preferences start it).
 grep -q 'XeeonOS è aggiornato' /usr/share/locale/it/LC_MESSAGES/xeeonos-control-panel.mo && echo APP-IT-translated
+test -f /usr/share/xeeonos-control-panel/icons/xeeonos-up-to-date-symbolic.svg && echo APP-icon-up-to-date
 grep -q '^Name\[it\]=Pannello di controllo XeeonOS$' /usr/share/applications/io.github.xeeonos.ControlPanel.desktop && echo APP-IT-menu
 runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
     systemctl --user is-active xeeonos-update-notify.path | sed s,^,NOTIFY-,
@@ -469,6 +470,7 @@ TIMEOUT=2400 tools/boot-test.sh \
     --expect "APP-gnome-software-starts" \
     --expect "APP-simple-scan-starts" \
     --expect "APP-xeeonos-control-panel-starts" \
+    --expect "APP-icon-up-to-date" \
     --expect "APP-IT-translated" \
     --expect "APP-IT-menu" \
     --expect "NOTIFY-active" \

@@ -10,7 +10,7 @@
 //! <name> --yes`, as root; polkit asks for an administrator's password).
 //! xctl writes what it is doing into /run/xeeonos-extension/status.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
@@ -18,7 +18,7 @@ use adw::prelude::*;
 use gettextrs::gettext as tr;
 use gtk::glib;
 
-use crate::system::{XCTL, read_status, run, service_failed, service_running, start_unit};
+use crate::system::{XCTL, read_status, run, service_failed, start_and_wait};
 
 const STATUS: &str = "/run/xeeonos-extension/status";
 
@@ -171,13 +171,13 @@ pub fn parse_listing(out: &str) -> Option<Listing> {
     })
 }
 
-/// The few words shown in the progress of a switch.
-fn progress_text(phase: &str, percent: Option<u32>) -> String {
+/// The few words shown by a switch while it turns `on` or off.
+fn progress_text(on: bool, phase: &str, percent: Option<u32>) -> String {
     match (phase, percent) {
         ("download", Some(p)) => tr("Downloading {percent}%").replace("{percent}", &p.to_string()),
         ("download", None) => tr("Downloading…"),
-        ("install", _) => tr("Applying…"),
-        _ => tr("Starting…"),
+        _ if on => tr("Turning on…"),
+        _ => tr("Turning off…"),
     }
 }
 
@@ -200,6 +200,10 @@ pub struct Extensions {
     search: gtk::SearchEntry,
     installed: adw::PreferencesGroup,
     available: adw::PreferencesGroup,
+    /// Turns by the title of the available ones while they are looked for.
+    looking: gtk::Spinner,
+    /// Counts the loads: the answer of an older one is dropped.
+    generation: Cell<u64>,
     rows: RefCell<Vec<Row>>,
     listing: RefCell<Listing>,
     /// An extension is being turned on or off (one at a time).
@@ -218,7 +222,13 @@ impl Extensions {
                 "Turned on for everyone on this computer. Changing them needs the password of an administrator.",
             ))
             .build();
-        let available = adw::PreferencesGroup::new();
+        let looking = gtk::Spinner::builder()
+            .valign(gtk::Align::Center)
+            .visible(false)
+            .build();
+        let available = adw::PreferencesGroup::builder()
+            .header_suffix(&looking)
+            .build();
         let page_box = adw::PreferencesPage::new();
         let search_group = adw::PreferencesGroup::new();
         search_group.add(&search);
@@ -226,17 +236,6 @@ impl Extensions {
         page_box.add(&installed);
         page_box.add(&available);
 
-        let loading = adw::StatusPage::builder()
-            .title(tr("Loading extensions…"))
-            .child(
-                &gtk::Spinner::builder()
-                    .spinning(true)
-                    .width_request(32)
-                    .height_request(32)
-                    .halign(gtk::Align::Center)
-                    .build(),
-            )
-            .build();
         let error = adw::StatusPage::builder()
             .icon_name("dialog-warning-symbolic")
             .title(tr("The extensions could not be listed"))
@@ -248,7 +247,6 @@ impl Extensions {
             .build();
         error.set_child(Some(&again));
         let stack = gtk::Stack::new();
-        stack.add_named(&loading, Some("loading"));
         stack.add_named(&error, Some("error"));
         stack.add_named(&page_box, Some("list"));
 
@@ -270,6 +268,8 @@ impl Extensions {
             search,
             installed,
             available,
+            looking,
+            generation: Cell::new(0),
             rows: RefCell::new(Vec::new()),
             listing: RefCell::new(Listing::default()),
             busy: RefCell::new(false),
@@ -289,29 +289,61 @@ impl Extensions {
         ui
     }
 
-    /// Ask xctl for the list, and show it.
+    /// Ask xctl for the list, and show it: the installed extensions at
+    /// once (`--offline` reads only this computer), then those published
+    /// for this version, looked for below them.
     pub fn load(self: &Rc<Self>) {
-        if self.rows.borrow().is_empty() {
-            self.stack.set_visible_child_name("loading");
+        // A switch is changing: the list is loaded again once it is done.
+        if *self.busy.borrow() {
+            return;
         }
+        let generation = self.generation.get() + 1;
+        self.generation.set(generation);
+        self.stack.set_visible_child_name("list");
         let ui = self.clone();
         glib::spawn_future_local(async move {
-            let (ok, out, errors) = run(&[XCTL, "extensions", "list", "--json"]).await;
-            match parse_listing(&out).filter(|_| ok) {
-                Some(listing) => {
-                    ui.fill(listing);
-                    ui.stack.set_visible_child_name("list");
+            let current = |ui: &Extensions| ui.generation.get() == generation;
+            let (ok, out, errors) = run(&[XCTL, "extensions", "list", "--json", "--offline"]).await;
+            if !current(&ui) {
+                return;
+            }
+            let Some(mut here) = parse_listing(&out).filter(|_| ok) else {
+                ui.error
+                    .set_description(xeeonos_apps_common::xctl_message(&errors).as_deref());
+                ui.stack.set_visible_child_name("error");
+                return;
+            };
+            // Keep the available ones of the last look while looking again.
+            {
+                let last = ui.listing.borrow();
+                if last.version == here.version {
+                    here.available = last
+                        .available
+                        .iter()
+                        .filter(|e| !here.installed.iter().any(|i| i.name == e.name))
+                        .cloned()
+                        .collect();
                 }
+            }
+            ui.fill(here, true);
+            let (ok, out, _) = run(&[XCTL, "extensions", "list", "--json"]).await;
+            if !current(&ui) || *ui.busy.borrow() {
+                return;
+            }
+            match parse_listing(&out).filter(|_| ok) {
+                Some(listing) => ui.fill(listing, false),
                 None => {
-                    ui.error
-                        .set_description(xeeonos_apps_common::xctl_message(&errors).as_deref());
-                    ui.stack.set_visible_child_name("error");
+                    ui.looking.set_spinning(false);
+                    ui.looking.set_visible(false);
+                    ui.available
+                        .set_description(Some(&tr("They could not be checked now.")));
                 }
             }
         });
     }
 
-    fn fill(self: &Rc<Self>, listing: Listing) {
+    /// Draw the list; `looking`: the available ones are still looked for.
+    fn fill(self: &Rc<Self>, listing: Listing, looking: bool) {
         for row in self.rows.borrow_mut().drain(..) {
             if row.ext.installed {
                 self.installed.remove(&row.row);
@@ -322,7 +354,10 @@ impl Extensions {
         self.available.set_title(
             &tr("Available for XeeonOS {version}").replace("{version}", &listing.version),
         );
+        self.looking.set_visible(looking);
+        self.looking.set_spinning(looking);
         self.available.set_description(Some(&match &listing.note {
+            _ if looking => tr("Looking for more extensions…"),
             Some(note) if note.contains("no network") => tr("Connect to the internet to see them."),
             Some(_) => tr("They could not be checked now."),
             None if listing.available.is_empty() => tr("None for now."),
@@ -570,28 +605,31 @@ impl Extensions {
             ext.name
         );
         *self.busy.borrow_mut() = true;
-        for row in self.rows.borrow().iter() {
-            row.switch.set_sensitive(false);
-            if row.ext.name == ext.name {
-                row.spinner.set_visible(true);
-                row.spinner.set_spinning(true);
-                row.progress.set_label(&progress_text("", None));
-                row.progress.set_visible(true);
-            }
+        // An answer still on its way would draw the list as it was.
+        self.generation.set(self.generation.get() + 1);
+        self.looking.set_spinning(false);
+        self.looking.set_visible(false);
+        // The switch moves at once; the words say it is not done yet.
+        if let Some(row) = self.rows.borrow().iter().find(|r| r.ext.name == ext.name) {
+            row.switch.set_active(on);
+            row.spinner.set_visible(true);
+            row.spinner.set_spinning(true);
+            row.progress.set_label(&progress_text(on, "", None));
+            row.progress.set_visible(true);
         }
         let ui = self.clone();
         let ext = ext.clone();
         glib::spawn_future_local(async move {
             let started = SystemTime::now();
-            let result = match start_unit(&unit).await {
+            let tick = || {
+                if let Some(s) = read_status(STATUS, Some(started)) {
+                    ui.progress(&ext.name, &progress_text(on, &s.phase, s.percent));
+                }
+            };
+            // A download can take long (ROCm is gigabytes).
+            let result = match start_and_wait(&unit, Duration::from_secs(6 * 3600), tick).await {
                 Err(e) => Err(e),
                 Ok(()) => {
-                    while service_running(&unit) {
-                        if let Some(s) = read_status(STATUS, Some(started)) {
-                            ui.progress(&ext.name, &progress_text(&s.phase, s.percent));
-                        }
-                        glib::timeout_future(Duration::from_millis(500)).await;
-                    }
                     let status = read_status(STATUS, Some(started));
                     match status {
                         Some(s) if s.phase == "failed" => Err(s.detail),

@@ -29,7 +29,21 @@ sudo xctl encryption on --reencrypt
 sudo xctl encryption off          # asks for the password (or the recovery key)
 ```
 
-The same is in Recovery ("Disk password").
+The same is in Recovery ("Disk password"), and on the desktop in Settings,
+Privacy & Security > Disk Encryption ([settings.md](settings.md)).
+
+Changing the password (a new recovery key is shown, the old one stops
+working):
+
+```sh
+printf '%s\n%s\n' "$current" "$new" | sudo xctl encryption change --password-stdin
+```
+
+Whether the password and the TPM are on is noted in
+`/var/lib/xeeonos/encryption` at every start
+(`xeeonos-encryption-state.service`) and whenever `xctl encryption` changes
+something: only root can read the LUKS header, and `xctl status --json`
+(which Settings reads as any user) takes it from there.
 
 Turning it on or off is **instant**: only the keys stored in the LUKS header
 change, not the data. With **on + re-encrypt** the whole partition is also

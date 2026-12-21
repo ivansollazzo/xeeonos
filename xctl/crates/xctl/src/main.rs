@@ -19,9 +19,13 @@ const USAGE: &str = "\
 Usage: xctl <command> [options]
 
 Commands:
-  status [--check]       Show the version, the channel and the state of the
+  status [--check|--json]
+                         Show the version, the channel and the state of the
                          sealed system. With --check, exit with an error if
-                         the system is not sealed.
+                         the system is not sealed. With --json, what GNOME
+                         Settings shows (version, updates, encryption,
+                         firewall, SSH server, boot menu, hibernation, disk
+                         health, snapshots), in JSON.
   update [options]       Download, verify and install the newest version of
                          the channel into the free /usr slot. The running
                          system is untouched; the new version starts at the
@@ -131,6 +135,10 @@ Commands:
                          recovery key, shown once. off: no password.
       --reencrypt        With on: also re-encrypt everything (slow).
       --password-stdin   Read the password from standard input.
+  encryption change --password-stdin
+                         Change the disk password (current, then new
+                         password, one line each on standard input); a new
+                         recovery key is shown, the old one stops working.
   encryption tpm on|off  With the password on: let this computer's TPM open
                          the disk by itself while Secure Boot is unchanged
                          (the password and recovery key still work).
@@ -167,7 +175,7 @@ fn main() {
     };
 
     let result = match command {
-        "status" => status::run(rest.first().is_some_and(|a| a == "--check")),
+        "status" => status::run(rest),
         "update" => update::run(rest),
         "rollback" => boot::rollback(rest),
         "install-system" => install::run_install(rest),

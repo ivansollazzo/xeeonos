@@ -45,7 +45,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Some(lock()?)
     };
     let result = run_update(args);
-    // The app XeeonOS Control Panel shows the error (xctl-fetch progress).
+    // The XeeonOS pages of Settings show the error (xctl-fetch progress).
     if let Err(e) = &result {
         progress::status("failed", None, &e.to_string());
     }
@@ -333,7 +333,7 @@ fn lock() -> Result<fs::File> {
     match file.try_lock() {
         Ok(()) => Ok(file),
         Err(fs::TryLockError::WouldBlock) => Err(err(
-            "another update is already running (XeeonOS Control Panel or a terminal); \
+            "another update is already running (Settings or a terminal); \
              wait for it to end",
         )),
         Err(fs::TryLockError::Error(e)) => Err(err(format!("cannot lock the update: {e}"))),

@@ -2,7 +2,7 @@
 //! - in a terminal, a whiptail progress bar (`--gauge`) with the step and
 //!   the percentage;
 //! - for the graphical installer, the status file named by $XCTL_STATUS
-//!   (`key=value` lines, as for the app XeeonOS Control Panel): phase, step,
+//!   (`key=value` lines, as for the XeeonOS pages of Settings): phase, step,
 //!   steps, percent, detail;
 //! - otherwise (scripts, tests), one line per step and every 10%.
 

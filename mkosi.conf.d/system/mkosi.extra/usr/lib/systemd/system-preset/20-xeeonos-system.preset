@@ -20,3 +20,5 @@ enable systemd-boot-update.service
 # language and keyboard layout of the system (docs/branding.md).
 enable xeeonos-boot-done.service
 enable xeeonos-boot-language.service
+# Whether the disk password is on, for GNOME Settings (docs/encryption.md).
+enable xeeonos-encryption-state.service

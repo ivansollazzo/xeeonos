@@ -15,20 +15,25 @@ pub const CACHE: &str = "/var/cache/xctl/update";
 /// available: shown at login and by `xctl status`.
 pub const UPDATE_AVAILABLE: &str = "/var/lib/xeeonos/update-available";
 /// Written by `xctl update` (as root) when a new version is installed and
-/// waits for a restart: its version. XeeonOS Control Panel and the top bar
+/// waits for a restart: its version. Settings and the top bar
 /// of the desktop say "ready, restart". Removed once it runs.
 pub const UPDATE_INSTALLED: &str = "/var/lib/xeeonos/update-installed";
 /// Written by `xctl update --extensions --check` (as root): the extensions
 /// turned on that have a newer build, one per line ("<name> <reason>"), for
-/// XeeonOS Control Panel. Absent: none.
+/// Settings. Absent: none.
 pub const EXT_UPDATE_AVAILABLE: &str = "/var/lib/xeeonos/extensions-update-available";
 /// The extensions turned on, off or updated whose change waits for a
 /// restart (names on one line), written by `xctl extensions enable|disable`
-/// and `xctl update --extensions`: XeeonOS Control Panel notifies it, the
+/// and `xctl update --extensions`: a notification says so, the
 /// top bar shows it. In /run: gone with the restart.
 pub const EXT_RESTART: &str = "/run/xeeonos/extensions-restart";
 /// Disk problems found by the last `xctl health` (xeeonos-health.timer).
 pub const HEALTH: &str = "/var/lib/xeeonos/health";
+/// The state of the disk password, for those who cannot read the LUKS
+/// header (everyone but root): `password=on|off` and `tpm=on|off` lines,
+/// written by `xctl encryption` (as root; at every start too,
+/// xeeonos-encryption-state.service).
+pub const ENCRYPTION_STATE: &str = "/var/lib/xeeonos/encryption";
 /// Update settings written by the administrator (docs/updates.md).
 pub const UPDATE_CONF: &str = "/etc/xeeonos/update.conf";
 /// The channel chosen by the administrator, if any.

@@ -6,7 +6,7 @@
 //! the file has grown, a few times per second. Without a terminal (services,
 //! logs) nothing changes: no progress line, only the usual messages.
 //!
-//! The app XeeonOS Control Panel follows an update through a status file
+//! The XeeonOS pages of Settings follow an update through a status file
 //! instead: when $XCTL_STATUS names one (xeeonos-update.service sets it),
 //! `xctl update` writes there what it is doing (`status`), and the downloads
 //! their progress, as a percentage of all the files of the update.

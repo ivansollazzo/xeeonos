@@ -54,7 +54,7 @@ pub fn run_encryption(args: &[String]) -> Result<()> {
             "--reencrypt" => reencrypt = true,
             "--password-stdin" => from_stdin = true,
             "tpm" if action.is_none() && !tpm => tpm = true,
-            a @ ("status" | "on" | "off") if action.is_none() => action = Some(a),
+            a @ ("status" | "on" | "off" | "change") if action.is_none() => action = Some(a),
             other => return Err(err(format!("unknown option for encryption: {other}"))),
         }
     }
@@ -73,12 +73,14 @@ pub fn run_encryption(args: &[String]) -> Result<()> {
                     },
                 };
                 tpm_on(&password)?;
+                save_state_now();
                 println!("{TPM_ON_TEXT}");
                 Ok(())
             }
             Some("off") => {
                 need_root("encryption tpm off")?;
                 tpm_off()?;
+                save_state_now();
                 println!("TPM unlock is off: the disk password is asked at every start.");
                 Ok(())
             }
@@ -88,6 +90,9 @@ pub fn run_encryption(args: &[String]) -> Result<()> {
     match action {
         None | Some("status") => {
             let dev = data_partition()?;
+            if crate::util::is_root() {
+                save_state(&dev);
+            }
             println!(
                 "encryption: {}",
                 if password_set(&dev)? {
@@ -113,6 +118,36 @@ pub fn run_encryption(args: &[String]) -> Result<()> {
                 },
             };
             let key = turn_on(&password, reencrypt)?;
+            save_state_now();
+            show_recovery_key(&key)
+        }
+        // GNOME Settings (Disk Encryption: change the password, or a new
+        // recovery key with the same password): the current password and the
+        // new one, one line each on standard input. A new recovery key comes
+        // with it; the old one stops working.
+        Some("change") => {
+            need_root("encryption change")?;
+            if !from_stdin {
+                return Err(err(
+                    "usage: xctl encryption change --password-stdin (current, then new password)",
+                ));
+            }
+            let current = read_stdin_line()?;
+            let new = read_stdin_line()?;
+            if new.is_empty() {
+                return Err(err("the new password is empty"));
+            }
+            let dev = data_partition()?;
+            if !password_set(&dev)? {
+                return Err(err("the disk password is off: turn it on first"));
+            }
+            let tpm = tpm_set(&dev).unwrap_or(false);
+            turn_off(&current)?;
+            let key = turn_on(&new, false)?;
+            if tpm {
+                tpm_on(&new)?;
+            }
+            save_state_now();
             show_recovery_key(&key)
         }
         Some(_) => {
@@ -128,6 +163,7 @@ pub fn run_encryption(args: &[String]) -> Result<()> {
                 },
             };
             turn_off(&password)?;
+            save_state_now();
             println!("Encryption is off: the computer starts without a disk password.");
             Ok(())
         }
@@ -475,6 +511,49 @@ pub fn data_partition() -> Result<String> {
         .ok_or_else(not)
 }
 
+/// The state of the disk password, as `xctl status --json` shows it:
+/// (password on, TPM on). Root reads the LUKS header; everyone else the
+/// file root writes (config::ENCRYPTION_STATE); None: not known.
+pub fn state() -> Option<(bool, bool)> {
+    if crate::util::is_root() {
+        let dev = data_partition().ok()?;
+        return Some((password_set(&dev).ok()?, tpm_set(&dev).unwrap_or(false)));
+    }
+    parse_state(&std::fs::read_to_string(crate::config::ENCRYPTION_STATE).ok()?)
+}
+
+fn parse_state(text: &str) -> Option<(bool, bool)> {
+    let value = |key: &str| {
+        text.lines()
+            .find_map(|l| l.strip_prefix(key)?.strip_prefix('='))
+            .map(|v| v.trim() == "on")
+    };
+    Some((value("password")?, value("tpm").unwrap_or(false)))
+}
+
+/// Write config::ENCRYPTION_STATE (root), for `state` without root.
+fn save_state(dev: &str) {
+    let Ok(password) = password_set(dev) else {
+        return;
+    };
+    let tpm = tpm_set(dev).unwrap_or(false);
+    let word = |b: bool| if b { "on" } else { "off" };
+    let path = std::path::Path::new(crate::config::ENCRYPTION_STATE);
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(
+        path,
+        format!("password={}\ntpm={}\n", word(password), word(tpm)),
+    );
+}
+
+fn save_state_now() {
+    if let Ok(dev) = data_partition() {
+        save_state(&dev);
+    }
+}
+
 /// Is the disk password on? xctl turns it on together with a recovery key,
 /// and removes both when it turns it off: the recovery key's token
 /// ("systemd-recovery") in the LUKS header tells.
@@ -533,6 +612,13 @@ fn read_stdin_line() -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn state_file() {
+        assert_eq!(parse_state("password=on\ntpm=off\n"), Some((true, false)));
+        assert_eq!(parse_state("password=off\n"), Some((false, false)));
+        assert_eq!(parse_state("tpm=on\n"), None);
+    }
 
     #[test]
     fn key() {

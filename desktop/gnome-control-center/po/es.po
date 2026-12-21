@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: XeeonOS Settings\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 21:19+0000\n"
+"POT-Creation-Date: 2026-12-21 21:27+0000\n"
 "PO-Revision-Date: 2026-12-21 20:58+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -1339,6 +1339,10 @@ msgstr ""
 "Aplicaciones de Flathub (Flatpak), con GNOME Software como tienda de apps"
 
 #. Extension manifest (extensions.txt)
+msgid "Developer Tools"
+msgstr "Herramientas de desarrollo"
+
+#. Extension manifest (extensions.txt)
 msgid "Developer tools: GCC, make, CMake, Meson, GDB and the system headers"
 msgstr ""
 "Herramientas de desarrollo: GCC, make, CMake, Meson, GDB y las cabeceras del "
@@ -1357,10 +1361,18 @@ msgid "Flatpak"
 msgstr "Flatpak"
 
 #. Extension manifest (extensions.txt)
+msgid "Gaming"
+msgstr "Juegos"
+
+#. Extension manifest (extensions.txt)
 msgid "Gaming: GameMode, the scx_lavd CPU scheduler, no split-lock slowdown"
 msgstr ""
 "Juegos: GameMode, el planificador de CPU scx_lavd, sin ralentización por "
 "split-lock"
+
+#. Extension manifest (extensions.txt)
+msgid "Intel Thermal Daemon"
+msgstr "Control térmico de Intel"
 
 #. Extension manifest (extensions.txt)
 msgid "Libvirt and QEMU/KVM host for virt-manager Flatpak"
@@ -1371,6 +1383,10 @@ msgid "NVIDIA CUDA toolkit: nvcc, CUDA libraries, headers (several GB)"
 msgstr ""
 "Kit de herramientas NVIDIA CUDA: nvcc, bibliotecas CUDA, cabeceras (varios "
 "GB)"
+
+#. Extension manifest (extensions.txt)
+msgid "NVIDIA Driver"
+msgstr "Controlador NVIDIA"
 
 #. Extension manifest (extensions.txt)
 msgid "NVIDIA driver (open kernel modules, GTX 16xx / RTX 20xx and newer)"
@@ -1401,6 +1417,10 @@ msgstr ""
 "Escáneres: SANE, escaneo sin controladores (red y USB), Escáner de documentos"
 
 #. Extension manifest (extensions.txt)
+msgid "Sharing"
+msgstr "Compartir"
+
+#. Extension manifest (extensions.txt)
 msgid ""
 "Sharing: send and receive files with the devices nearby (LocalSend "
 "compatible)"
@@ -1409,10 +1429,22 @@ msgstr ""
 "con LocalSend)"
 
 #. Extension manifest (extensions.txt)
+msgid "Steam Devices"
+msgstr "Dispositivos de Steam"
+
+#. Extension manifest (extensions.txt)
+msgid "TLP Power Saving"
+msgstr "Ahorro de energía TLP"
+
+#. Extension manifest (extensions.txt)
 msgid "TLP: advanced power saving for laptops (replaces the GNOME power modes)"
 msgstr ""
 "TLP: ahorro de energía avanzado para portátiles (sustituye los modos de "
 "energía de GNOME)"
+
+#. Extension manifest (extensions.txt)
+msgid "ThinkPad T14 AMD Touchpad"
+msgstr "Panel táctil ThinkPad T14 AMD"
 
 #. Extension manifest (extensions.txt)
 msgid ""
@@ -1420,6 +1452,14 @@ msgid ""
 msgstr ""
 "Panel táctil de ThinkPad T14/P14s AMD y E495 por SMBus (módulos de kernel "
 "modificados)"
+
+#. Extension manifest (extensions.txt)
+msgid "Virtual Machines"
+msgstr "Máquinas virtuales"
+
+#. Extension manifest (extensions.txt)
+msgid "XeeonOS Applications"
+msgstr "Aplicaciones de XeeonOS"
 
 #. Extension manifest (extensions.txt)
 msgid ""

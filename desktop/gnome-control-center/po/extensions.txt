@@ -5,22 +5,32 @@
 AMD ROCm SDK: hipcc, HIP and OpenCL SDKs, math libraries, headers
 AMD ROCm: HIP and OpenCL runtimes, rocminfo, rocm-smi
 Applications from Flathub (Flatpak), with GNOME Software as the app store
+Developer Tools
 Developer tools: GCC, make, CMake, Meson, GDB and the system headers
 Distrobox: other distributions in a container, with podman
 Docker: the Docker engine, Compose and Buildx
 Flatpak
+Gaming
 Gaming: GameMode, the scx_lavd CPU scheduler, no split-lock slowdown
+Intel Thermal Daemon
 Libvirt and QEMU/KVM host for virt-manager Flatpak
 NVIDIA CUDA toolkit: nvcc, CUDA libraries, headers (several GB)
+NVIDIA Driver
 NVIDIA driver (open kernel modules, GTX 16xx / RTX 20xx and newer)
 Podman: containers without root
 Printers: CUPS, network printers, the Printers page of Settings
 Printing
 Scanner
 Scanners: SANE, driverless scanning (network and USB), Document Scanner
+Sharing
 Sharing: send and receive files with the devices nearby (LocalSend compatible)
+Steam Devices
+TLP Power Saving
 TLP: advanced power saving for laptops (replaces the GNOME power modes)
+ThinkPad T14 AMD Touchpad
 ThinkPad T14/P14s AMD and E495 touchpad over SMBus (patched kernel modules)
+Virtual Machines
+XeeonOS Applications
 XeeonOS applications (.xapp): one file per application in ~/Applications, each in its own sandbox
 steam-devices: controllers and VR headsets for Steam (Flathub)
 thermald: keeps Intel processors cool before they slow down

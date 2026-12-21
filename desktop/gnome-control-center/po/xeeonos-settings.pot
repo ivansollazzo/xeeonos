@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: XeeonOS Settings\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 21:19+0000\n"
+"POT-Creation-Date: 2026-12-21 21:27+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1277,6 +1277,10 @@ msgid ""
 msgstr ""
 
 #. Extension manifest (extensions.txt)
+msgid "Developer Tools"
+msgstr ""
+
+#. Extension manifest (extensions.txt)
 msgid "Developer tools: GCC, make, CMake, Meson, GDB and the system headers"
 msgstr ""
 
@@ -1293,7 +1297,15 @@ msgid "Flatpak"
 msgstr ""
 
 #. Extension manifest (extensions.txt)
+msgid "Gaming"
+msgstr ""
+
+#. Extension manifest (extensions.txt)
 msgid "Gaming: GameMode, the scx_lavd CPU scheduler, no split-lock slowdown"
+msgstr ""
+
+#. Extension manifest (extensions.txt)
+msgid "Intel Thermal Daemon"
 msgstr ""
 
 #. Extension manifest (extensions.txt)
@@ -1302,6 +1314,10 @@ msgstr ""
 
 #. Extension manifest (extensions.txt)
 msgid "NVIDIA CUDA toolkit: nvcc, CUDA libraries, headers (several GB)"
+msgstr ""
+
+#. Extension manifest (extensions.txt)
+msgid "NVIDIA Driver"
 msgstr ""
 
 #. Extension manifest (extensions.txt)
@@ -1329,9 +1345,21 @@ msgid "Scanners: SANE, driverless scanning (network and USB), Document Scanner"
 msgstr ""
 
 #. Extension manifest (extensions.txt)
+msgid "Sharing"
+msgstr ""
+
+#. Extension manifest (extensions.txt)
 msgid ""
 "Sharing: send and receive files with the devices nearby (LocalSend "
 "compatible)"
+msgstr ""
+
+#. Extension manifest (extensions.txt)
+msgid "Steam Devices"
+msgstr ""
+
+#. Extension manifest (extensions.txt)
+msgid "TLP Power Saving"
 msgstr ""
 
 #. Extension manifest (extensions.txt)
@@ -1339,8 +1367,20 @@ msgid "TLP: advanced power saving for laptops (replaces the GNOME power modes)"
 msgstr ""
 
 #. Extension manifest (extensions.txt)
+msgid "ThinkPad T14 AMD Touchpad"
+msgstr ""
+
+#. Extension manifest (extensions.txt)
 msgid ""
 "ThinkPad T14/P14s AMD and E495 touchpad over SMBus (patched kernel modules)"
+msgstr ""
+
+#. Extension manifest (extensions.txt)
+msgid "Virtual Machines"
+msgstr ""
+
+#. Extension manifest (extensions.txt)
+msgid "XeeonOS Applications"
 msgstr ""
 
 #. Extension manifest (extensions.txt)

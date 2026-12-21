@@ -49,8 +49,7 @@ pub fn json() -> Result<serde_json::Value> {
             None => (true, None, None),
         },
     };
-    let (ssh_running, ssh_enabled, ssh_port) =
-        crate::ssh::state().unwrap_or((false, false, false));
+    let (ssh_running, ssh_enabled, ssh_port) = crate::ssh::state().unwrap_or((false, false, false));
     let secure_boot = match crate::secureboot::state() {
         crate::secureboot::State::On => "on",
         crate::secureboot::State::Setup => "setup",

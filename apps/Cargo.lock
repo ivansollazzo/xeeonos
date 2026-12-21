@@ -907,14 +907,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "xeeonos-control-panel"
+name = "xeeonos-update-notifier"
 version = "0.1.0"
 dependencies = [
  "gettext-rs",
  "gtk4",
- "libadwaita",
- "serde_json",
- "xeeonos-apps-common",
 ]
 
 [[package]]

@@ -14,10 +14,11 @@
 // - Straight to the desktop after login, also when the dock was enabled
 //   after the start.
 // - XeeonOS updates: an icon in the top bar while an update (system or
-//   extension) is downloaded and installed; an icon and a tile in the quick
-//   settings when an update is available, and when an update or an
-//   extension is ready and waits for a restart (files written by xctl, see
-//   docs/control-panel.md); the tile opens XeeonOS Control Panel.
+//   extension) is downloaded and installed, when an update is available,
+//   and when an update or an extension is ready and waits for a restart
+//   (files written by xctl, see docs/settings.md); clicking it opens the
+//   Updates page of Settings. The notifications are not ours: they come
+//   from apps/update-notifier, as from Settings.
 
 import Cairo from 'cairo';
 import Clutter from 'gi://Clutter';
@@ -34,19 +35,18 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {PopupMenu} from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as WorkspaceAnimation from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
-import {QuickToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
 const STATE_DIR = '/var/lib/xeeonos';
 const SYSTEM_UPDATE = 'update-available';
 const EXTENSIONS_UPDATE = 'extensions-update-available';
 const INSTALLED_UPDATE = 'update-installed';
-// What xctl is doing, written while a unit of XeeonOS Control Panel runs:
+// What xctl is doing, written while a unit started by Settings runs:
 // an update (system or extensions), or an extension turned on or off.
 const RUN_DIRS = {'xeeonos-update': 'update', 'xeeonos-extension': 'extension'};
 // The extensions whose change waits for a restart (names on one line).
 const EXT_RESTART = '/run/xeeonos/extensions-restart';
 const BUSY_PHASES = ['check', 'prepare', 'download', 'verify', 'install'];
-const CONTROL_PANEL = 'io.github.xeeonos.ControlPanel';
 
 // The few words of the extension, in the languages of XeeonOS.
 const WORDS = {
@@ -102,7 +102,18 @@ function readText(path) {
 // extensions asynchronously, and when the dock comes after the start the
 // overview stays open (seen in CI on #94). So once the start is over,
 // XeeonOS Shell closes it itself: it waits for any animation, and gives up
-// after ten seconds.
+// after ten seconds. With the dock turned off it leaves GNOME's overview
+// open, as GNOME does: there the dash is the way to open apps.
+const DOCK_UUID = 'xeeonos-dock@xeeonos.github.io';
+
+function dockEnabled() {
+    // How GNOME Shell decides which extensions run.
+    const s = global.settings;
+    return !s.get_boolean('disable-user-extensions') &&
+        s.get_strv('enabled-extensions').includes(DOCK_UUID) &&
+        !s.get_strv('disabled-extensions').includes(DOCK_UUID);
+}
+
 class LoginOverview {
     constructor() {
         this._timer = 0;
@@ -113,6 +124,10 @@ class LoginOverview {
     }
 
     _close() {
+        if (!dockEnabled()) {
+            console.log('XeeonOS Shell: login overview left open (dock off)');
+            return;
+        }
         let waited = 0;
         let last = '';
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
@@ -1394,44 +1409,29 @@ function runningVersion() {
     return line ? line.slice('IMAGE_VERSION='.length).replace(/"/g, '') : '';
 }
 
-// Open XeeonOS Control Panel, on a section ("updates", "extensions").
-function openControlPanel(section) {
-    Main.panel.closeQuickSettings();
+// Open the Updates page of Settings.
+function openUpdates() {
     try {
-        Gio.Subprocess.new(['xeeonos-control-panel', section], Gio.SubprocessFlags.NONE);
+        Gio.Subprocess.new(['gnome-control-center', 'system', 'xeeonos-updates'],
+            Gio.SubprocessFlags.NONE);
     } catch (e) {
-        Gio.DesktopAppInfo.new(`${CONTROL_PANEL}.desktop`)
-            ?.launch([], global.create_app_launch_context(0, -1));
+        logError(e, 'XeeonOS Shell: cannot open Settings');
     }
 }
 
-const UpdateToggle = GObject.registerClass(
-class UpdateToggle extends QuickToggle {
-    constructor() {
-        super({
-            title: words().update,
-            iconName: 'software-update-available-symbolic',
-            toggleMode: false,
-        });
-        this.checked = true;
-        this.section = 'updates';
-        this.connect('clicked', () => {
-            this.checked = true;
-            openControlPanel(this.section);
-        });
-    }
-});
-
 const UpdateIndicator = GObject.registerClass(
-class UpdateIndicator extends SystemIndicator {
+class UpdateIndicator extends PanelMenu.Button {
     constructor() {
-        super();
-        this._icon = this._addIndicator();
-        this._icon.icon_name = 'software-update-available-symbolic';
-        this._toggle = new UpdateToggle();
-        this.quickSettingsItems.push(this._toggle);
+        // No menu: a click opens the Updates page of Settings.
+        super(0.0, 'XeeonOS updates', true);
+        this._icon = new St.Icon({
+            icon_name: 'software-update-available-symbolic',
+            style_class: 'system-status-icon',
+        });
+        this.add_child(this._icon);
+        this.visible = false;
         this._version = runningVersion();
-        // The units of XeeonOS Control Panel running now (asked to
+        // The units started by Settings running now (asked to
         // systemctl while a status file says busy: a unit killed halfway
         // leaves its last phase there).
         this._running = [];
@@ -1491,7 +1491,16 @@ class UpdateIndicator extends SystemIndicator {
         });
     }
 
-    // Ask systemd which units of XeeonOS Control Panel run now.
+    vfunc_event(event) {
+        const type = event.type();
+        if (type === Clutter.EventType.BUTTON_RELEASE || type === Clutter.EventType.TOUCH_END) {
+            openUpdates();
+            return Clutter.EVENT_STOP;
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    // Ask systemd which units started by Settings run now.
     _askUnits() {
         if (this._asking)
             return;
@@ -1536,8 +1545,8 @@ class UpdateIndicator extends SystemIndicator {
         this._draw();
     }
 
-    // What to show: an update running (an icon in the top bar only), then
-    // one ready for the restart, then one available (icon and tile).
+    // What to show: an update running, then one ready for the restart,
+    // then one available. Its words are for screen readers.
     _state() {
         const w = words();
         const update = this._statuses?.update;
@@ -1547,19 +1556,18 @@ class UpdateIndicator extends SystemIndicator {
         const busyIcon = s => s.phase === 'install' ? 'emblem-synchronizing-symbolic' : 'folder-download-symbolic';
         if (update && BUSY_PHASES.includes(update.phase) &&
             (runs('xeeonos-update.service') || runs('xeeonos-update-extensions.service')))
-            return {icon: busyIcon(update), iconOnly: true};
+            return {icon: busyIcon(update), title: w.update};
         if (extension && BUSY_PHASES.includes(extension.phase) && runs('xeeonos-extension-*'))
-            return {icon: busyIcon(extension), iconOnly: true};
+            return {icon: busyIcon(extension), title: w.extensions};
         const installed = readText(`${STATE_DIR}/${INSTALLED_UPDATE}`);
         if (installed && installed !== this._version)
             return {icon: 'system-reboot-symbolic', title: `XeeonOS ${installed}`, subtitle: w.restart};
         if (update?.phase === 'done' && update.version && update.version !== this._version && !update.detail)
             return {icon: 'system-reboot-symbolic', title: `XeeonOS ${update.version}`, subtitle: w.restart};
         if (readText(EXT_RESTART)) {
-            return {icon: 'system-reboot-symbolic', title: w.extensions, subtitle: w.restartThem,
-                section: 'extensions'};
+            return {icon: 'system-reboot-symbolic', title: w.extensions, subtitle: w.restartThem};
         }
-        // The system first (XeeonOS Control Panel updates its extensions with it).
+        // The system first (Settings updates its extensions with it).
         const system = readText(`${STATE_DIR}/${SYSTEM_UPDATE}`);
         if (system) {
             return {icon: 'software-update-available-symbolic', title: w.update,
@@ -1574,15 +1582,9 @@ class UpdateIndicator extends SystemIndicator {
         const state = this._state();
         if (state) {
             this._icon.icon_name = state.icon;
-            if (!state.iconOnly) {
-                this._toggle.icon_name = state.icon;
-                this._toggle.title = state.title;
-                this._toggle.subtitle = state.subtitle;
-                this._toggle.section = state.section ?? 'updates';
-            }
+            this.accessible_name = state.subtitle ? `${state.title}: ${state.subtitle}` : state.title;
         }
-        this._icon.visible = Boolean(state);
-        this._toggle.visible = Boolean(state) && !state.iconOnly;
+        this.visible = Boolean(state);
     }
 
     destroy() {
@@ -1593,7 +1595,6 @@ class UpdateIndicator extends SystemIndicator {
         this._syncId = this._pollId = null;
         this._monitors.forEach(m => m.cancel());
         this._monitors = [];
-        this.quickSettingsItems.forEach(item => item.destroy());
         super.destroy();
     }
 });
@@ -1615,7 +1616,7 @@ export default class XeeonosShell extends Extension {
         this._overview = new OverviewGlass(this._wallpaper);
         this._login = new LoginOverview();
         this._updates = new UpdateIndicator();
-        Main.panel.statusArea.quickSettings.addExternalIndicator(this._updates);
+        Main.panel.addToStatusArea('xeeonos-updates', this._updates, 0, 'right');
     }
 
     disable() {

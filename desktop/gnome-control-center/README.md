@@ -1,0 +1,57 @@
+# GNOME Settings with the XeeonOS pages
+
+XeeonOS ships its own build of GNOME Settings (gnome-control-center): the
+package of Arch in the build's snapshot, same version, with the XeeonOS
+pages added. What the pages do: [docs/settings.md](../../docs/settings.md).
+
+```text
+build.sh              fetches Arch's recipe, adds ours, builds, installs
+panels/xeeonos/       our pages, in C (GTK 4 + libadwaita), GPL-3.0-or-later
+  xe-util.c             running xctl (pkexec), `xctl status --json`, units
+  xe-updates.c          System > Updates (+ the dot on System)
+  xe-extensions.c       System > Extensions
+  xe-security.c         Privacy & Security > Disk Encryption, Firewall
+  xe-maintenance.c      System > Snapshots, Disk Health, Startup & Recovery
+  xe-hooks.c            what the patches call: rows in System, Privacy,
+                        Power (Hibernation), About, Secure Shell
+  cc-dock-panel.c       the Dock panel (XeeonOS Dock, desktop/dock)
+  icons/                our symbolic icons (/usr/share/xeeonos-settings/icons)
+patches/              small changes to GNOME's files, applied in order
+  0001                  registers the Dock panel and our folder, the dot
+  0002                  System: our rows, GNOME's Software Updates row out
+  0003                  Privacy & Security, Power
+  0004                  About
+  0005                  Secure Shell through xctl
+po/                   our texts (domain xeeonos-settings), update.sh
+```
+
+## How it is built
+
+`mkosi.profiles/gnome/mkosi.build.chroot` runs `build.sh` after the apps:
+
+1. The version of gnome-control-center installed in the build (Arch's, of
+   the snapshot), e.g. `51.2.1-1`.
+2. Arch's recipe at that tag:
+   `gitlab.archlinux.org/archlinux/packaging/packages/gnome-control-center`.
+   Its sources are fetched as makepkg would, and its `prepare()` runs.
+3. Ours: `panels/xeeonos` copied in, `patches/` applied in order.
+4. Its `build()`, then `meson install` into the image, over Arch's files.
+   Our translations are compiled next to it.
+
+The result is kept per version and per hash of this folder, so the images
+of one CI run build it once.
+
+## A new snapshot
+
+A new snapshot with a new gnome-control-center is picked up by itself.
+When a patch no longer applies, the build stops with the patch's name: fix
+the patch in the snapshot's pull request (apply the others, change the
+file, `git diff` into the patch). Our pages use only public GNOME and
+libadwaita API besides `cc-panel.h` and the shell model, so they rarely
+need changes.
+
+## After changing texts
+
+`po/update.sh`, then translate the new entries of each `.po`
+([docs/translations.md](../../docs/translations.md)). The titles and
+descriptions of the system extensions are listed in `po/extensions.txt`.

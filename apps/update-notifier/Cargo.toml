@@ -1,0 +1,10 @@
+[package]
+name = "xeeonos-update-notifier"
+version.workspace = true
+edition.workspace = true
+description = "XeeonOS update notifications, shown as coming from GNOME Settings"
+publish.workspace = true
+
+[dependencies]
+gtk.workspace = true
+gettext-rs.workspace = true

@@ -172,7 +172,7 @@ xeeonos/extensions uses them ([extensions.md](extensions.md)).
 
 Done since December 2026: hidden boot menu (only XeeonOS + Recovery,
 automatic return to the last good version; [boot-menu.md](boot-menu.md)),
-the app XeeonOS Control Panel ([control-panel.md](control-panel.md)), delta updates
+the XeeonOS pages of Settings ([settings.md](settings.md)), delta updates
 ([updates.md](updates.md#delta-updates)), logo, Plymouth and quiet boot,
 suspend then hibernate (`xctl power`), graphical installer, setup and
 Recovery, video and keyboard drivers in the initrd, the calendar of Arch

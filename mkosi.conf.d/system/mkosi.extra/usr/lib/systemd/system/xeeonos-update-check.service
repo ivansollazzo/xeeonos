@@ -2,7 +2,7 @@
 # installs nothing (`sudo xctl update` does). The answer is shown at login
 # and by `xctl status`. Then: new builds of the system extensions turned on
 # (noted in /var/lib/xeeonos/extensions-update-available). The app XeeonOS
-# Updates notifies both (docs/control-panel.md).
+# Updates notifies both (docs/settings.md).
 [Unit]
 Description=Check for a new XeeonOS version
 Documentation=https://github.com/xeeonos/core/blob/testing/docs/maintenance.md

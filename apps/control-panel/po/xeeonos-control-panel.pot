@@ -1,18 +1,6 @@
-# SOME DESCRIPTIVE TITLE.
-# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the xeeonos-control-panel package.
-# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
-#
-#, fuzzy
 msgid ""
 msgstr ""
 "Project-Id-Version: xeeonos-control-panel\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 12:19+0000\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -23,10 +11,10 @@ msgstr ""
 msgid "Downloading…"
 msgstr ""
 
-msgid "Applying…"
+msgid "Turning on…"
 msgstr ""
 
-msgid "Starting…"
+msgid "Turning off…"
 msgstr ""
 
 msgid "Search extensions"
@@ -35,12 +23,7 @@ msgstr ""
 msgid "Installed"
 msgstr ""
 
-msgid ""
-"Turned on for everyone on this computer. Changing them needs the password of "
-"an administrator."
-msgstr ""
-
-msgid "Loading extensions…"
+msgid "Turned on for everyone on this computer. Changing them needs the password of an administrator."
 msgstr ""
 
 msgid "The extensions could not be listed"
@@ -52,13 +35,16 @@ msgstr ""
 msgid "Extensions"
 msgstr ""
 
+msgid "They could not be checked now."
+msgstr ""
+
 msgid "Available for XeeonOS {version}"
 msgstr ""
 
-msgid "Connect to the internet to see them."
+msgid "Looking for more extensions…"
 msgstr ""
 
-msgid "They could not be checked now."
+msgid "Connect to the internet to see them."
 msgstr ""
 
 msgid "None for now."
@@ -82,10 +68,7 @@ msgstr ""
 msgid "It cannot be on together with: {names}. They will be turned off."
 msgstr ""
 
-msgid ""
-"{name} is a special extension: {description}. Without it, what depends on it "
-"stops working for everyone on this computer. Nothing is deleted: turning it "
-"on again brings everything back."
+msgid "{name} is a special extension: {description}. Without it, what depends on it stops working for everyone on this computer. Nothing is deleted: turning it on again brings everything back."
 msgstr ""
 
 msgid "These extensions need it and will be turned off too: {names}."
@@ -136,10 +119,7 @@ msgstr ""
 msgid "Restart into Recovery?"
 msgstr ""
 
-msgid ""
-"Recovery can reinstall XeeonOS, go back to the previous version, restore "
-"your                  data from a snapshot or erase everything. The computer "
-"restarts now: save                  your work first."
+msgid "Recovery can reinstall XeeonOS, go back to the previous version, restore your data from a snapshot or erase everything. The computer restarts now: save your work first."
 msgstr ""
 
 msgid "Restart"
@@ -206,9 +186,7 @@ msgstr ""
 msgid "XeeonOS {version} is available"
 msgstr ""
 
-msgid ""
-"Installed now: {current}. The update installs while you use the computer and "
-"starts with the next restart, together with the system extensions turned on."
+msgid "Installed now: {current}. The update installs while you use the computer and starts with the next restart, together with the system extensions turned on."
 msgstr ""
 
 msgid "Install"
@@ -253,15 +231,16 @@ msgstr ""
 msgid "XeeonOS {version} cannot be installed yet"
 msgstr ""
 
-msgid ""
-"The system extensions turned on ({names}) are not ready for this version "
-"yet: they usually follow shortly. Try again later."
+msgid "The system extensions turned on ({names}) are not ready for this version yet: they usually follow shortly. Try again later."
 msgstr ""
 
 msgid "The update did not work"
 msgstr ""
 
 msgid "Nothing was changed on the system."
+msgstr ""
+
+msgid "Starting…"
 msgstr ""
 
 msgid "The update stopped (see journalctl -u {unit})."
@@ -309,6 +288,12 @@ msgstr ""
 msgid "Installing…"
 msgstr ""
 
+msgid "System extensions are ready"
+msgstr ""
+
+msgid "Restart the computer to finish the changes to: {names}."
+msgstr ""
+
 msgid "Open XeeonOS Control Panel to install it."
 msgstr ""
 
@@ -317,3 +302,4 @@ msgstr ""
 
 msgid "Open"
 msgstr ""
+

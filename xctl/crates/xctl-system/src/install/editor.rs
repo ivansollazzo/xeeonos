@@ -9,6 +9,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use xctl_core::i18n::tr;
 
 use super::disks::{self, Disk, Free, GIB, MIB, human, round_down, round_up};
 use super::plan::{
@@ -35,7 +36,12 @@ pub fn choose(disks: Vec<Disk>) -> Result<Option<Plan>> {
             ),
         ];
         let items = pairs(&how);
-        let Some(mode) = ui::menu(TITLE, "How do you want to install XeeonOS?", &items, None)?
+        let Some(mode) = ui::menu(
+            &tr(TITLE),
+            &tr("How do you want to install XeeonOS?"),
+            &items,
+            None,
+        )?
         else {
             return Ok(None);
         };
@@ -52,25 +58,24 @@ pub fn choose(disks: Vec<Disk>) -> Result<Option<Plan>> {
         if items.is_empty() {
             let why: Vec<String> = disks.iter().filter_map(free_space_problem).collect();
             ui::message(
-                TITLE,
-                &format!(
-                    "No disk fits. XeeonOS needs {} on a whole disk, or {} of free \
-                     space next to another system.\n\n{}",
-                    human(MIN_BYTES),
-                    human(MIN_BYTES),
-                    why.join("\n")
-                ),
+                &tr(TITLE),
+                &tr(
+                    "No disk fits. XeeonOS needs {size} on a whole disk, or {size} of free \
+                     space next to another system.\n\n{why}",
+                )
+                .replace("{size}", &human(MIN_BYTES))
+                .replace("{why}", &why.join("\n")),
             )?;
             continue;
         }
-        let Some(path) = ui::menu(TITLE, "Choose the disk:", &items, None)? else {
+        let Some(path) = ui::menu(&tr(TITLE), &tr("Choose the disk:"), &items, None)? else {
             continue;
         };
         let plan = match mode.as_str() {
             "whole" => Plan::new(&path, Mode::Whole),
             "free" => Plan::new(&path, Mode::Free),
             _ => {
-                ui::working(TITLE, "Looking at the partitions...");
+                ui::working(&tr(TITLE), &tr("Looking at the partitions..."));
                 let disk = disks::disk(&path, true)?;
                 match edit(&disk)? {
                     Some(plan) => plan,
@@ -213,7 +218,8 @@ fn edit(disk: &Disk) -> Result<Option<Plan>> {
             Some(e) => text.push_str(&format!("! {}", cut(e, 140))),
             None => text.push_str("Ready: choose Done to see the summary."),
         }
-        let Some(choice) = ui::menu("Manual installation", &text, &items, Some("done"))? else {
+        let Some(choice) = ui::menu(&tr("Manual installation"), &text, &items, Some("done"))?
+        else {
             return Ok(None);
         };
 
@@ -223,7 +229,7 @@ fn edit(disk: &Disk) -> Result<Option<Plan>> {
                 if layout.errors.is_empty() {
                     return Ok(Some(plan));
                 }
-                ui::message("Manual installation", &layout.errors.join("\n\n"))?;
+                ui::message(&tr("Manual installation"), &layout.errors.join("\n\n"))?;
             }
             "undo" => {
                 if let Some(p) = history.pop() {
@@ -247,12 +253,10 @@ fn edit(disk: &Disk) -> Result<Option<Plan>> {
                     .unwrap_or(usize::MAX);
                 if let Some(it) = layout.items.get(index) {
                     let remove = ui::yes_no(
-                        "New partition",
-                        &format!(
-                            "Remove the new partition {} ({})?",
-                            it.title,
-                            human(it.size)
-                        ),
+                        &tr("New partition"),
+                        &tr("Remove the new partition {title} ({size})?")
+                            .replace("{title}", &it.title.to_string())
+                            .replace("{size}", &human(it.size).to_string()),
                         false,
                     )?;
                     if remove {
@@ -290,7 +294,7 @@ fn partition_menu(part: &disks::Part, plan: &mut Plan) -> Result<()> {
     let resized = plan.resize.iter().any(|r| r.partition == part.node);
     let mut items: Vec<(String, String)> = Vec::new();
     if deleted || resized {
-        items.push(("restore".into(), "Restore: leave it as it is".into()));
+        items.push(("restore".into(), tr("Restore: leave it as it is")));
     }
     if !deleted {
         match (&part.no_shrink, part.min_size) {
@@ -300,16 +304,16 @@ fn partition_menu(part: &disks::Part, plan: &mut Plan) -> Result<()> {
             (Some(why), _) => items.push(("cannot".into(), format!("(Cannot be resized: {why})"))),
             _ => {}
         }
-        items.push(("delete".into(), "Delete (everything on it is lost)".into()));
+        items.push(("delete".into(), tr("Delete (everything on it is lost)")));
         if part.is_esp() {
-            items.push(("efi".into(), "Use as the EFI System Partition".into()));
+            items.push(("efi".into(), tr("Use as the EFI System Partition")));
         }
     }
     let mut text = format!("{}  {}  {}", part.node, part.title(), human(part.size));
     if let Some(u) = part.used {
         text.push_str(&format!("\n{} used", human(u)));
     }
-    let Some(choice) = ui::menu("Partition", &text, &items, None)? else {
+    let Some(choice) = ui::menu(&tr("Partition"), &text, &items, None)? else {
         return Ok(());
     };
     match choice.as_str() {
@@ -360,12 +364,12 @@ fn partition_menu(part: &disks::Part, plan: &mut Plan) -> Result<()> {
 fn free_menu(f: Free, plan: &mut Plan) -> Result<()> {
     let mut items = Vec::new();
     if f.size >= MIN_BYTES {
-        items.push(("xeeonos".to_string(), "Give it to XeeonOS".to_string()));
+        items.push(("xeeonos".to_string(), tr("Give it to XeeonOS")));
     }
-    items.push(("create".to_string(), "Create a partition here".to_string()));
+    items.push(("create".to_string(), tr("Create a partition here")));
     let Some(choice) = ui::menu(
-        "Free space",
-        &format!("{} of free space", human(f.size)),
+        &tr("Free space"),
+        &tr("{size} of free space").replace("{size}", &human(f.size).to_string()),
         &items,
         None,
     )?
@@ -394,7 +398,7 @@ fn free_menu(f: Free, plan: &mut Plan) -> Result<()> {
             };
             let size = round_down(size.min(room), MIB);
             if size < 16 * MIB {
-                ui::message("New partition", "A partition is at least 16 MiB.")?;
+                ui::message(&tr("New partition"), &tr("A partition is at least 16 MiB."))?;
                 return Ok(());
             }
             let fs_items: Vec<(String, String)> = NEW_FILESYSTEMS
@@ -409,12 +413,17 @@ fn free_menu(f: Free, plan: &mut Plan) -> Result<()> {
                     (f.to_string(), what.to_string())
                 })
                 .collect();
-            let Some(filesystem) =
-                ui::menu("New partition", "File system:", &fs_items, Some("ext4"))?
+            let Some(filesystem) = ui::menu(
+                &tr("New partition"),
+                &tr("File system:"),
+                &fs_items,
+                Some("ext4"),
+            )?
             else {
                 return Ok(());
             };
-            let Some(label) = ui::input("New partition", "Name (label):", "Data")? else {
+            let Some(label) = ui::input(&tr("New partition"), &tr("Name (label):"), &tr("Data"))?
+            else {
                 return Ok(());
             };
             // In the area XeeonOS uses, the new partition comes after it.
@@ -460,7 +469,7 @@ fn xeeonos_menu(
         human(x.size),
         human(MIN_BYTES)
     );
-    let Some(choice) = ui::menu("XeeonOS", &text, &items, None)? else {
+    let Some(choice) = ui::menu(&tr("XeeonOS"), &text, &items, None)? else {
         return Ok(());
     };
     match choice.as_str() {
@@ -509,7 +518,7 @@ fn choose_efi(disk: &Disk, plan: &mut Plan) -> Result<()> {
         .collect();
     items.push((
         "new".into(),
-        "A new one (1 GiB of the space for XeeonOS)".into(),
+        tr("A new one (1 GiB of the space for XeeonOS)"),
     ));
     let current = match &plan.efi {
         Some(Efi::Existing(n)) => Some(n.as_str()),
@@ -517,8 +526,8 @@ fn choose_efi(disk: &Disk, plan: &mut Plan) -> Result<()> {
         None => None,
     };
     let Some(choice) = ui::menu(
-        "EFI System Partition",
-        "Where systemd-boot goes (and the kernels, if it has room):",
+        &tr("EFI System Partition"),
+        &tr("Where systemd-boot goes (and the kernels, if it has room):"),
         &items,
         current,
     )?
@@ -541,7 +550,11 @@ fn ask_size(title: &str, text: &str, now: u64) -> Result<Option<u64>> {
         } else {
             format!("{}M", now / MIB)
         };
-        let Some(answer) = ui::input(title, &format!("{text}\n\nIn GiB (or M for MiB):"), &init)?
+        let Some(answer) = ui::input(
+            title,
+            &tr("{text}\n\nIn GiB (or M for MiB):").replace("{text}", text),
+            &init,
+        )?
         else {
             return Ok(None);
         };
@@ -549,7 +562,8 @@ fn ask_size(title: &str, text: &str, now: u64) -> Result<Option<u64>> {
             Some(n) => return Ok(Some(n)),
             None => ui::message(
                 title,
-                &format!("\"{answer}\" is not a size, e.g. 40 or 40G or 500M."),
+                &tr("\"{answer}\" is not a size, e.g. 40 or 40G or 500M.")
+                    .replace("{answer}", &answer.to_string()),
             )?,
         }
     }
@@ -604,7 +618,7 @@ pub fn confirm(disk: &Disk, plan: &Plan, ops: &[String]) -> Result<bool> {
         };
         let mut text = format!("{summary}\n\n{what} To confirm, type {name}:");
         loop {
-            let Some(answer) = ui::input("Summary", &text, "")? else {
+            let Some(answer) = ui::input(&tr("Summary"), &text, "")? else {
                 return Ok(false);
             };
             if answer.trim() == name {
@@ -617,8 +631,9 @@ pub fn confirm(disk: &Disk, plan: &Plan, ops: &[String]) -> Result<bool> {
         }
     } else {
         ui::yes_no(
-            "Summary",
-            &format!("{summary}\n\nThe boot menu also offers the other systems. Install?"),
+            &tr("Summary"),
+            &tr("{summary}\n\nThe boot menu also offers the other systems. Install?")
+                .replace("{summary}", &summary.to_string()),
             false,
         )
     }

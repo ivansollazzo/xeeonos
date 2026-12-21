@@ -1,0 +1,344 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: xeeonos-control-panel\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Downloading {percent}%"
+msgstr "Download {percent} %"
+
+msgid "Downloading…"
+msgstr "Download…"
+
+msgid "Turning on…"
+msgstr "Wird eingeschaltet…"
+
+msgid "Turning off…"
+msgstr "Wird ausgeschaltet…"
+
+msgid "Search extensions"
+msgstr "Erweiterungen durchsuchen"
+
+msgid "Installed"
+msgstr "Installiert"
+
+msgid ""
+"Turned on for everyone on this computer. Changing them needs the password of"
+" an administrator."
+msgstr ""
+"Für alle auf diesem Computer eingeschaltet. Zum Ändern wird das Passwort "
+"eines Administrators gebraucht."
+
+msgid "The extensions could not be listed"
+msgstr "Die Erweiterungen konnten nicht aufgelistet werden"
+
+msgid "Try Again"
+msgstr "Erneut versuchen"
+
+msgid "Extensions"
+msgstr "Erweiterungen"
+
+msgid "They could not be checked now."
+msgstr "Sie konnten gerade nicht geprüft werden."
+
+msgid "Available for XeeonOS {version}"
+msgstr "Verfügbar für XeeonOS {version}"
+
+msgid "Looking for more extensions…"
+msgstr "Weitere Erweiterungen werden gesucht…"
+
+msgid "Connect to the internet to see them."
+msgstr "Verbinde dich mit dem Internet, um sie zu sehen."
+
+msgid "None for now."
+msgstr "Im Moment keine."
+
+msgid "Downloaded when you turn them on."
+msgstr "Werden heruntergeladen, wenn du sie einschaltest."
+
+msgid "Included"
+msgstr "Enthalten"
+
+msgid "Restart needed"
+msgstr "Neustart nötig"
+
+msgid "Needs {name}"
+msgstr "Braucht {name}"
+
+msgid "{name} needs other extensions, which will be turned on too:"
+msgstr ""
+"{name} braucht andere Erweiterungen, die ebenfalls eingeschaltet werden:"
+
+msgid "It cannot be on together with: {names}. They will be turned off."
+msgstr ""
+"Sie kann nicht zusammen mit {names} eingeschaltet sein. Diese werden "
+"ausgeschaltet."
+
+msgid ""
+"{name} is a special extension: {description}. Without it, what depends on it"
+" stops working for everyone on this computer. Nothing is deleted: turning it"
+" on again brings everything back."
+msgstr ""
+"{name} ist eine besondere Erweiterung: {description}. Ohne sie funktioniert "
+"alles, was davon abhängt, für niemanden auf diesem Computer mehr. Es wird "
+"nichts gelöscht: Wenn du sie wieder einschaltest, ist alles wieder da."
+
+msgid "These extensions need it and will be turned off too: {names}."
+msgstr ""
+"Diese Erweiterungen brauchen sie und werden ebenfalls ausgeschaltet: "
+"{names}."
+
+msgid "Turn On {name}?"
+msgstr "{name} einschalten?"
+
+msgid "Turn On"
+msgstr "Einschalten"
+
+msgid "Turn Off {name}?"
+msgstr "{name} ausschalten?"
+
+msgid "Turn Off"
+msgstr "Ausschalten"
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "It did not work (see journalctl -u {unit})."
+msgstr "Es hat nicht funktioniert (siehe journalctl -u {unit})."
+
+msgid "Restart the computer to finish turning {name} on or off."
+msgstr ""
+"Starte den Computer neu, um das Ein- oder Ausschalten von {name} "
+"abzuschließen."
+
+msgid "{name} is on"
+msgstr "{name} ist eingeschaltet"
+
+msgid "{name} is off"
+msgstr "{name} ist ausgeschaltet"
+
+msgid "Updates"
+msgstr "Updates"
+
+msgid "Restart into Recovery…"
+msgstr "In die Wiederherstellung neu starten…"
+
+msgid "About XeeonOS Control Panel"
+msgstr "Über XeeonOS-Systemsteuerung"
+
+msgid "Main Menu"
+msgstr "Hauptmenü"
+
+msgid "XeeonOS Control Panel"
+msgstr "XeeonOS-Systemsteuerung"
+
+msgid "Restart into Recovery?"
+msgstr "In die Wiederherstellung neu starten?"
+
+msgid ""
+"Recovery can reinstall XeeonOS, go back to the previous version, restore "
+"your data from a snapshot or erase everything. The computer restarts now: "
+"save your work first."
+msgstr ""
+"Die Wiederherstellung kann XeeonOS neu installieren, zur vorherigen Version "
+"zurückkehren, deine Daten aus einem Schnappschuss wiederherstellen oder "
+"alles löschen. Der Computer startet jetzt neu: Speichere zuerst deine "
+"Arbeit."
+
+msgid "Restart"
+msgstr "Neu starten"
+
+msgid "Based on Arch Linux"
+msgstr "Basiert auf Arch Linux"
+
+msgid "{done} MB of {total} MB"
+msgstr "{done} MB von {total} MB"
+
+msgid "{time} left"
+msgstr "noch {time}"
+
+#. Translators: the decimal separator, "." in English.
+msgid "decimal-separator"
+msgstr ","
+
+msgid "The password of an administrator is needed."
+msgstr "Das Passwort eines Administrators wird gebraucht."
+
+msgid "A newer build is available"
+msgstr "Ein neuerer Build ist verfügbar"
+
+msgid "Not downloaded yet"
+msgstr "Noch nicht heruntergeladen"
+
+msgid "{name} ({i} of {n})"
+msgstr "{name} ({i} von {n})"
+
+msgid "Could not look for updates."
+msgstr "Es konnte nicht nach Updates gesucht werden."
+
+msgid "Stable"
+msgstr "Stabil"
+
+msgid "Testing"
+msgstr "Testing"
+
+msgid "What is new in this version"
+msgstr "Was ist neu in dieser Version"
+
+msgid "Update Preferences"
+msgstr "Update-Einstellungen"
+
+msgid "Version {version}"
+msgstr "Version {version}"
+
+msgid "Version {version} · {channel} channel"
+msgstr "Version {version} · Kanal {channel}"
+
+msgid "Looking for updates…"
+msgstr "Suche nach Updates…"
+
+msgid "Last checked at {time}"
+msgstr "Zuletzt geprüft um {time}"
+
+msgid "XeeonOS is up to date"
+msgstr "XeeonOS ist auf dem neuesten Stand"
+
+msgid "Check Again"
+msgstr "Erneut prüfen"
+
+msgid "XeeonOS {version} is available"
+msgstr "XeeonOS {version} ist verfügbar"
+
+msgid ""
+"Installed now: {current}. The update installs while you use the computer and"
+" starts with the next restart, together with the system extensions turned "
+"on."
+msgstr ""
+"Jetzt installiert: {current}. Das Update wird installiert, während du den "
+"Computer benutzt, und startet beim nächsten Neustart, zusammen mit den "
+"eingeschalteten Systemerweiterungen."
+
+msgid "Install"
+msgstr "Installieren"
+
+msgid "System extension updates available"
+msgstr "Updates für Systemerweiterungen verfügbar"
+
+msgid "New builds for XeeonOS {version}: {count}"
+msgstr "Neue Builds für XeeonOS {version}: {count}"
+
+msgid "Update System Extensions"
+msgstr "Systemerweiterungen aktualisieren"
+
+msgid "Updating XeeonOS…"
+msgstr "XeeonOS wird aktualisiert…"
+
+msgid "You can keep using the computer, and close this window too."
+msgstr ""
+"Du kannst den Computer weiter benutzen und auch dieses Fenster schließen."
+
+msgid "Updating system extensions…"
+msgstr "Systemerweiterungen werden aktualisiert…"
+
+msgid "XeeonOS {version} is ready"
+msgstr "XeeonOS {version} ist bereit"
+
+msgid "Restart the computer to start using it."
+msgstr "Starte den Computer neu, um es zu verwenden."
+
+msgid "Restart Now"
+msgstr "Jetzt neu starten"
+
+msgid "System extensions updated"
+msgstr "Systemerweiterungen aktualisiert"
+
+msgid "They are already in use."
+msgstr "Sie sind bereits in Gebrauch."
+
+msgid "Restart the computer to use the new build of: {names}."
+msgstr ""
+"Starte den Computer neu, um den neuen Build zu verwenden von: {names}."
+
+msgid "XeeonOS {version} cannot be installed yet"
+msgstr "XeeonOS {version} kann noch nicht installiert werden"
+
+msgid ""
+"The system extensions turned on ({names}) are not ready for this version "
+"yet: they usually follow shortly. Try again later."
+msgstr ""
+"Die eingeschalteten Systemerweiterungen ({names}) sind für diese Version "
+"noch nicht bereit: Sie folgen meist kurz danach. Versuche es später erneut."
+
+msgid "The update did not work"
+msgstr "Das Update hat nicht funktioniert"
+
+msgid "Nothing was changed on the system."
+msgstr "Am System wurde nichts geändert."
+
+msgid "Starting…"
+msgstr "Start…"
+
+msgid "The update stopped (see journalctl -u {unit})."
+msgstr "Das Update wurde gestoppt (siehe journalctl -u {unit})."
+
+msgid "Changing these settings asks for the password of an administrator."
+msgstr ""
+"Zum Ändern dieser Einstellungen wird das Passwort eines Administrators "
+"abgefragt."
+
+msgid "Channel"
+msgstr "Kanal"
+
+msgid "Stable: fixed versions. Testing: what comes next."
+msgstr "Stabil: feste Versionen. Testing: was als Nächstes kommt."
+
+msgid "Every 6 hours"
+msgstr "Alle 6 Stunden"
+
+msgid "Every day"
+msgstr "Jeden Tag"
+
+msgid "Every week"
+msgstr "Jede Woche"
+
+msgid "Never (only by hand)"
+msgstr "Nie (nur von Hand)"
+
+msgid "Look for updates"
+msgstr "Nach Updates suchen"
+
+msgid "Saved"
+msgstr "Gespeichert"
+
+msgid "Checking the version…"
+msgstr "Die Version wird geprüft…"
+
+msgid "Comparing with the installed version…"
+msgstr "Vergleich mit der installierten Version…"
+
+msgid "Downloading {item}…"
+msgstr "{item} wird heruntergeladen…"
+
+msgid "Checking the files…"
+msgstr "Die Dateien werden geprüft…"
+
+msgid "Installing…"
+msgstr "Wird installiert…"
+
+msgid "System extensions are ready"
+msgstr "Systemerweiterungen sind bereit"
+
+msgid "Restart the computer to finish the changes to: {names}."
+msgstr "Starte den Computer neu, um die Änderungen abzuschließen an: {names}."
+
+msgid "Open XeeonOS Control Panel to install it."
+msgstr "Öffne die XeeonOS-Systemsteuerung, um es zu installieren."
+
+msgid "New builds of: {names}."
+msgstr "Neue Builds von: {names}."
+
+msgid "Open"
+msgstr "Öffnen"

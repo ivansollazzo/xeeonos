@@ -48,9 +48,12 @@ opens it on a section (on the window already open too; the app action
     not downloaded yet), and **Update System Extensions**;
   - a version installed and waiting for the restart: **Restart Now** (it is
     not offered again before the restart).
-- **While it installs**: a progress bar with the percentage of the download
+- **While it looks or installs**: a spinner and what it is doing
+  ("Looking for updates…", "Checking the files…"); a progress bar only
+  while it downloads, with the percentage
   (MB done, speed, time left; for extensions, which one of how many), then
-  "Checking the files…" and "Installing…". **Cancel** stops it until it
+  "Checking the files…" and "Installing…". Up to date: a check mark in a
+  circle (`xeeonos-up-to-date-symbolic`, shipped with the app). **Cancel** stops it until it
   starts writing (the new `/usr`, or an extension): nothing on the system
   has changed until then. The computer stays usable, and closing the window
   does not stop the update: opening it again shows where it is.
@@ -72,11 +75,15 @@ opens it on a section (on the window already open too; the app action
 - Before a change, the app says what xctl would ask in a terminal:
   extensions it needs (turned on too), extensions in conflict (turned off),
   a special extension (Flatpak, Printing: what stops working), extensions
-  that need the one turned off. Then a spinner and the progress on the row
-  ("Downloading 42%"), and a message at the end.
+  that need the one turned off. Then the switch moves at once, with a
+  spinner and the progress on its row ("Turning on…", "Downloading 42%",
+  "Turning off…"), and a message at the end. The other switches stay as
+  they are; one change at a time.
 - A search box filters by name and description.
 
-The list comes from `xctl extensions list --json`. `Title=` and `Icon=` of
+The list comes from `xctl extensions list --json`: first with `--offline`
+(only this computer, so the installed ones show at once), then without,
+while a spinner by *Available* says it is still looking. `Title=` and `Icon=` of
 an extension's manifest give its name and icon here
 ([extensions.md](extensions.md)).
 
@@ -156,20 +163,13 @@ preferences ──StartUnit──> xeeonos-update-channel@<stable|testing>.servi
 ## Languages
 
 The texts are written in English, and translated with gettext:
-`apps/control-panel/po/<language>.po` (Italian: `it.po`), compiled into the
-image by `mkosi.profiles/gnome/mkosi.build.chroot`. The app follows the
-language of the system. To add a language, or after changing texts:
-
-```sh
-cd apps/control-panel
-xgettext --language=C --keyword=tr --from-code=UTF-8 --add-comments=Translators \
-    --no-location --package-name=xeeonos-control-panel \
-    -o po/xeeonos-control-panel.pot src/*.rs
-msgmerge --update po/it.po po/xeeonos-control-panel.pot     # or msginit for a new one
-```
+`apps/control-panel/po/<language>.po` (Italian, German, French, Spanish,
+Portuguese of Brazil), compiled into the image by `apps/build.sh`. The app
+follows the language of the system. After changing texts, see
+[translations.md](translations.md).
 
 The menu entry's name and description are translated in the `.desktop` file
-(`Name[it]=`).
+(`Name[it]=`, `Name[de]=`, ...).
 
 ## Tests (CI)
 

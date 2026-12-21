@@ -35,6 +35,8 @@ use updates::Updates;
 const APP_ID: &str = "io.github.xeeonos.ControlPanel";
 const DOMAIN: &str = "xeeonos-control-panel";
 const LOCALE_DIR: &str = "/usr/share/locale";
+/// Icons of the app itself (apps/build.sh installs data/icons/ there).
+const ICONS: &str = "/usr/share/xeeonos-control-panel/icons";
 /// Restarts into Recovery once (`xctl recovery --yes`).
 const RECOVERY_SERVICE: &str = "xeeonos-restart-recovery.service";
 const WEBSITE: &str = "https://xeeonos.github.io";
@@ -331,6 +333,9 @@ fn main() -> glib::ExitCode {
                 &provider,
                 gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
             );
+            // The app's own icons (not in hicolor, whose icon cache is made
+            // before the apps are installed and would hide them).
+            gtk::IconTheme::for_display(&display).add_search_path(ICONS);
         }
     });
     let args: Vec<String> = std::env::args().collect();

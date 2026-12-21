@@ -41,6 +41,11 @@ for app in "$@"; do
             id=io.github.xeeonos.ControlPanel
             install -Dm0644 "$apps/control-panel/data/$id.desktop" "$DESTDIR/usr/share/applications/$id.desktop"
             install -Dm0644 "$apps/control-panel/data/$id.service" "$DESTDIR/usr/share/dbus-1/services/$id.service"
+            # Its own symbolic icons (the check mark in a circle of "up to date"),
+            # outside hicolor: the app adds the folder to its icon theme.
+            for icon in "$apps"/control-panel/data/icons/*.svg; do
+                install -Dm0644 "$icon" "$DESTDIR/usr/share/xeeonos-control-panel/icons/$(basename "$icon")"
+            done
             ;;
     esac
 done

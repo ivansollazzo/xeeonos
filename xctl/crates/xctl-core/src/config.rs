@@ -49,6 +49,11 @@ pub const EXTENSIONS_CACHE: &str = "/var/cache/xctl/ext";
 /// The GSettings schemas of the system and of the extensions on,
 /// compiled together (GSETTINGS_SCHEMA_DIR, usr/lib/environment.d).
 pub const SCHEMAS_RUN: &str = "/run/xeeonos/gsettings";
+/// What the last boot laid over /usr (version and extension images): if the
+/// next boot lays the same, the users it created are there already and the
+/// settings compiled for it are kept in EXTENSIONS_SCHEMAS_CACHE.
+pub const EXTENSIONS_ACTIVATED: &str = "/var/lib/xeeonos/extensions-activated";
+pub const EXTENSIONS_SCHEMAS_CACHE: &str = "/var/cache/xctl/gsettings";
 /// One empty file per extension whose Setup= script has run.
 pub const EXTENSIONS_SETUP: &str = "/var/lib/xeeonos/extensions-setup";
 /// Present only in the live ISO (mkosi.profiles/live).

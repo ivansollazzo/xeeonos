@@ -10,6 +10,7 @@
 //! current state is first saved as one more snapshot, so a restore can be
 //! undone too. /var (logs, caches, the system's own state) is left as it is.
 
+use crate::i18n::tr;
 use std::fs;
 use std::path::Path;
 
@@ -118,11 +119,12 @@ fn restore(name: &str, yes: bool) -> Result<bool> {
     }
     if !yes
         && !ui::yes_no(
-            "Restore data",
-            &format!(
+            &tr("Restore data"),
+            &tr(
                 "Bring back settings and users' files as they were in {name}?\n\nThe \
-                 current state is saved first as one more snapshot."
-            ),
+                 current state is saved first as one more snapshot.",
+            )
+            .replace("{name}", name),
             true,
         )?
     {
@@ -192,12 +194,12 @@ fn label(name: &str) -> String {
 pub fn screen() -> Result<()> {
     let names = list()?;
     if names.is_empty() {
-        return ui::message("Restore data", "There are no snapshots yet.");
+        return ui::message(&tr("Restore data"), &tr("There are no snapshots yet."));
     }
     let items: Vec<(String, String)> = names.iter().rev().map(|n| (n.clone(), label(n))).collect();
     let Some(name) = ui::menu(
-        "Restore data",
-        "Settings and users' files as they were at:",
+        &tr("Restore data"),
+        &tr("Settings and users' files as they were at:"),
         &items,
         None,
     )?
@@ -208,8 +210,8 @@ pub fn screen() -> Result<()> {
         return Ok(());
     }
     ui::message(
-        "Restore data",
-        &format!("Done: settings and files are back as in {name}."),
+        &tr("Restore data"),
+        &tr("Done: settings and files are back as in {name}.").replace("{name}", &name.to_string()),
     )
 }
 

@@ -132,7 +132,11 @@ the extensions are laid over `/usr` (`xctl extensions activate`, and when one
 is turned on or off): users (`systemd-sysusers`), device rules, units, and
 the settings of their applications (GSettings schemas, compiled with the
 system's into `/run/xeeonos/gsettings`, where `GSETTINGS_SCHEMA_DIR` points:
-without them GNOME Software or Document Scanner would not start). Their icons
+without them GNOME Software or Document Scanner would not start). A boot that
+lays the same extensions as the boot before (same version, same images:
+`/var/lib/xeeonos/extensions-activated`) skips `systemd-sysusers` and copies
+the settings compiled then (`/var/cache/xctl/gsettings`) instead of compiling
+them again; units and device rules are always loaded. Their icons
 are found because the system has no index of the hicolor icon theme
 (`icon-theme.cache`): GTK and GNOME Shell read its folders, where the
 extensions' icons are, instead of an index made without them.

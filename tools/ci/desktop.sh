@@ -51,6 +51,11 @@ else
     diag gdm-greeter
 fi
 systemctl is-active display-manager.service | sed s,^,GDM-,
+# The check that makes a new version count as started (docs/rollback.md)
+# finds the login screen.
+systemctl start xeeonos-desktop-check.service
+journalctl -b --no-pager -o cat -u xeeonos-desktop-check.service | grep '^The desktop is up' | sed s,^,BOOTCHECK-,
+systemctl list-dependencies --plain --no-pager boot-complete.target | grep -q xeeonos-desktop-check.service && echo BOOTCHECK-required
 # The login screen waited for the graphics driver (bochs, the VM's card):
 # started on the firmware's screen, it would lose it to the driver.
 journalctl -b --no-pager -o cat -u xeeonos-graphics.service | grep ^Graphics: | sed s,^,GFX-,
@@ -298,6 +303,17 @@ echo "DOCKSTEP-sizes-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -oE 'X
 # - the check interval (xctl update --set-check-interval, as the app's
 #   preferences start it).
 grep -q 'XeeonOS è aggiornato' /usr/share/locale/it/LC_MESSAGES/xeeonos-control-panel.mo && echo APP-IT-translated
+# Every language of the setup has the apps' translations (de, fr, es, pt_BR
+# besides Italian).
+missing=0
+for lang in de fr es pt_BR; do
+    for domain in xeeonos-control-panel xeeonos-assistant; do
+        test -s "/usr/share/locale/$lang/LC_MESSAGES/$domain.mo" || { echo "APP-MISSING-$lang-$domain"; missing=1; }
+    done
+done
+[[ $missing == 0 ]] && echo APP-LANGUAGES-checked
+grep -q 'XeeonOS ist auf dem neuesten Stand' /usr/share/locale/de/LC_MESSAGES/xeeonos-control-panel.mo && echo APP-DE-translated
+test -f /usr/share/xeeonos-control-panel/icons/xeeonos-up-to-date-symbolic.svg && echo APP-icon-up-to-date
 grep -q '^Name\[it\]=Pannello di controllo XeeonOS$' /usr/share/applications/io.github.xeeonos.ControlPanel.desktop && echo APP-IT-menu
 runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
     systemctl --user is-active xeeonos-update-notify.path | sed s,^,NOTIFY-,
@@ -451,6 +467,8 @@ TIMEOUT=2400 tools/boot-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \
     --expect "GDM-active" \
+    --expect "BOOTCHECK-The desktop is up \(session [0-9a-z]+, greeter, user gdm-greeter" \
+    --expect "BOOTCHECK-required" \
     --expect "GFX-Graphics: [0-9a-f:.]+ bochs[-_]drm \(card[0-9]+\), ready" \
     --expect "GDM-AFTER-GRAPHICS" \
     --expect "KB-.*X11 Layout: it" \
@@ -462,6 +480,9 @@ TIMEOUT=2400 tools/boot-test.sh \
     --expect "APP-gnome-software-starts" \
     --expect "APP-simple-scan-starts" \
     --expect "APP-xeeonos-control-panel-starts" \
+    --expect "APP-icon-up-to-date" \
+    --expect "APP-LANGUAGES-checked" \
+    --expect "APP-DE-translated" \
     --expect "APP-IT-translated" \
     --expect "APP-IT-menu" \
     --expect "NOTIFY-active" \

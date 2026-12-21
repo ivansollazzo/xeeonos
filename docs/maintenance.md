@@ -2,6 +2,12 @@
 
 What XeeonOS does by itself to stay healthy, and how to report a problem.
 
+The data partition (Btrfs) is mounted with `compress=zstd:1,noatime`
+(`rootflags=` on the kernel command line): what is written is compressed with
+fast zstd, and reading a file does not write its access time, so there is
+less to write and snapshots stay small. Files written before keep the form
+they had.
+
 | What | When | Unit |
 |---|---|---|
 | Check for a new version (downloads only the signed manifest) | 10 minutes after boot, then daily | `xeeonos-update-check.timer` |

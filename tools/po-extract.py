@@ -31,6 +31,11 @@ def literal(src, i):
                 while src[i] in " \t\n":
                     i += 1
                 continue
+            if n == "u":
+                end = src.index("}", i)
+                out.append(chr(int(src[i + 3 : end], 16)))
+                i = end + 1
+                continue
             out.append(ESCAPES[n])
             i += 2
             continue
@@ -46,7 +51,7 @@ def texts_of(path):
         consts[m.group(1)] = literal(src, m.end() - 1)[0]
     found = []
     patterns = [
-        r'(?<![A-Za-z_])tr\(\s*"',
+        r'(?<![A-Za-z_])tr(?:_word)?\(\s*"',
         r'progress\.step\(\s*"[a-z-]*",\s*"',
         r'progress\.detail\(\s*"',
     ]

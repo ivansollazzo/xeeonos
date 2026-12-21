@@ -112,6 +112,8 @@ echo SHOW-DESKTOP
 sleep 30
 session_vars=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user show-environment \
     | grep -E '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|XDG_DATA_DIRS)=')
+# Settings refuses to start outside GNOME, and the user manager does not carry this.
+session_vars="$session_vars XDG_CURRENT_DESKTOP=GNOME"
 runuser -u test -- env $session_vars ptyxis --maximize -- sh -c 'xctl status; sleep 400' >/tmp/ptyxis.log 2>&1 &
 sleep 20
 echo SHOW-WINDOW
@@ -279,7 +281,7 @@ session_env=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
 echo "$session_env" | grep '^GSETTINGS_SCHEMA_DIR=' | sed s,^,ENV-,
 for app in gnome-software simple-scan gnome-control-center; do
     runuser -u test -- env $(echo "$session_env" | grep -E \
-        '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|GSETTINGS_SCHEMA_DIR|XDG_DATA_DIRS)=') \
+        '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|GSETTINGS_SCHEMA_DIR|XDG_DATA_DIRS)=') XDG_CURRENT_DESKTOP=GNOME \
         timeout 20 "$app" >/tmp/$app.log 2>&1
     rc=$?
     if test $rc = 124 || test $rc = 0; then

@@ -103,7 +103,7 @@ test -x /usr/bin/ptyxis && echo TERMINAL-ptyxis
 # folders Ptyxis knows (its palette key is not documented).
 journalctl -b --no-pager -o cat _UID="$uid" | grep -iE 'xeeonos|extension|dash|appindicator|dynamic' \
     | tail -40 | cut -c1-300 | sed s,^,SHELL-LOG-,
-journalctl -b --no-pager -o short-monotonic _UID="$uid" | grep -E 'XeeonOS Shell|gnome-shell.*(JS|rror)' \
+journalctl -b --no-pager -o short-monotonic | grep -E 'XeeonOS Shell|gnome-shell.*(JS|rror)' \
     | tail -40 | cut -c1-300 | sed s,^,XSHELL-LOG-,
 as_test gsettings list-keys org.gnome.Ptyxis.Profile | tr '\n' ' ' | sed s,^,PTYXIS-KEYS-,; echo
 as_test gsettings get org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/ci/ palette | sed s,^,PTYXIS-PALETTE-,
@@ -294,7 +294,9 @@ done
 # The dock's glass kept in step with the dock in every frame, also while
 # the dock grew and shrank for the windows of the applications above.
 echo "DOCKSTEP-out-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass out of step')"
-journalctl -b --no-pager -o cat _UID="$uid" | grep 'XeeonOS Shell: dock glass out of step' | head -5 | sed s,^,DOCKSTEP-LOG-,
+# With the time, and the glass's own lines around it, to tell which step it was.
+journalctl -b --no-pager -o short-monotonic | grep -E 'XeeonOS Shell: dock glass|SHOW-' |
+    grep -B8 -A2 'out of step' | head -40 | sed s,^,DOCKSTEP-LOG-,
 echo "DOCKSTEP-sizes-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -oE 'XeeonOS Shell: dock glass shown [0-9]+x' | sort -u | wc -l)"
 # The XeeonOS pages of Settings (docs/settings.md):
 # - their translations, in every language of the setup (with the

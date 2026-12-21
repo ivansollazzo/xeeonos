@@ -11,6 +11,7 @@ fresh_disk
 tools/boot-test.sh \
     --run "/bin/sh -c '\
 swapon --show=NAME,TYPE,PRIO --noheadings | sed s,^,SWAP-,; \
+findmnt -no OPTIONS / | grep -o compress=zstd:1 | sed s,^,ROOTFS-,; findmnt -no OPTIONS / | grep -ow noatime | sed s,^,ROOTFS-,; \
 systemctl start systemd-oomd.service; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do oomctl dump | grep -A1 Swap.Monitored | grep -q Path:./\$ && { echo OOMD-WATCHES-SWAP; break; }; sleep 2; done; \
 echo PSTORE-\$(systemctl is-enabled systemd-pstore.service); \
 xctl health; \
@@ -24,6 +25,8 @@ xctl update --check; \
 systemctl cat fwupd.service >/dev/null && command -v fwupdmgr >/dev/null && echo HAS-FWUPD; \
 xctl report && tar --zstd -tf /var/tmp/xeeonos-report-*.tar.zst | grep -c .txt | sed s,^,REPORT-FILES-,'" \
     --expect "SWAP-/dev/zram0 +partition +100" \
+    --expect "ROOTFS-compress=zstd:1" \
+    --expect "ROOTFS-noatime" \
     --expect "SWAP-/swap/swapfile +file +10" \
     --expect "OOMD-WATCHES-SWAP" \
     --expect "PSTORE-enabled" \

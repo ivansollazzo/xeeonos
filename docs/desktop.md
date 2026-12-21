@@ -118,6 +118,36 @@ the defaults are in `zz-xeeonos.gschema.override`.
       black 75% veil, instead of GNOME's flat grey: the 64-pixel copy as
       an St background picture that the GPU stretches, the veil a plain
       colour over it, so the CPU draws nothing.
+    - the **sidebars of windows as glass**, only in apps designed for GNOME
+      (GTK 4 + libadwaita, native or Flatpak) and only while the window
+      shows a sidebar: the sidebar is its own colour at 85% over the
+      blurred wallpaper (the same 64-pixel copy, stretched behind the
+      window, clipped to its rounded corners by a small shader, square
+      when maximized or full screen); the rest of the window stays opaque.
+      libadwaita draws the sidebar over the window's background and GTK's
+      CSS cannot ask "has a sidebar", so a small GIO module
+      (`desktop/glass/xeeonos-glass.c`, loaded by every GTK app through
+      `GIO_EXTRA_MODULES`) gives the window the class `xeeonos-glass` while
+      an `AdwNavigationSplitView` or `AdwOverlaySplitView` in it is shown
+      and not collapsed; `xeeonos.css` makes only such windows transparent
+      behind the sidebar. The module finds GTK and libadwaita in the
+      process (links only GLib), so one file works in every Flatpak
+      runtime and does nothing in other programs. Flatpak apps get it from
+      a global override (`xeeonos-flatpak-glass.service`: the module copied
+      to `/var/lib/xeeonos/gio-modules`, since Flatpak keeps `/usr` out).
+      The module records each app that showed a sidebar in
+      `~/.config/xeeonos/glass/seen/<app id>`, and XeeonOS Shell draws the
+      blurred wallpaper only behind the windows of those apps.
+
+    Every part can be turned off in Settings > Appearance > Glass Effect
+    (GSettings `io.github.xeeonos.desktop`: `glass`, `glass-top-bar`,
+    `glass-dock`, `glass-menus`, `glass-overview`, `glass-sidebars`, and
+    `glass-excluded-apps` for apps whose sidebar looks wrong). XeeonOS Shell
+    applies them at once and writes `~/.config/xeeonos/glass/glass.conf`
+    for the apps, which follow it live. With High Contrast on
+    (Accessibility) all glass is off: GNOME's opaque look, whatever the
+    switches say. A part turned off looks as in GNOME (black bar, GNOME's
+    dock, menus and overview, opaque sidebars).
 
     Performance: the live blur of a menu costs GPU only while the menu is
     open; the static glass under it (stretched wallpaper and veil) is made

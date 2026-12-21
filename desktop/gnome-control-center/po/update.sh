@@ -11,7 +11,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 cd "$top"
-xgettext --language=C --keyword=XE_ --keyword=g_dngettext:2,3 --from-code=UTF-8 --add-comments=TRANSLATORS: \
+xgettext --language=C --keyword=XE_ --keyword=XE_C:1c,2 --keyword=g_dngettext:2,3 --from-code=UTF-8 --add-comments=TRANSLATORS: \
     --package-name="XeeonOS Settings" -o "$tmp/c.pot" \
     desktop/gnome-control-center/panels/xeeonos/*.c
 python3 "$top/tools/po-extract.py" xeeonos-settings "$tmp/rs.pot" \

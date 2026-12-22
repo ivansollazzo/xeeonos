@@ -1,0 +1,17 @@
+# Whether the disk password (and the TPM) is on, written at every start to
+# /var/lib/xeeonos/encryption: only root can read the LUKS header, and GNOME
+# Settings (Privacy & Security > Disk Encryption, as any user) reads the file
+# through `xctl status --json`. `xctl encryption` writes it again whenever it
+# changes something.
+[Unit]
+Description=Note whether the disk password is on
+Documentation=https://github.com/xeeonos/core/blob/testing/docs/encryption.md
+ConditionPathExists=/dev/mapper/root
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/xctl encryption status
+StandardOutput=null
+
+[Install]
+WantedBy=multi-user.target

@@ -90,26 +90,64 @@ the defaults are in `zz-xeeonos.gschema.override`.
       is a 64-pixel copy of the wallpaper (cached in
       `~/.cache/xeeonos-shell`) stretched, so nothing is blurred again
       while the desktop is in use. The glass is drawn outside the dock,
-      which would clip a shadow of its own, and clipped with Cairo,
-      because St draws a background picture as a rectangle even under
-      rounded corners;
+      which would clip a shadow of its own, by the GPU: the stretched
+      wallpaper as a picture, and a small shader for the rounded corners,
+      the veil, the edge and the shadow (St draws a background picture as a
+      rectangle even under rounded corners). It is moved and sized in the
+      same frame as the dock, also while the dock grows or shrinks (drawn
+      by the CPU a frame later, it ended in a straight cut during those
+      animations), and a new size costs nothing;
     - the **menus as dark glass** (quick settings, calendar, the menus of
       the bar and of the dock, the desktop's right-click menu): what is
       under the menu, windows or wallpaper, blurred live (GNOME's own
       `Shell.BlurEffect` on a copy of the windows' layer placed where the
       menu is) under a black 70% veil, clipped to the menu's rounded
-      corners by a small shader. It lives in the menu's own BoxPointer
+      corners by a small shader, which also draws GNOME's menu shadow
+      (`0 2px 4px` at 20%) around that very shape: St's own, for a box made
+      clear, showed squarer corners than the glass at 125%. It lives in the menu's own BoxPointer
       border area, so it follows the menu's animations, and it is drawn
       only while the menu is open. Under it, as a fallback and for the
       first frame, the static glass (the blurred wallpaper, or GNOME's own
       colour over a window), drawn once per opening. The
       menu's cards and buttons, opaque in GNOME's theme, are the same
       amount of white made translucent: over GNOME's grey they look as
-      before;
+      before. Notifications stay opaque: GNOME stacks the notifications of
+      one app behind each other, and through a translucent one the one
+      behind showed (doubled text);
     - the **overview and app grid** over the blurred wallpaper under a
       black 75% veil, instead of GNOME's flat grey: the 64-pixel copy as
       an St background picture that the GPU stretches, the veil a plain
       colour over it, so the CPU draws nothing.
+    - the **sidebars of windows as glass**, only in apps designed for GNOME
+      (GTK 4 + libadwaita, native or Flatpak) and only while the window
+      shows a sidebar: the sidebar is its own colour at 85% over the
+      blurred wallpaper (the same 64-pixel copy, stretched behind the
+      window, clipped to its rounded corners by a small shader, square
+      when maximized or full screen); the rest of the window stays opaque.
+      libadwaita draws the sidebar over the window's background and GTK's
+      CSS cannot ask "has a sidebar", so a small GIO module
+      (`desktop/glass/xeeonos-glass.c`, loaded by every GTK app through
+      `GIO_EXTRA_MODULES`) gives the window the class `xeeonos-glass` while
+      an `AdwNavigationSplitView` or `AdwOverlaySplitView` in it is shown
+      and not collapsed; `xeeonos.css` makes only such windows transparent
+      behind the sidebar. The module finds GTK and libadwaita in the
+      process (links only GLib), so one file works in every Flatpak
+      runtime and does nothing in other programs. Flatpak apps get it from
+      a global override (`xeeonos-flatpak-glass.service`: the module copied
+      to `/var/lib/xeeonos/gio-modules`, since Flatpak keeps `/usr` out).
+      The module records each app that showed a sidebar in
+      `~/.config/xeeonos/glass/seen/<app id>`, and XeeonOS Shell draws the
+      blurred wallpaper only behind the windows of those apps.
+
+    Every part can be turned off in Settings > Appearance > Glass Effect
+    (GSettings `io.github.xeeonos.desktop`: `glass`, `glass-top-bar`,
+    `glass-dock`, `glass-menus`, `glass-overview`, `glass-sidebars`, and
+    `glass-excluded-apps` for apps whose sidebar looks wrong). XeeonOS Shell
+    applies them at once and writes `~/.config/xeeonos/glass/glass.conf`
+    for the apps, which follow it live. With High Contrast on
+    (Accessibility) all glass is off: GNOME's opaque look, whatever the
+    switches say. A part turned off looks as in GNOME (black bar, GNOME's
+    dock, menus and overview, opaque sidebars).
 
     Performance: the live blur of a menu costs GPU only while the menu is
     open; the static glass under it (stretched wallpaper and veil) is made
@@ -118,20 +156,29 @@ the defaults are in `zz-xeeonos.gschema.override`.
 
     Light on the CPU: what moves is checked once per frame (not once per
     signal), the wallpaper's brightness is read once per wallpaper, the
-    dock's drawing is made again only when the dock changes size (moving
-    it, as intellihide does, only moves the drawing; the wallpaper under it
-    is drawn again 150 ms after it stops), and the journal gets a line only
-    when something changes state, never one per frame.
+    dock's glass is drawn by the GPU (the CPU only moves it), and the
+    journal gets a line only when something changes state, never one per
+    frame.
 
     It also closes the login overview when XeeonOS Dock was enabled after
-    the start (GNOME loads extensions asynchronously), and shows an
-    **update** icon in the top bar and a tile in the quick settings when
-    XeeonOS Updates has an update ready (the tile opens it).
-  - **XeeonOS Dock** (`desktop/dock`): Dash to Dock with its own name, UUID
+    the start (GNOME loads extensions asynchronously; with the dock turned
+    off it leaves GNOME's overview open, where the dash opens apps), and
+    shows an **update** icon in the top bar while an update or an extension
+    is downloaded and installed, when an update is available, and when an
+    update or extension waits for the restart; clicking it opens the
+    Updates page of Settings ([settings.md](settings.md)).
+  - **XeeonOS Dock** (`desktop/dock`): a fork of Dash to Dock, copied once
+    into the repository (from micheleg/dash-to-dock, version 111) and kept
+    by XeeonOS from then on, with no upstream sync: its own name, UUID
     (`xeeonos-dock@xeeonos.github.io`) and settings schema
-    (`org.gnome.shell.extensions.xeeonos-dock`), made by `fork.sh` from the
-    upstream commit pinned in `upstream.conf`, like Ubuntu's dock. A
-    floating dock at the bottom with the look of GNOME's own dash (built-in
+    (`org.gnome.shell.extensions.xeeonos-dock`), with XeeonOS's defaults in
+    the schema. It has no preferences window: its settings are the Dock
+    page of Settings (size, position, hide automatically, dots of open
+    apps), and its right-click menu on the app grid button has only "Dock
+    Settings…", which opens that page. A click on an icon focuses the app,
+    minimizes it if it is already focused, or shows the previews of its
+    windows. The original authors are credited in `desktop/dock/README.md`
+    and the GPL licence. A floating dock at the bottom with the look of GNOME's own dash (built-in
     theme), that moves out of the way of windows, with
     Files, Firefox, Ptyxis, Calendar, Clocks, Weather, Software and
     Settings, dots for running applications, the count of unread
@@ -151,9 +198,14 @@ the defaults are in `zz-xeeonos.gschema.override`.
   the boot screen; the small logo at the bottom is
   `org.gnome.login-screen logo`.
 
-To move XeeonOS Dock or the live icons to a newer upstream version, change
-`COMMIT` in their `upstream.conf` and look at the screenshots of "Test
-desktop".
+To move the live icons to a newer upstream version, change `COMMIT` in
+their `upstream.conf` and look at the screenshots of "Test desktop".
+XeeonOS Dock is ours: a new GNOME version is supported by changing its
+code (and `shell-version` in its `metadata.json`).
+
+Turning XeeonOS Dock off (Extensions app or `gnome-extensions disable`)
+gives GNOME's own behaviour: the dash in the overview, the overview open
+after login, and the Dock row gone from Settings.
 
 ## Settings
 

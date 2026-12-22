@@ -27,6 +27,7 @@
 //! the menu: if the new one fails to start, systemd-boot starts it by
 //! itself (docs/rollback.md).
 
+use crate::i18n::tr;
 use std::cmp::Ordering;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -280,7 +281,7 @@ pub fn rollback(args: &[String]) -> Result<()> {
              touched.",
             target.version
         );
-        if !crate::ui::yes_no("Rollback", &question, true)? {
+        if !crate::ui::yes_no(&tr("Rollback"), &question, true)? {
             println!("Nothing changed.");
             return Ok(());
         }

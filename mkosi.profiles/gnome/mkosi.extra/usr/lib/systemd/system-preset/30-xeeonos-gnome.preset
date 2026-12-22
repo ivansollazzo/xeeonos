@@ -4,3 +4,5 @@ enable gdm.service
 enable power-profiles-daemon.service
 # Laptops with two GPUs: lets applications start on the discrete one.
 enable switcheroo-control.service
+# The glass effect for Flatpak applications (docs/desktop.md).
+enable xeeonos-flatpak-glass.service

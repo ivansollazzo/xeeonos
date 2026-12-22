@@ -89,6 +89,9 @@
 .popup-menu-content.xeeonos-glass {
   background-color: transparent;
   border-color: transparent;
+  /* The shadow is drawn by the glass, around its very shape (St's own,
+   * for this clear box, had squarer corners at 125%). */
+  box-shadow: none;
 }
 
 .popup-menu-content.xeeonos-glass .button,
@@ -189,21 +192,24 @@
   background-color: rgba(255, 255, 255, 0.15);
 }
 
-/* Notifications: GNOME's #54545a, the stacked ones darker. */
+/* Notifications: opaque, as in GNOME. GNOME stacks the notifications of
+ * one app behind each other: through a translucent card the one behind
+ * showed (doubled text and avatars on 26.12 testing). Greys a little
+ * lighter than the glass, the stacked ones darker. */
 .popup-menu-content.xeeonos-glass .message {
-  background-color: rgba(255, 255, 255, 0.12);
+  background-color: #36363a;
 }
 
 .popup-menu-content.xeeonos-glass .message:hover {
-  background-color: rgba(255, 255, 255, 0.15);
+  background-color: #3e3e42;
 }
 
 .popup-menu-content.xeeonos-glass .message:second-in-stack {
-  background-color: rgba(255, 255, 255, 0.07);
+  background-color: #2f2f33;
 }
 
 .popup-menu-content.xeeonos-glass .message:lower-in-stack {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: #29292c;
 }
 
 /* Menu items and submenus: GNOME's lighten(#424247) and #56565c. */

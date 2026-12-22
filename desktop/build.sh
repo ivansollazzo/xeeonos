@@ -4,12 +4,14 @@
 #   - wallpapers: the cut X of the logo, light and dark (wallpaper/*.svg,
 #     drawn here at 3840x2160);
 #   - GNOME Shell extensions in /usr/share/gnome-shell/extensions: XeeonOS
-#     Shell (shell/), XeeonOS Dock (dock/, a Dash to Dock) and the live
-#     dock icons (live-icons/), both fetched at the commit pinned in their
-#     upstream.conf;
+#     Shell (shell/), XeeonOS Dock (dock/, our fork of Dash to Dock, kept
+#     here) and the live dock icons (live-icons/, fetched at the commit
+#     pinned in its upstream.conf);
 #   - the app grid icon of the dock (icons/);
 #   - the login screen (gdm/): the shell theme of GNOME with the XeeonOS
-#     background added.
+#     background added;
+#   - the glass module (glass/): marks the windows of libadwaita
+#     applications that show a sidebar (docs/desktop.md, "Glass").
 # AppIndicator comes from Arch (gnome-shell-extension-appindicator).
 set -euo pipefail
 here=$SRCDIR/desktop
@@ -42,15 +44,23 @@ fetch() { # fetch <upstream.conf> <dir>: the pinned commit, no history
 mkdir -p "$ext/xeeonos-shell@xeeonos.github.io"
 cp "$here"/shell/{metadata.json,extension.js,stylesheet.css} \
     "$ext/xeeonos-shell@xeeonos.github.io/"
-fetch "$here/dock/upstream.conf" "$work/dock"
-"$here/dock/fork.sh" "$work/dock" "$root"
+"$here/dock/install.sh" "$root"
 fetch "$here/live-icons/upstream.conf" "$work/live-icons"
 "$here/live-icons/install.sh" "$work/live-icons" "$root"
 
-# App grid button of the dock (Dash to Dock looks for
+# App grid button of the dock (XeeonOS Dock looks for
 # view-app-grid-<session mode>-symbolic first).
 install -Dm0644 "$here/icons/view-app-grid-user-symbolic.svg" \
     "$root/usr/share/icons/hicolor/scalable/actions/view-app-grid-user-symbolic.svg"
+
+# Glass: a GIO module (GIO_EXTRA_MODULES, environment.d and the Flatpak
+# override). It links only GLib, so the same file works in every Flatpak
+# runtime.
+mkdir -p "$root/usr/lib/xeeonos/gio-modules"
+# shellcheck disable=SC2046 # pkg-config prints several flags
+gcc -shared -fPIC -O2 -Wall -Wextra -Wno-unused-parameter -Werror -Wl,-z,relro,-z,now \
+    $(pkg-config --cflags gio-2.0) -o "$root/usr/lib/xeeonos/gio-modules/libxeeonos-glass.so" \
+    "$here/glass/xeeonos-glass.c" $(pkg-config --libs gio-2.0)
 
 # Login screen: GDM runs GNOME Shell without extensions, so its look comes
 # from the shell theme itself. Unpack the theme of the installed GNOME

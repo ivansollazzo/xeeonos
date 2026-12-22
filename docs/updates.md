@@ -27,8 +27,8 @@ whole image, as before, without the chunks.
 Every push to `testing`, and every stable release, publishes its update to the GitHub container
 registry as an OCI artifact, readable without login:
 
-    ghcr.io/ivansollazzo/xeeonos:<version>   e.g. 26.12-testing.7, 26.12.2
-    ghcr.io/ivansollazzo/xeeonos:<channel>   testing, stable
+    ghcr.io/xeeonos/core:<version>   e.g. 26.12-testing.7, 26.12.2
+    ghcr.io/xeeonos/core:<channel>   testing, stable
 
 Pull requests never publish.
 
@@ -99,9 +99,9 @@ settings and users' files ([snapshots.md](snapshots.md)). A timer runs
 6h|1d|7d|off` changes how often), then `xctl update --extensions --check`;
 `xctl status` and the login message say when a new version is available
 ([maintenance.md](maintenance.md)). On the GNOME desktop a notification
-says so too (or that system extensions have newer builds), and the app
-XeeonOS Updates installs them with a progress bar
-([update-app.md](update-app.md)).
+says so too (or that system extensions have newer builds), and the Updates
+page of Settings installs them with a progress bar
+([settings.md](settings.md)).
 
 ## Channels and versions
 
@@ -142,7 +142,7 @@ A pull request to stable is built as the version it would become
   the new version must start with the data and the extension.
 
 The optional extensions are not built here: only
-[xeeonos-extensions](https://github.com/ivansollazzo/xeeonos-extensions)
+[xeeonos/extensions](https://github.com/xeeonos/extensions)
 builds, tries and publishes them, for every published version.
 
 When it is green and merged, `.github/workflows/stable.yml` publishes it by
@@ -157,7 +157,7 @@ itself:
    the channel `stable`, and the GitHub release `v26.12.2` with the ISO
    (which tags the commit `v26.12.2`). If anything is red, nothing is
    published ("Re-run failed jobs" tries again). The optional extensions
-   are then published by xeeonos-extensions, which builds them for every
+   are then published by xeeonos/extensions, which builds them for every
    published version; `xctl update` waits for the ones turned on.
 
 On `stable` a ruleset requires a pull request with every check green; nobody

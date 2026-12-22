@@ -1,6 +1,7 @@
 //! `xctl extensions disable`: turn an extension off.
 
 use super::*;
+use xctl_core::i18n::tr;
 
 /// `xctl extensions disable <name> [--yes] [--no-apply]`
 pub(super) fn disable(args: &[String]) -> Result<()> {
@@ -54,8 +55,10 @@ pub(super) fn disable(args: &[String]) -> Result<()> {
                 )));
             }
             if !crate::ui::yes_no(
-                "Special extension",
-                &format!("{warning}\n\nTurn {name} off?"),
+                &tr("Special extension"),
+                &tr("{warning}\n\nTurn {name} off?")
+                    .replace("{warning}", &warning.to_string())
+                    .replace("{name}", &name.to_string()),
                 true,
             )? {
                 println!("Nothing changed.");
@@ -63,6 +66,7 @@ pub(super) fn disable(args: &[String]) -> Result<()> {
             }
         }
     }
+    progress::status("install", None, "");
     turn_off_all(&dependents, no_apply)?;
     set_choice(&name, false)?;
     turned_off(&ext, no_apply);

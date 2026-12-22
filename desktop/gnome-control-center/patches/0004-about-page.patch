@@ -1,0 +1,21 @@
+diff --git a/panels/system/about/cc-about-page.c b/panels/system/about/cc-about-page.c
+index deb2878..52b0d8c 100644
+--- a/panels/system/about/cc-about-page.c
++++ b/panels/system/about/cc-about-page.c
+@@ -971,6 +971,9 @@ cc_about_page_class_init (CcAboutPageClass *klass)
+     gtk_widget_class_bind_template_callback (widget_class, on_release_notes_button_clicked_cb);
+ }
+ 
++/* XeeonOS (panels/xeeonos): channel, sealed system, Arch snapshot, packages. */
++extern void xeeonos_about_page_extend (AdwNavigationPage *page);
++
+ static void
+ cc_about_page_init (CcAboutPage *self)
+ {
+@@ -984,4 +987,6 @@ cc_about_page_init (CcAboutPage *self)
+     style_manager = adw_style_manager_get_default ();
+     g_signal_connect_object (style_manager, "notify::dark", G_CALLBACK (setup_os_logo), self, G_CONNECT_SWAPPED);
+     setup_os_logo (self);
++
++    xeeonos_about_page_extend (ADW_NAVIGATION_PAGE (self));
+ }

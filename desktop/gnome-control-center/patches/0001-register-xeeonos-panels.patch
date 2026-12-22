@@ -1,0 +1,67 @@
+diff --git a/panels/meson.build b/panels/meson.build
+index 07c7733..bdba13d 100644
+--- a/panels/meson.build
++++ b/panels/meson.build
+@@ -23,6 +23,8 @@ panels = [
+   'universal-access',
+   'wellbeing',
+   'wwan',
++  # XeeonOS: our pages and the Dock panel (desktop/gnome-control-center).
++  'xeeonos',
+ ]
+ 
+ if host_is_linux
+diff --git a/shell/cc-panel-list.c b/shell/cc-panel-list.c
+index f2d1e26..5120d1a 100644
+--- a/shell/cc-panel-list.c
++++ b/shell/cc-panel-list.c
+@@ -217,6 +217,9 @@ row_data_free (RowData *data)
+     g_free (data);
+ }
+ 
++/* XeeonOS: the dot next to System when an update waits (panels/xeeonos). */
++extern GtkWidget *xeeonos_update_dot_new (void);
++
+ static RowData *
+ row_data_new (CcPanelCategory category, const gchar *id, const gchar *name, const gchar *description,
+               const GStrv keywords, const gchar *icon, CcPanelVisibility visibility)
+@@ -255,6 +258,9 @@ row_data_new (CcPanelCategory category, const gchar *id, const gchar *name, cons
+     gtk_grid_attach (GTK_GRID (grid), label, 1, 0, 1, 1);
+     gtk_accessible_update_relation (GTK_ACCESSIBLE (data->row), GTK_ACCESSIBLE_RELATION_LABELLED_BY, label, NULL, -1);
+ 
++    if (g_strcmp0 (id, "system") == 0)
++        gtk_grid_attach (GTK_GRID (grid), xeeonos_update_dot_new (), 2, 0, 1, 1);
++
+     /* Description label */
+     label = gtk_label_new (description);
+     gtk_label_set_xalign (GTK_LABEL (label), 0.0);
+@@ -348,6 +354,7 @@ static const gchar *const panel_order[] = {
+     "power",
+     "multitasking",
+     "background",
++    "dock",
+ 
+     "separator",
+ 
+diff --git a/shell/cc-panel-loader.c b/shell/cc-panel-loader.c
+index d9cabff..3b80209 100644
+--- a/shell/cc-panel-loader.c
++++ b/shell/cc-panel-loader.c
+@@ -39,6 +39,9 @@ extern GType cc_bluetooth_panel_get_type (void);
+ extern GType cc_color_panel_get_type (void);
+ extern GType cc_date_time_panel_get_type (void);
+ extern GType cc_display_panel_get_type (void);
++/* XeeonOS Dock (panels/xeeonos): its row only while the dock is on. */
++extern GType cc_dock_panel_get_type (void);
++extern void cc_dock_panel_static_init_func (void);
+ extern GType cc_keyboard_panel_get_type (void);
+ extern GType cc_mouse_panel_get_type (void);
+ extern GType cc_multitasking_panel_get_type (void);
+@@ -92,6 +95,7 @@ static CcPanelLoaderVtable default_panels[] = {
+ #endif
+     PANEL_TYPE ("color", cc_color_panel_get_type, NULL),
+     PANEL_TYPE ("display", cc_display_panel_get_type, NULL),
++    PANEL_TYPE ("dock", cc_dock_panel_get_type, cc_dock_panel_static_init_func),
+     PANEL_TYPE ("keyboard", cc_keyboard_panel_get_type, NULL),
+     PANEL_TYPE ("mouse", cc_mouse_panel_get_type, NULL),
+     PANEL_TYPE ("multitasking", cc_multitasking_panel_get_type, NULL),

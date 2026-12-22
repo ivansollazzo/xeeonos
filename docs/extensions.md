@@ -37,7 +37,7 @@ running version); `--installed` and `--available` show only one of them,
 and `xctl extensions search <text>` looks in both, by name and description.
 The second one is read from the extensions' registry: the manifests
 (`<name>.conf`) published next to the images and listed in the signed
-`SHA256SUMS`, so an extension added to xeeonos-extensions later shows up
+`SHA256SUMS`, so an extension added to xeeonos/extensions later shows up
 without a system update. Without a network, or with `--offline`, only the
 first section is shown.
 
@@ -46,7 +46,7 @@ first section is shown.
 | Kind | Where it comes from | Can be |
 | --- | --- | --- |
 | Included | inside the system image (`/usr/lib/xeeonos/extensions/<name>.xext`): sealed and updated with the system, on from the start, also when installed from the ISO without a network | turned off and on |
-| Optional | built for every version by the repository [xeeonos-extensions](https://github.com/ivansollazzo/xeeonos-extensions) and published as `ghcr.io/ivansollazzo/xeeonos-extensions:<version>` (`xeeonos_<version>.<name>.xext` and its manifest `<name>.conf`, signed with the update key) | downloaded, turned on and off, removed |
+| Optional | built for every version by the repository [xeeonos/extensions](https://github.com/xeeonos/extensions) and published as `ghcr.io/xeeonos/extensions:<version>` (`xeeonos_<version>.<name>.xext` and its manifest `<name>.conf`, signed with the update key) | downloaded, turned on and off, removed |
 | From a file | `sudo xctl extensions install <file.xext>`: anything, not signed and not checked by XeeonOS (a warning says so) | turned on and off, removed |
 
 **Special** extensions take away something the rest of the system relies on
@@ -55,7 +55,7 @@ when they are turned off: XeeonOS shows a warning and asks first.
 Every extension is built for one exact version of XeeonOS, from the same Arch
 snapshot. `sudo xctl update` also downloads the new version's copy of the
 optional extensions that are on, and keeps the old one for going back
-(`xctl rollback`). Every XeeonOS build tells xeeonos-extensions, which builds
+(`xctl rollback`). Every XeeonOS build tells xeeonos/extensions, which builds
 and publishes its extensions by itself soon after; until they are out,
 `sudo xctl update` waits (installs nothing and says why), so an update never
 takes an extension away. An extension from a file made for another version is left
@@ -70,16 +70,19 @@ Recovery always starts without extensions.
 | `flatpak` | included, special | Applications from Flathub, GNOME Software (see [flatpak.md](flatpak.md)) |
 | `printing` | included, special | Printers: CUPS, network printers, Printers page (see [printing.md](printing.md)) |
 | `scanner` | included, special | Scanners: SANE, driverless scanning (network and USB), Document Scanner (see [scanner.md](scanner.md)) |
-| `podman`, `distrobox`, `docker`, `rocm`, `rocm-sdk`, `thermald`, `tlp`, `dev-tools`, `thinkpad-t14-amd-touchpad` | optional | see [xeeonos-extensions](https://github.com/ivansollazzo/xeeonos-extensions) |
+| `podman`, `distrobox`, `docker`, `rocm`, `rocm-sdk`, `thermald`, `tlp`, `dev-tools`, `thinkpad-t14-amd-touchpad` | optional | see [xeeonos/extensions](https://github.com/xeeonos/extensions) |
 | `ci-hello` | optional, CI only | the test extension of `tools/ci/extensions.sh` |
 
 ## Making one
 
-The included ones are here, the optional ones in xeeonos-extensions, made
+The included ones are here, the optional ones in xeeonos/extensions, made
 the same way. One directory per extension in `extensions/<name>/`:
 
 - `extension.conf`, the manifest (shell syntax):
   - `Description=`, shown by `xctl extensions list`;
+  - `Title=`, the name people read in Settings ("Virtual
+    Machines"; default: the extension's name), and `Icon=`, a symbolic
+    icon of the icon theme (default: `application-x-addon-symbolic`);
   - `Special=yes|no`, `Default=yes|no` (yes: included in the system image);
   - `Packages=`, Arch packages: only what the system does not already have
     goes into the extension;
@@ -116,10 +119,10 @@ the same way. One directory per extension in `extensions/<name>/`:
 
 `tools/ext/mkext.sh` builds them (CI builds the included ones before the
 system). It is the only build tool for extensions: the optional ones of
-xeeonos-extensions are built with it too, by that repository's own
+xeeonos/extensions are built with it too, by that repository's own
 workflow (`.github/workflows/extension.yml` there), which also checks each
 image (`tools/ext/check.sh`) and tries it in a virtual machine
-(`tools/ext/boot-check.sh`), then publishes it. Only xeeonos-extensions
+(`tools/ext/boot-check.sh`), then publishes it. Only xeeonos/extensions
 builds and publishes the optional extensions. Only `/usr`
 is laid over the system: what packages put in `/etc` moves to
 `/usr/share/factory/etc`, `/opt/<x>` to `/usr/lib/xeeonos/opt/<x>` (with a link
@@ -129,7 +132,11 @@ the extensions are laid over `/usr` (`xctl extensions activate`, and when one
 is turned on or off): users (`systemd-sysusers`), device rules, units, and
 the settings of their applications (GSettings schemas, compiled with the
 system's into `/run/xeeonos/gsettings`, where `GSETTINGS_SCHEMA_DIR` points:
-without them GNOME Software or Document Scanner would not start). Their icons
+without them GNOME Software or Document Scanner would not start). A boot that
+lays the same extensions as the boot before (same version, same images:
+`/var/lib/xeeonos/extensions-activated`) skips `systemd-sysusers` and copies
+the settings compiled then (`/var/cache/xctl/gsettings`) instead of compiling
+them again; units and device rules are always loaded. Their icons
 are found because the system has no index of the hicolor icon theme
 (`icon-theme.cache`): GTK and GNOME Shell read its folders, where the
 extensions' icons are, instead of an index made without them.

@@ -27,6 +27,7 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use xctl_core::i18n::tr;
 
 use serde_json::json;
 
@@ -295,10 +296,10 @@ fn ask_language(a: &mut Answers) -> Result<bool> {
         .iter()
         .map(|l| (l.0.to_string(), l.1.to_string()))
         .collect();
-    items.push(("other".into(), "Other...".into()));
+    items.push(("other".into(), tr("Other...")));
     let Some(mut choice) = ui::menu(
-        "Welcome to XeeonOS",
-        "Choose your language:",
+        &tr("Welcome to XeeonOS"),
+        &tr("Choose your language:"),
         &items,
         Some(&a.language),
     )?
@@ -307,13 +308,14 @@ fn ask_language(a: &mut Answers) -> Result<bool> {
         return Ok(false);
     };
     if choice == "other" {
-        let Some(typed) = ui::input("Language", "A language, e.g. nl_NL.UTF-8:", "")? else {
+        let Some(typed) = ui::input(&tr("Language"), &tr("A language, e.g. nl_NL.UTF-8:"), "")?
+        else {
             return Ok(false);
         };
         choice = typed;
     }
     if let Err(e) = check_language(&choice) {
-        ui::message("Language", &e.to_string())?;
+        ui::message(&tr("Language"), &e.to_string())?;
         return Ok(false);
     }
     if choice != a.language {
@@ -334,10 +336,10 @@ fn ask_keyboard(a: &mut Answers) -> Result<bool> {
     if !KEYBOARDS.iter().any(|k| k.0 == a.keyboard) {
         items.insert(0, (a.keyboard.clone(), a.keyboard.clone()));
     }
-    items.push(("other".into(), "Other...".into()));
+    items.push(("other".into(), tr("Other...")));
     let Some(mut choice) = ui::menu(
-        "Keyboard",
-        "Choose the keyboard layout. It works as soon as you choose it.",
+        &tr("Keyboard"),
+        &tr("Choose the keyboard layout. It works as soon as you choose it."),
         &items,
         Some(&a.keyboard),
     )?
@@ -345,13 +347,18 @@ fn ask_keyboard(a: &mut Answers) -> Result<bool> {
         return Ok(false);
     };
     if choice == "other" {
-        let Some(typed) = ui::input("Keyboard", "A keyboard layout, e.g. sv-latin1:", "")? else {
+        let Some(typed) = ui::input(
+            &tr("Keyboard"),
+            &tr("A keyboard layout, e.g. sv-latin1:"),
+            "",
+        )?
+        else {
             return ask_keyboard(a);
         };
         choice = typed;
     }
     if let Err(e) = check_keyboard(&choice) {
-        ui::message("Keyboard", &e.to_string())?;
+        ui::message(&tr("Keyboard"), &e.to_string())?;
         // Ask again: stay on this step.
         return ask_keyboard(a);
     }
@@ -372,8 +379,9 @@ fn ask_timezone(a: &mut Answers) -> Result<bool> {
         regions.push("UTC".into());
         let items: Vec<(String, String)> = regions.iter().map(|r| (r.clone(), r.clone())).collect();
         let Some(region) = ui::menu(
-            "Time zone",
-            &format!("Now: {}. Choose the region:", a.timezone),
+            &tr("Time zone"),
+            &tr("Now: {timezone}. Choose the region:")
+                .replace("{timezone}", &a.timezone.to_string()),
             &items,
             Some(&current_region),
         )?
@@ -388,7 +396,12 @@ fn ask_timezone(a: &mut Answers) -> Result<bool> {
                 .filter(|z| z.starts_with(&format!("{region}/")))
                 .map(|z| (z.clone(), z[region.len() + 1..].replace('_', " ")))
                 .collect();
-            match ui::menu("Time zone", "Choose the city:", &items, Some(&a.timezone))? {
+            match ui::menu(
+                &tr("Time zone"),
+                &tr("Choose the city:"),
+                &items,
+                Some(&a.timezone),
+            )? {
                 Some(z) => z,
                 // Back to the list of regions.
                 None => continue,
@@ -404,13 +417,13 @@ fn ask_timezone(a: &mut Answers) -> Result<bool> {
 /// The desktop's default applications, from Flathub (crate::apps).
 fn ask_apps(a: &mut Answers) -> Result<bool> {
     a.apps = ui::yes_no(
-        "Applications",
-        "Install the default applications from Flathub?\n\n\
+        &tr("Applications"),
+        &tr("Install the default applications from Flathub?\n\n\
          Web browser, mail, text editor, image and document viewers, \
          calculator, videos, camera, calendar, contacts and a few more.\n\n\
          They are downloaded in the background as soon as there is a network \
          connection. Any of them can be removed later, and others added, \
-         with Software.",
+         with Software."),
         false,
     )?;
     Ok(true)
@@ -419,8 +432,8 @@ fn ask_apps(a: &mut Answers) -> Result<bool> {
 fn ask_hostname(a: &mut Answers) -> Result<bool> {
     loop {
         let Some(name) = ui::input(
-            "Computer name",
-            "The name of this computer on the network:",
+            &tr("Computer name"),
+            &tr("The name of this computer on the network:"),
             &a.hostname,
         )?
         else {
@@ -431,13 +444,14 @@ fn ask_hostname(a: &mut Answers) -> Result<bool> {
                 a.hostname = name;
                 return Ok(true);
             }
-            Err(e) => ui::message("Computer name", &e.to_string())?,
+            Err(e) => ui::message(&tr("Computer name"), &e.to_string())?,
         }
     }
 }
 
 fn ask_account(a: &mut Answers) -> Result<bool> {
-    let Some(fullname) = ui::input("Your account", "Your full name:", &a.fullname)? else {
+    let Some(fullname) = ui::input(&tr("Your account"), &tr("Your full name:"), &a.fullname)?
+    else {
         return Ok(false);
     };
     a.fullname = fullname;
@@ -452,8 +466,8 @@ fn ask_account(a: &mut Answers) -> Result<bool> {
     };
     loop {
         let Some(user) = ui::input(
-            "Your account",
-            "Your user name (lowercase letters and digits):",
+            &tr("Your account"),
+            &tr("Your user name (lowercase letters and digits):"),
             &suggested,
         )?
         else {
@@ -464,34 +478,41 @@ fn ask_account(a: &mut Answers) -> Result<bool> {
                 a.user = user;
                 break;
             }
-            Err(e) => ui::message("Your account", &e.to_string())?,
+            Err(e) => ui::message(&tr("Your account"), &e.to_string())?,
         }
     }
     loop {
-        let Some(first) = ui::password("Your account", &format!("Password for {}:", a.user))?
+        let Some(first) = ui::password(
+            &tr("Your account"),
+            &tr("Password for {user}:").replace("{user}", &a.user.to_string()),
+        )?
         else {
             return ask_account(a);
         };
         if first.is_empty() {
-            ui::message("Your account", "The password cannot be empty.")?;
+            ui::message(&tr("Your account"), &tr("The password cannot be empty."))?;
             continue;
         }
-        let Some(again) = ui::password("Your account", "The same password again:")? else {
+        let Some(again) = ui::password(&tr("Your account"), &tr("The same password again:"))?
+        else {
             continue;
         };
         if again == first {
             a.password = first;
             break;
         }
-        ui::message("Your account", "The passwords do not match, try again.")?;
+        ui::message(
+            &tr("Your account"),
+            &tr("The passwords do not match, try again."),
+        )?;
     }
     a.admin = ui::yes_no(
-        "Your account",
-        &format!(
-            "Make {} an administrator?\n\nAn administrator can change the system \
+        &tr("Your account"),
+        &tr(
+            "Make {user} an administrator?\n\nAn administrator can change the system \
              settings and use sudo. The first account is usually an administrator.",
-            a.user
-        ),
+        )
+        .replace("{user}", &a.user.to_string()),
         false,
     )?;
     Ok(true)
@@ -501,10 +522,12 @@ fn ask_account(a: &mut Answers) -> Result<bool> {
 /// another one.
 fn ask_disk_password(a: &mut Answers) -> Result<bool> {
     let same = ui::yes_no(
-        "Disk password",
-        "You chose to protect this disk with a password, asked at every start \
+        &tr("Disk password"),
+        &tr(
+            "You chose to protect this disk with a password, asked at every start \
          before anything else.\n\nUse your account password for the disk too?\n\n\
          (It is typed with the keyboard layout of the system.)",
+        ),
         false,
     )?;
     if same {
@@ -517,11 +540,13 @@ fn ask_disk_password(a: &mut Answers) -> Result<bool> {
     }
     if crate::encryption::tpm_possible() {
         a.tpm = ui::yes_no(
-            "Disk password",
-            "This computer has a TPM chip and Secure Boot is on: the TPM can open \
+            &tr("Disk password"),
+            &tr(
+                "This computer has a TPM chip and Secure Boot is on: the TPM can open \
              the disk by itself when this system starts unchanged, so the password \
              is needed only if something changed (another system, the firmware \
              settings).\n\nUse the TPM?",
+            ),
             false,
         )?;
     }
@@ -874,7 +899,7 @@ mod tests {
         );
         assert_eq!(
             defaults_for("nl_NL.UTF-8"),
-            ("us".to_string(), "UTC".to_string())
+            ("us".to_string(), "UTC".into())
         );
     }
 }

@@ -15,7 +15,88 @@ struct Slot {
     label: String,  // e.g. "xeeonos_26.12-testing.42", or "_empty"
 }
 
-pub fn run(check: bool) -> Result<()> {
+pub fn run(args: &[String]) -> Result<()> {
+    match args.first().map(String::as_str) {
+        None => show(false),
+        Some("--check") => show(true),
+        Some("--json") => {
+            println!("{}", json()?);
+            Ok(())
+        }
+        Some(other) => Err(err(format!("unknown option for status: {other}"))),
+    }
+}
+
+/// `xctl status --json`: what GNOME Settings shows of XeeonOS (its pages
+/// Updates, Disk Encryption, Firewall, Snapshots, Disk Health, Startup &
+/// Recovery, About and Power read it), without root: one call, a few
+/// milliseconds. Changing anything is done by the other commands.
+pub fn json() -> Result<serde_json::Value> {
+    let os = read_os_release(config::OS_RELEASE)?;
+    let version = os.get("IMAGE_VERSION").cloned().unwrap_or_default();
+    let installed = crate::update::installed().filter(|v| *v != version);
+    // The version to go back to (the boot partition is often readable by
+    // root only: then null, and Settings offers it anyway).
+    let previous = boot::entries(&boot::esp()).ok().and_then(|list| {
+        boot::previous(&list, &version)
+            .filter(|e| boot::has_usr(&e.version))
+            .map(|e| e.version.clone())
+    });
+    let (encrypted, password, tpm) = match crate::encryption::data_partition() {
+        Err(_) => (false, None, None),
+        Ok(_) => match crate::encryption::state() {
+            Some((p, t)) => (true, Some(p), Some(t)),
+            None => (true, None, None),
+        },
+    };
+    let (ssh_running, ssh_enabled, ssh_port) = crate::ssh::state().unwrap_or((false, false, false));
+    let secure_boot = match crate::secureboot::state() {
+        crate::secureboot::State::On => "on",
+        crate::secureboot::State::Setup => "setup",
+        crate::secureboot::State::Off => "off",
+    };
+    let packages = std::fs::read_to_string("/usr/share/xeeonos/packages")
+        .map(|t| t.lines().filter(|l| !l.trim().is_empty()).count())
+        .unwrap_or(0);
+    Ok(serde_json::json!({
+        "version": version,
+        "build": os.get("BUILD_ID"),
+        "snapshot": os.get("XEEONOS_ARCH_SNAPSHOT"),
+        "channel": channel::current().ok().flatten(),
+        "check_interval": xctl_update::interval::current(),
+        "update": {
+            "available": crate::update::available(),
+            "installed": installed,
+            "previous": previous,
+        },
+        "encryption": {
+            "encrypted": encrypted,
+            "password": password,
+            "tpm": tpm,
+            "tpm_possible": crate::encryption::tpm_possible(),
+        },
+        "secure_boot": secure_boot,
+        "firewall": {
+            "active": crate::firewall::active(),
+            "open": crate::firewall::allowed().unwrap_or_default(),
+        },
+        "ssh": {
+            "running": ssh_running,
+            "enabled": ssh_enabled,
+            "port_open": ssh_port,
+        },
+        "boot_menu_seconds": crate::bootmenu::seconds(),
+        "hibernate": {
+            "hours": crate::power::hours(),
+            "possible": crate::power::can_hibernate(),
+        },
+        "health": crate::health::problems(),
+        "snapshots": crate::snapshots::list().unwrap_or_default(),
+        "packages": packages,
+    }))
+}
+
+fn show(check: bool) -> Result<()> {
     let os = read_os_release(config::OS_RELEASE)?;
     let version = os.get("IMAGE_VERSION").map_or("unknown", String::as_str);
     let build = os.get("BUILD_ID").map_or("unknown", String::as_str);
@@ -100,7 +181,9 @@ pub fn run(check: bool) -> Result<()> {
             );
         }
     }
-    if let Some(v) = crate::update::available() {
+    if let Some(v) = crate::update::installed().filter(|v| v != version) {
+        println!("Update:      XeeonOS {v} is installed: restart to start using it");
+    } else if let Some(v) = crate::update::available() {
         println!("Update:      XeeonOS {v} is available (sudo xctl update)");
     }
     for problem in crate::health::problems() {

@@ -10,7 +10,7 @@ name: Build
 # stable run every test (no targeting), plus the update from the stable
 # version published today to this build (Test stable-update); the publishing
 # of stable runs it too. The optional extensions are built, tried and
-# published only by xeeonos-extensions, for every version published here
+# published only by xeeonos/extensions, for every version published here
 # (it is told at the end of the publish job).
 on:
   push:
@@ -538,19 +538,19 @@ jobs:
 
       # The extensions' repository builds, tries and publishes the optional
       # extensions for this version (only it does).
-      - name: Tell xeeonos-extensions
+      - name: Tell the extensions repository
         if: env.CHANNEL != '' && env.SIGNING_KEY != ''
         env:
           GH_TOKEN: ${{ secrets.XEEONOS_BOT_TOKEN }}
         run: |
           if [[ -z $GH_TOKEN ]]; then
-            echo "::warning::XEEONOS_BOT_TOKEN is not set: xeeonos-extensions not told about $VERSION"
+            echo "::warning::XEEONOS_BOT_TOKEN is not set: the extensions repository not told about $VERSION"
             exit 0
           fi
-          gh api "repos/${{ github.repository_owner }}/xeeonos-extensions/dispatches" \
+          gh api "repos/${{ github.repository_owner }}/extensions/dispatches" \
             -f event_type=xeeonos-published \
             -f "client_payload[version]=$VERSION" -f "client_payload[channel]=$CHANNEL"
-          echo "xeeonos-extensions told about $VERSION" >> "$GITHUB_STEP_SUMMARY"
+          echo "extensions repository told about $VERSION" >> "$GITHUB_STEP_SUMMARY"
 
       # Against the previous version of the same channel (testing against
       # the previous testing build, stable against the previous stable

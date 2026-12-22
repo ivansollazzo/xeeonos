@@ -1,9 +1,12 @@
 #!/bin/bash
-# Compile XeeonOS Updates (apps/update) and XeeonOS Assistant
-# (apps/assistant, the graphical first-boot setup and Recovery), GTK 4 +
-# libadwaita, and install them into the image with their translations, menu
-# entry and D-Bus activation (apps/build.sh). Then the desktop look:
-# wallpapers, GNOME Shell extensions and login screen (desktop/build.sh).
+# Compile XeeonOS Assistant (apps/assistant, the graphical first-boot setup
+# and Recovery, GTK 4 + libadwaita) and the update notifications
+# (apps/update-notifier), and install them into the image with their
+# translations (apps/build.sh). Then GNOME Settings with the XeeonOS pages,
+# over Arch's package (desktop/gnome-control-center/build.sh), and the
+# desktop look: wallpapers, GNOME Shell extensions, XeeonOS Dock and login
+# screen (desktop/build.sh).
 set -euo pipefail
-"$SRCDIR/apps/build.sh" update assistant
+"$SRCDIR/apps/build.sh" assistant update-notifier
+"$SRCDIR/desktop/gnome-control-center/build.sh"
 "$SRCDIR/desktop/build.sh"

@@ -19,7 +19,7 @@ tools to create, check and repair them (also used by Disks). Btrfs and
 encryption tools are in the module `system`.
 
 Optional, for some computers (extensions, see
-[xeeonos-extensions](https://github.com/ivansollazzo/xeeonos-extensions)):
+[xeeonos/extensions](https://github.com/xeeonos/extensions)):
 `thermald` (Intel processors), `tlp` (hand-tuned power saving), and drivers
 for single models such as `thinkpad-t14-amd-touchpad`.
 

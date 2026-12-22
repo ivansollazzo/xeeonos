@@ -1,0 +1,18 @@
+# The start of a new version only counts as successful (boot-complete.target,
+# then systemd-bless-boot) once the login screen is really on the screen:
+# GDM running is not enough, GNOME Shell must be up. Otherwise the version
+# stays on trial and the computer restarts (xeeonos-boot-failed.service):
+# after its last attempt, systemd-boot goes back to the previous version.
+# See docs/rollback.md.
+[Unit]
+Description=Check that the login screen appeared
+Documentation=https://github.com/xeeonos/core/blob/testing/docs/rollback.md
+After=display-manager.service
+Before=boot-complete.target
+OnFailure=xeeonos-boot-failed.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/xeeonos/desktop-check
+TimeoutStartSec=5min

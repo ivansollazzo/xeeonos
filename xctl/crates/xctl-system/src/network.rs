@@ -13,6 +13,7 @@
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::process::Command;
+use xctl_core::i18n::tr;
 
 use crate::ui;
 use crate::util::{Result, err, need_root, output, run};
@@ -365,11 +366,11 @@ pub fn screen() -> Result<bool> {
                 )
             })
             .collect();
-        items.push(("nmtui".into(), "Advanced settings (nmtui)".into()));
-        items.push(("done".into(), "Done".into()));
+        items.push(("nmtui".into(), tr("Advanced settings (nmtui)")));
+        items.push(("done".into(), tr("Done")));
         let Some(choice) = ui::menu(
-            "Network",
-            "Choose a connection to set up. Saved networks connect by themselves.",
+            &tr("Network"),
+            &tr("Choose a connection to set up. Saved networks connect by themselves."),
             &items,
             Some("done"),
         )?
@@ -391,7 +392,10 @@ pub fn screen() -> Result<bool> {
             },
         };
         if let Err(e) = result {
-            ui::message("Network", &format!("It did not work: {e}"))?;
+            ui::message(
+                &tr("Network"),
+                &tr("It did not work: {error}").replace("{error}", &e.to_string()),
+            )?;
         }
     }
 }
@@ -400,16 +404,21 @@ fn ethernet_screen(device: &str) -> Result<()> {
     let Some(ipv4) = ipv4_screen()? else {
         return Ok(());
     };
-    ui::working("Network", &format!("Configuring {device}..."));
+    ui::working(
+        &tr("Network"),
+        &tr("Configuring {device}...").replace("{device}", device),
+    );
     configure_ethernet(device, &ipv4)?;
     ui::message(
-        "Network",
-        &format!("{device} is configured.\n\n{}", status_text()?),
+        &tr("Network"),
+        &tr("{device} is configured.\n\n{status}")
+            .replace("{device}", device)
+            .replace("{status}", &status_text()?.to_string()),
     )
 }
 
 fn wifi_screen(device: &str) -> Result<()> {
-    ui::working("Wi-Fi", "Looking for networks...");
+    ui::working(&tr("Wi-Fi"), &tr("Looking for networks..."));
     let out = output(
         "nmcli",
         &[
@@ -436,7 +445,7 @@ fn wifi_screen(device: &str) -> Result<()> {
     }
     nets.sort_by_key(|n| std::cmp::Reverse(n.1));
     if nets.is_empty() {
-        return ui::message("Wi-Fi", "No Wi-Fi networks found.");
+        return ui::message(&tr("Wi-Fi"), &tr("No Wi-Fi networks found."));
     }
     let items: Vec<(String, String)> = nets
         .iter()
@@ -445,12 +454,15 @@ fn wifi_screen(device: &str) -> Result<()> {
             (name.clone(), format!("{name}  ({signal}%, {lock})"))
         })
         .collect();
-    let Some(ssid) = ui::menu("Wi-Fi", "Choose a network:", &items, None)? else {
+    let Some(ssid) = ui::menu(&tr("Wi-Fi"), &tr("Choose a network:"), &items, None)? else {
         return Ok(());
     };
     let secured = nets.iter().any(|n| n.0 == ssid && n.2);
     let password = if secured {
-        match ui::password("Wi-Fi", &format!("Password for {ssid}:"))? {
+        match ui::password(
+            &tr("Wi-Fi"),
+            &tr("Password for {ssid}:").replace("{ssid}", &ssid.to_string()),
+        )? {
             Some(p) => Some(p),
             None => return Ok(()),
         }
@@ -460,26 +472,28 @@ fn wifi_screen(device: &str) -> Result<()> {
     let Some(ipv4) = ipv4_screen()? else {
         return Ok(());
     };
-    ui::working("Wi-Fi", &format!("Connecting to {ssid}..."));
+    ui::working(
+        &tr("Wi-Fi"),
+        &tr("Connecting to {ssid}...").replace("{ssid}", &ssid.to_string()),
+    );
     connect_wifi(device, &ssid, password.as_deref(), &ipv4)?;
     ui::message(
-        "Wi-Fi",
-        &format!("Connected to {ssid}.\n\n{}", status_text()?),
+        &tr("Wi-Fi"),
+        &tr("Connected to {ssid}.\n\n{status}")
+            .replace("{ssid}", &ssid.to_string())
+            .replace("{status}", &status_text()?.to_string()),
     )
 }
 
 /// DHCP or manual; for manual, ask the address, gateway and DNS servers.
 fn ipv4_screen() -> Result<Option<Ipv4>> {
     let items = [
-        ("dhcp".to_string(), "Automatic (DHCP)".to_string()),
-        (
-            "manual".to_string(),
-            "Manual: address, gateway, DNS".to_string(),
-        ),
+        ("dhcp".to_string(), tr("Automatic (DHCP)")),
+        ("manual".to_string(), tr("Manual: address, gateway, DNS")),
     ];
     let Some(choice) = ui::menu(
-        "Address",
-        "How does this connection get its address?",
+        &tr("Address"),
+        &tr("How does this connection get its address?"),
         &items,
         Some("dhcp"),
     )?
@@ -494,25 +508,31 @@ fn ipv4_screen() -> Result<Option<Ipv4>> {
     let mut dns = String::from("1.1.1.1, 9.9.9.9");
     loop {
         let Some(a) = ui::input(
-            "Address",
-            "Address and prefix (e.g. 192.168.1.20/24):",
+            &tr("Address"),
+            &tr("Address and prefix (e.g. 192.168.1.20/24):"),
             &address,
         )?
         else {
             return Ok(None);
         };
         address = a;
-        let Some(g) = ui::input("Address", "Gateway (e.g. 192.168.1.1):", &gateway)? else {
+        let Some(g) = ui::input(&tr("Address"), &tr("Gateway (e.g. 192.168.1.1):"), &gateway)?
+        else {
             return Ok(None);
         };
         gateway = g;
-        let Some(d) = ui::input("Address", "DNS servers, separated by commas:", &dns)? else {
+        let Some(d) = ui::input(
+            &tr("Address"),
+            &tr("DNS servers, separated by commas:"),
+            &dns,
+        )?
+        else {
             return Ok(None);
         };
         dns = d;
         match manual(&address, &gateway, &split_list(&dns)) {
             Ok(ipv4) => return Ok(Some(ipv4)),
-            Err(e) => ui::message("Address", &e.to_string())?,
+            Err(e) => ui::message(&tr("Address"), &e.to_string())?,
         }
     }
 }

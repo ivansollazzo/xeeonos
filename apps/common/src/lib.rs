@@ -1,4 +1,4 @@
-//! Pieces shared by the XeeonOS apps (apps/update, apps/assistant).
+//! Pieces shared by the XeeonOS apps (apps/assistant, apps/update-notifier).
 
 /// The message of an xctl error, without its name in front: the last line
 /// xctl wrote on its error output ("xctl: <message>"). None when it wrote

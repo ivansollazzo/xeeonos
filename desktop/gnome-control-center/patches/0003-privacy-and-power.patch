@@ -1,0 +1,43 @@
+diff --git a/panels/power/cc-power-panel.c b/panels/power/cc-power-panel.c
+index e0aaa22..b6e9339 100644
+--- a/panels/power/cc-power-panel.c
++++ b/panels/power/cc-power-panel.c
+@@ -1204,6 +1204,9 @@ cc_power_panel_class_init (CcPowerPanelClass *klass)
+     gtk_widget_class_bind_template_callback (widget_class, update_suspend_notice_visibility);
+ }
+ 
++/* XeeonOS (panels/xeeonos): the Hibernation group. */
++extern void xeeonos_power_panel_extend (CcPanel *panel);
++
+ static void
+ cc_power_panel_init (CcPowerPanel *self)
+ {
+@@ -1212,6 +1215,7 @@ cc_power_panel_init (CcPowerPanel *self)
+     g_resources_register (cc_power_get_resource ());
+ 
+     gtk_widget_init_template (GTK_WIDGET (self));
++    xeeonos_power_panel_extend (CC_PANEL (self));
+ 
+     self->chassis_type = cc_hostname_get_chassis_type (cc_hostname_get_default ());
+ 
+diff --git a/panels/privacy/cc-privacy-panel.c b/panels/privacy/cc-privacy-panel.c
+index 5370e2c..f60bfe5 100644
+--- a/panels/privacy/cc-privacy-panel.c
++++ b/panels/privacy/cc-privacy-panel.c
+@@ -86,12 +86,16 @@ cc_privacy_panel_class_init (CcPrivacyPanelClass *klass)
+     g_type_ensure (CC_TYPE_USAGE_PAGE);
+ }
+ 
++/* XeeonOS (panels/xeeonos): Disk Encryption and Firewall. */
++extern void xeeonos_privacy_panel_extend (CcPanel *panel);
++
+ static void
+ cc_privacy_panel_init (CcPrivacyPanel *self)
+ {
+     g_resources_register (cc_privacy_get_resource ());
+ 
+     gtk_widget_init_template (GTK_WIDGET (self));
++    xeeonos_privacy_panel_extend (CC_PANEL (self));
+ 
+ #ifdef BUILD_THUNDERBOLT
+     CcBoltPage *bolt_page = cc_bolt_page_new ();

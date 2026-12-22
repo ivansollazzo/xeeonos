@@ -4,7 +4,7 @@
 # erasing everything); switched on at every boot by swap-swapfile.swap.
 [Unit]
 Description=Create the swap file
-Documentation=https://github.com/ivansollazzo/xeeonos/blob/testing/docs/maintenance.md
+Documentation=https://github.com/xeeonos/core/blob/testing/docs/maintenance.md
 DefaultDependencies=no
 ConditionPathIsMountPoint=/
 ConditionPathExists=!/swap/swapfile

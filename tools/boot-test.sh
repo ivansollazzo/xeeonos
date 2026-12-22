@@ -235,6 +235,17 @@ if [[ -n $tpm_dir ]]; then
     media+=(-chardev "socket,id=chrtpm,path=$work/swtpm.sock"
             -tpmdev emulator,id=tpm0,chardev=chrtpm -device tpm-tis,tpmdev=tpm0)
 fi
+# After a failure: what the web server of --http saw, and whether it still
+# runs (in a 26.12 testing build the machine found nobody answering).
+http_log() {
+    [[ -n $http_dir ]] || return 0
+    if curl -s -o /dev/null http://127.0.0.1:8080/; then
+        echo "The web server for --http still answers. Its log:"
+    else
+        echo "The web server for --http does NOT answer any more. Its log:"
+    fi
+    tail -n 40 "$work/http.log"
+}
 if [[ -n $http_dir ]]; then
     # (With parts of files, for delta updates.)
     # The server comes with this script (tools/ci/http-server.py).
@@ -341,10 +352,12 @@ for (( waited = 0; waited < timeout; waited += 5 )); do
         for p in "${expect[@]}"; do
             grep -qE -- "$p" "$log" || echo "  missing: $p"
         done
+        http_log
         exit 1
     fi
     sleep 5
 done
 
 echo "FAIL: timed out after ${timeout}s"
+http_log
 exit 1

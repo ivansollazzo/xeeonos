@@ -2,7 +2,7 @@
 //! - in a terminal, a whiptail progress bar (`--gauge`) with the step and
 //!   the percentage;
 //! - for the graphical installer, the status file named by $XCTL_STATUS
-//!   (`key=value` lines, as for the app XeeonOS Updates): phase, step,
+//!   (`key=value` lines, as for the XeeonOS pages of Settings): phase, step,
 //!   steps, percent, detail;
 //! - otherwise (scripts, tests), one line per step and every 10%.
 
@@ -10,6 +10,7 @@ use std::io::Write;
 use std::process::{Child, Command, Stdio};
 
 use crate::ui;
+use xctl_core::i18n::tr;
 
 pub struct Progress {
     gauge: Option<Child>,
@@ -63,15 +64,16 @@ impl Progress {
 
     fn open_gauge(&mut self) {
         if self.terminal && self.gauge.is_none() {
+            let (title, starting) = (tr("Installing XeeonOS"), tr("Starting..."));
             self.gauge = Command::new("whiptail")
                 .env("NEWT_COLORS", ui::COLORS)
                 .args([
                     "--backtitle",
                     "XeeonOS",
                     "--title",
-                    "Installing XeeonOS",
+                    &title,
                     "--gauge",
-                    "Starting...",
+                    &starting,
                     "8",
                     "76",
                     "0",
@@ -117,11 +119,12 @@ impl Progress {
         if let Some(child) = &mut self.gauge
             && let Some(stdin) = child.stdin.as_mut()
         {
-            let _ = write!(
-                stdin,
-                "XXX\n{overall}\n{} (step {} of {})\nXXX\n",
-                self.detail, self.step, self.steps
-            );
+            // The steps' texts that are not made up of values are translated
+            // (the status file for the graphical installer stays in English).
+            let step = tr("(step {step} of {steps})")
+                .replace("{step}", &self.step.to_string())
+                .replace("{steps}", &self.steps.to_string());
+            let _ = write!(stdin, "XXX\n{overall}\n{} {step}\nXXX\n", tr(&self.detail));
             let _ = stdin.flush();
         }
         xctl_fetch::progress::install_status(

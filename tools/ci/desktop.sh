@@ -51,6 +51,11 @@ else
     diag gdm-greeter
 fi
 systemctl is-active display-manager.service | sed s,^,GDM-,
+# The check that makes a new version count as started (docs/rollback.md)
+# finds the login screen.
+systemctl start xeeonos-desktop-check.service
+journalctl -b --no-pager -o cat -u xeeonos-desktop-check.service | grep '^The desktop is up' | sed s,^,BOOTCHECK-,
+systemctl list-dependencies --plain --no-pager boot-complete.target | grep -q xeeonos-desktop-check.service && echo BOOTCHECK-required
 # The login screen waited for the graphics driver (bochs, the VM's card):
 # started on the firmware's screen, it would lose it to the driver.
 journalctl -b --no-pager -o cat -u xeeonos-graphics.service | grep ^Graphics: | sed s,^,GFX-,
@@ -91,14 +96,14 @@ test "$(sha256sum < /home/test/.config/gtk-4.0/xeeonos.css)" = "$(sha256sum < /u
     echo GTKCSS-copied
 grep -q '^@import url("xeeonos.css");' /home/test/.config/gtk-4.0/gtk.css && echo GTKCSS-imported
 test -s /home/test/.local/share/org.gnome.Ptyxis/palettes/xeeonos.palette && echo PALETTE-copied
-grep -q '^filesystems=xdg-config/gtk-4.0:ro;' /var/lib/flatpak/overrides/global && echo FLATPAK-override
+grep -Eq '^filesystems=(.*;)?xdg-config/gtk-4.0:ro;' /var/lib/flatpak/overrides/global && echo FLATPAK-override
 grep -aq xeeonos-x-dark-blur /usr/share/gnome-shell/gnome-shell-theme.gresource && echo GDM-THEME-xeeonos
 test -x /usr/bin/ptyxis && echo TERMINAL-ptyxis
 # For the log: what the shell said about the extensions, and the palette
 # folders Ptyxis knows (its palette key is not documented).
 journalctl -b --no-pager -o cat _UID="$uid" | grep -iE 'xeeonos|extension|dash|appindicator|dynamic' \
     | tail -40 | cut -c1-300 | sed s,^,SHELL-LOG-,
-journalctl -b --no-pager -o short-monotonic _UID="$uid" | grep -E 'XeeonOS Shell|gnome-shell.*(JS|rror)' \
+journalctl -b --no-pager -o short-monotonic | grep -E 'XeeonOS Shell|gnome-shell.*(JS|rror)' \
     | tail -40 | cut -c1-300 | sed s,^,XSHELL-LOG-,
 as_test gsettings list-keys org.gnome.Ptyxis.Profile | tr '\n' ' ' | sed s,^,PTYXIS-KEYS-,; echo
 as_test gsettings get org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/ci/ palette | sed s,^,PTYXIS-PALETTE-,
@@ -106,17 +111,42 @@ as_test gsettings get org.gnome.Ptyxis interface-style | sed s,^,PTYXIS-STYLE-,
 echo SHOW-DESKTOP
 sleep 30
 session_vars=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user show-environment \
-    | grep -E '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|XDG_DATA_DIRS)=')
+    | grep -E '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|XDG_DATA_DIRS|GIO_EXTRA_MODULES)=')
+# (GIO_EXTRA_MODULES: the glass module, as in apps that GNOME starts.)
+# Settings refuses to start outside GNOME, and the user manager does not carry this.
+session_vars="$session_vars XDG_CURRENT_DESKTOP=GNOME"
 runuser -u test -- env $session_vars ptyxis --maximize -- sh -c 'xctl status; sleep 400' >/tmp/ptyxis.log 2>&1 &
 sleep 20
 echo SHOW-WINDOW
 sleep 30
+# Where the last menu of a kind was (journal of XeeonOS Shell), for the
+# check of its corners in the screenshot <shot>: geom <shot> <class>.
+geom() {
+    journalctl -b --no-pager -o cat _UID="$uid" | grep 'XeeonOS Shell: menu at ' | grep -- "$2" \
+        | tail -1 | sed "s,^.*menu at ,GEOM-$1 ,"
+}
+# Two notifications of one app: GNOME stacks them, one behind the other,
+# in the calendar's list (the one behind showed through on 26.12 testing).
+# Sent as Settings, which is not running (as Ptyxis, the window in front,
+# they did not stay in the list).
+notify() {
+    as_test gdbus call --session --dest org.freedesktop.Notifications \
+        --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.Notify \
+        "'XeeonOS CI'" 0 "''" "'$1'" "'$2'" "@as []" "{'desktop-entry': <'org.gnome.Settings'>}" -- -1 2>&1 \
+        | sed s,^,NOTIFY-SENT-,
+}
+notify "First notification" "Behind the second one"
+sleep 2
+notify "Second notification" "In front of the first one"
 # The menus over a window: blurred live, never see-through (Ivan's quick
 # settings on 26.12 testing showed the window sharp through them).
 echo SHOW-QS-window
 sleep 35
+geom qs-window quick-settings
 echo SHOW-CAL-window
 sleep 35
+geom cal-window datemenu
 # Switching workspace (to the empty one and back): the bar's veil slides
 # with its workspace (journal line checked below).
 echo SHOW-SWITCH
@@ -136,10 +166,44 @@ sleep 10
 gdctl show 2>&1 | grep -i scale | sed s,^,SCALE-,
 echo SHOW-QS-window125
 sleep 35
+geom qs-window125 quick-settings
 echo SHOW-CAL-window125
 sleep 35
+geom cal-window125 datemenu
+# And at 150% and 200% (Ivan: the corners at every scale), on a larger
+# mode: 1280x800 has no 150% (GNOME wants whole logical pixels), and 200%
+# needs at least 1600x960 (800x480 logical pixels). 1920x1200 has both
+# (the VM's card has 16 MiB: nothing larger).
+modes=$(gdctl show --modes 2>&1)
+echo "$modes" | grep -oE '[0-9]+x[0-9]+@[0-9.]+' | sort -u | tr '\n' ' ' | sed s,^,SCALE-modes\ ,; echo
+big=$(echo "$modes" | grep -oE '1920x1200@[0-9.]+' | head -1)
+echo "SCALE-big-mode ${big:-none}"
+scale() { # <scale>
+    if [[ -n $big ]]; then
+        gdctl set --logical-monitor --primary --monitor "$connector" --mode "$big" --scale "$1" 2>&1 | sed s,^,SCALE-,
+    else
+        gdctl set --logical-monitor --primary --monitor "$connector" --scale "$1" 2>&1 | sed s,^,SCALE-,
+    fi
+    sleep 15
+    gdctl show 2>&1 | grep -i scale | sed s,^,SCALE-,
+}
+scale 1.5
+echo SHOW-QS-window150
+sleep 45
+geom qs-window150 quick-settings
+echo SHOW-CAL-window150
+sleep 45
+geom cal-window150 datemenu
+scale 2
+echo SHOW-QS-window200
+sleep 45
+geom qs-window200 quick-settings
+echo SHOW-CAL-window200
+sleep 45
+geom cal-window200 datemenu
 gdctl set --logical-monitor --primary --monitor "$connector" --scale 1 2>&1 | sed s,^,SCALE-,
 sleep 10
+gdctl show 2>&1 | grep -iE 'scale|current' | sed s,^,SCALE-back-,
 sed s,^,PTYXIS-LOG-, /tmp/ptyxis.log | head -20
 pkill -u test -x ptyxis || true
 sleep 5
@@ -154,11 +218,71 @@ for scheme in light dark; do
     for part in QS CAL GRID SEARCH; do
         echo "SHOW-$part-$scheme"
         sleep 35
+        case $part in
+            QS) geom "qs-$scheme" quick-settings ;;
+            CAL) geom "cal-$scheme" datemenu ;;
+        esac
     done
 done
 as_test gsettings set org.gnome.desktop.interface color-scheme default
+# Settings (docs/settings.md) with a new version installed and waiting
+# for the restart: its Updates page says so, and so does the icon in the
+# top bar. Then its Extensions page and the Dock page (each asked of the
+# running window, which shows it), and the Dock row gone while XeeonOS Dock
+# is off: the window, still on the Dock page, moves to the next row.
+sleep 10
+echo 99.2.1 > /var/lib/xeeonos/update-installed
+sleep 15
+runuser -u test -- env $session_vars gnome-control-center system xeeonos-updates >/tmp/settings.log 2>&1 &
+sleep 15
+echo SHOW-SETTINGS-updates
+sleep 25
+settings_page() { # <args>: hands itself to the running window and ends
+    timeout 20 runuser -u test -- env $session_vars gnome-control-center "$@" >>/tmp/settings.log 2>&1
+    echo "SETTINGS-page-$1-exit-$?"
+    sleep 10
+}
+settings_page system xeeonos-extensions
+echo SHOW-SETTINGS-extensions
+sleep 25
+settings_page dock
+echo SHOW-SETTINGS-dock
+sleep 25
+as_test gnome-extensions disable xeeonos-dock@xeeonos.github.io
+sleep 10
+echo SHOW-SETTINGS-nodock
+sleep 25
+as_test gnome-extensions enable xeeonos-dock@xeeonos.github.io
+sleep 10
+# Glass Effect (docs/desktop.md): Settings shows a sidebar, so the glass
+# module in it recorded it (seen/) and XeeonOS Shell draws the blurred
+# wallpaper behind its window (journal, LOOK- lines); its Glass Effect page
+# lists it. High Contrast turns every part off (glass.conf for the apps,
+# the Shell's "glass on: none"), and off again brings them back.
+glassdir=/home/test/.config/xeeonos/glass
+ls "$glassdir/seen" 2>/dev/null | sed s,^,GLASS-SEEN-,
+sed s,^,GLASS-CONF-, "$glassdir/glass.conf"
+settings_page background xeeonos-glass
+echo SHOW-SETTINGS-glass
+sleep 25
+as_test gsettings set org.gnome.desktop.a11y.interface high-contrast true
+sleep 5
+grep '^Sidebars=' "$glassdir/glass.conf" | sed s,^,GLASS-HC-on-,
+as_test gsettings set org.gnome.desktop.a11y.interface high-contrast false
+sleep 5
+grep '^Sidebars=' "$glassdir/glass.conf" | sed s,^,GLASS-HC-off-,
+# Flatpak apps load the same module (global override, a copy in /var).
+if test -x /usr/bin/flatpak; then
+    flatpak override --system --show | grep -E '^GIO_EXTRA_MODULES=|xeeonos' | sed s,^,GLASS-FLATPAK-,
+    test "$(sha256sum < /usr/lib/xeeonos/gio-modules/libxeeonos-glass.so)" = \
+        "$(sha256sum < /var/lib/xeeonos/gio-modules/libxeeonos-glass.so)" && echo GLASS-FLATPAK-module-copied
+fi
+sed s,^,SETTINGS-LOG-, /tmp/settings.log | head -20
+pkill -u test -x gnome-control-c || true
+rm -f /var/lib/xeeonos/update-installed
+sleep 5
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
-journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small)' \
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|glass on|window glass)' \
     | uniq | sed s,^,LOOK-,
 echo "LOOK-GLASSES-$glasses"
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'JS ERROR|JS WARNING|Gjs-WARNING|Exception' \
@@ -178,10 +302,10 @@ runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
 # already running (0).
 session_env=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
     systemctl --user show-environment)
-echo "$session_env" | grep '^GSETTINGS_SCHEMA_DIR=' | sed s,^,ENV-,
-for app in gnome-software simple-scan xeeonos-update; do
+echo "$session_env" | grep -E '^(GSETTINGS_SCHEMA_DIR|GIO_EXTRA_MODULES)=' | sed s,^,ENV-,
+for app in gnome-software simple-scan gnome-control-center; do
     runuser -u test -- env $(echo "$session_env" | grep -E \
-        '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|GSETTINGS_SCHEMA_DIR|XDG_DATA_DIRS)=') \
+        '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|GSETTINGS_SCHEMA_DIR|XDG_DATA_DIRS)=') XDG_CURRENT_DESKTOP=GNOME \
         timeout 20 "$app" >/tmp/$app.log 2>&1
     rc=$?
     if test $rc = 124 || test $rc = 0; then
@@ -191,30 +315,67 @@ for app in gnome-software simple-scan xeeonos-update; do
         sed "s,^,DIAG-$app: ," /tmp/$app.log | tail -20
     fi
 done
-# XeeonOS Updates (docs/update-app.md):
-# - its Italian translation and menu entry;
-# - the notification: on in the user's session (its path unit watches),
-#   for new builds of system extensions, and a new version before them;
+# The dock's glass kept in step with the dock in every frame, also while
+# the dock grew and shrank for the windows of the applications above.
+echo "DOCKSTEP-out-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass out of step')"
+# With the time, and the glass's own lines around it, to tell which step it was.
+journalctl -b --no-pager -o short-monotonic | grep -E 'XeeonOS Shell: dock glass|SHOW-' |
+    grep -B8 -A2 'out of step' | head -40 | sed s,^,DOCKSTEP-LOG-,
+echo "DOCKSTEP-sizes-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -oE 'XeeonOS Shell: dock glass shown [0-9]+x' | sort -u | wc -l)"
+# The XeeonOS pages of Settings (docs/settings.md):
+# - their translations, in every language of the setup (with the
+#   assistant's), and their icons;
+# - the password for xctl (pkexec, polkit action io.github.xeeonos.xctl);
+# - the notifications, shown as Settings (xeeonos-update-notifier, started
+#   by its path unit whenever xctl writes a state file): new builds of
+#   system extensions, a new version before them, extensions waiting for a
+#   restart before that, and a new version installed (waiting for a
+#   restart) before all;
+# - the list of extensions for the Extensions page (xctl extensions list
+#   --json);
 # - polkit always asks for the password of an administrator (and keeps
 #   it for a while), checked for the session's GNOME Shell;
 # - the update services write the status file (here from a source that
 #   does not exist: they fail and say why);
-# - the check interval (xctl update --set-check-interval, as the app's
-#   preferences start it).
-grep -q 'Aggiornamenti XeeonOS' /usr/share/locale/it/LC_MESSAGES/xeeonos-update.mo && echo APP-IT-translated
-grep -q '^Name\[it\]=Aggiornamenti XeeonOS$' /usr/share/applications/io.github.ivansollazzo.XeeonosUpdate.desktop && echo APP-IT-menu
+# - the check interval (xctl update --set-check-interval, as the Updates
+#   page runs it).
+grep -q 'XeeonOS è aggiornato' /usr/share/locale/it/LC_MESSAGES/xeeonos-settings.mo && echo SETTINGS-IT-translated
+missing=0
+for lang in it de fr es pt_BR; do
+    for domain in xeeonos-settings xeeonos-assistant; do
+        test -s "/usr/share/locale/$lang/LC_MESSAGES/$domain.mo" || { echo "SETTINGS-MISSING-$lang-$domain"; missing=1; }
+    done
+done
+[[ $missing == 0 ]] && echo SETTINGS-LANGUAGES-checked
+grep -q 'XeeonOS ist auf dem neuesten Stand' /usr/share/locale/de/LC_MESSAGES/xeeonos-settings.mo && echo SETTINGS-DE-translated
+test -f /usr/share/xeeonos-settings/icons/xeeonos-up-to-date-symbolic.svg && echo SETTINGS-icon-up-to-date
+pkaction --action-id io.github.xeeonos.xctl --verbose 2>&1 | grep -q 'implicit active: *auth_admin_keep' && echo SETTINGS-xctl-action
+test -e /usr/bin/xeeonos-control-panel || echo SETTINGS-old-app-gone
+# Built without parental controls: with them, Settings > Applications shows
+# only an error page unless malcontent is installed (and it needs flatpak).
+grep -qa libmalcontent /usr/bin/gnome-control-center || echo SETTINGS-no-parental-controls
 runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
     systemctl --user is-active xeeonos-update-notify.path | sed s,^,NOTIFY-,
 notified=/home/test/.local/share/xeeonos/update-notified
-user_env=$(echo "$session_env" | grep -E '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|XDG_DATA_DIRS)=')
+notify_step() { # <file> <text>: what xctl writes; the notifier follows
+    mkdir -p "$(dirname "$1")"
+    echo "$2" > "$1"
+    sleep 5
+    sed s,^,NOTIFIED-, "$notified"
+}
 rm -f /var/lib/xeeonos/update-available
-printf 'rocm newer build\n' > /var/lib/xeeonos/extensions-update-available
-runuser -u test -- env $user_env xeeonos-update --notify
-sed s,^,NOTIFIED-, "$notified"
-echo 99.1.1 > /var/lib/xeeonos/update-available
-runuser -u test -- env $user_env xeeonos-update --notify
-sed s,^,NOTIFIED-, "$notified"
-rm -f /var/lib/xeeonos/update-available /var/lib/xeeonos/extensions-update-available
+notify_step /var/lib/xeeonos/extensions-update-available 'rocm newer build'
+notify_step /var/lib/xeeonos/update-available 99.1.1
+notify_step /run/xeeonos/extensions-restart rocm
+notify_step /var/lib/xeeonos/update-installed 99.2.1
+journalctl -b --no-pager -o cat _UID="$uid" | grep xeeonos-update-notifier | tail -5 | sed s,^,NOTIFY-LOG-,
+rm -f /var/lib/xeeonos/update-available /var/lib/xeeonos/extensions-update-available \
+    /var/lib/xeeonos/update-installed /run/xeeonos/extensions-restart
+# (As the app asks: also looking for published ones, which prints what it
+# downloads before the JSON line.)
+runuser -u test -- xctl extensions list --json > /tmp/ext.json 2>&1
+python3 -c 'import json; d=json.loads([l for l in open("/tmp/ext.json") if l.startswith("{")][-1]); print("EXTJSON-" + " ".join(sorted(e["name"] + ":" + e["title"] for e in d["installed"])))' \
+    || sed s,^,EXTJSON-ERROR-, /tmp/ext.json
 pkcheck --action-id org.freedesktop.systemd1.manage-units \
     --process "$(pgrep -u test -x gnome-shell | head -n 1)" \
     --detail unit xeeonos-update.service --detail verb start > /tmp/pkcheck.out 2>&1
@@ -234,13 +395,17 @@ systemctl start xeeonos-update.service
 sed s,^,UPDSTATUS-, /run/xeeonos-update/status
 systemctl start xeeonos-update-extensions.service
 sed s,^,EXTSTATUS-, /run/xeeonos-update/status
+# Turning an extension on from the app (its unit, through polkit for the
+# app): one that does not exist ends with its reason in the status file.
+systemctl start xeeonos-extension-enable@ci-none.service
+sed s,^,EXTUNIT-, /run/xeeonos-extension/status
 timer=xeeonos-update-check.timer
 dropin=/etc/systemd/system/$timer.d/xeeonos-interval.conf
-systemctl start xeeonos-update-check-interval@6h.service
+xctl update --set-check-interval 6h
 grep -q '^OnUnitActiveSec=6h$' $dropin && echo INTERVAL-6h-$(systemctl is-enabled $timer)
-systemctl start xeeonos-update-check-interval@off.service
+xctl update --set-check-interval off
 echo INTERVAL-off-$(systemctl is-enabled $timer)
-systemctl start xeeonos-update-check-interval@1d.service
+xctl update --set-check-interval 1d
 test -e $dropin || echo INTERVAL-1d-$(systemctl is-enabled $timer)
 # The GNOME services and helpers of the module are there (also Users and
 # Online Accounts of Settings: accountsservice, gnome-online-accounts; the
@@ -284,7 +449,7 @@ runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
 SCRIPT
 rm -f out/screen-*.ppm
 rc=0
-TIMEOUT=1500 tools/boot-test.sh \
+TIMEOUT=2700 tools/boot-test.sh \
     --setup out/setup.txt \
     --wait "SHOW-GREETER" 20 \
     --shot "SHOW-GREETER" out/screen-greeter.ppm \
@@ -302,6 +467,14 @@ TIMEOUT=1500 tools/boot-test.sh \
     --shot "SHOW-QS-window125" out/screen-qs-window125.ppm --keys "SHOW-QS-window125" "esc" \
     --keys "SHOW-CAL-window125" "meta_l-v" --wait "SHOW-CAL-window125" 8 \
     --shot "SHOW-CAL-window125" out/screen-cal-window125.ppm --keys "SHOW-CAL-window125" "esc" \
+    --keys "SHOW-QS-window150" "meta_l-s" --wait "SHOW-QS-window150" 12 \
+    --shot "SHOW-QS-window150" out/screen-qs-window150.ppm --keys "SHOW-QS-window150" "esc" \
+    --keys "SHOW-CAL-window150" "meta_l-v" --wait "SHOW-CAL-window150" 12 \
+    --shot "SHOW-CAL-window150" out/screen-cal-window150.ppm --keys "SHOW-CAL-window150" "esc" \
+    --keys "SHOW-QS-window200" "meta_l-s" --wait "SHOW-QS-window200" 12 \
+    --shot "SHOW-QS-window200" out/screen-qs-window200.ppm --keys "SHOW-QS-window200" "esc" \
+    --keys "SHOW-CAL-window200" "meta_l-v" --wait "SHOW-CAL-window200" 12 \
+    --shot "SHOW-CAL-window200" out/screen-cal-window200.ppm --keys "SHOW-CAL-window200" "esc" \
     --keys "SHOW-QS-light" "meta_l-s" --wait "SHOW-QS-light" 8 \
     --shot "SHOW-QS-light" out/screen-qs-light.ppm --keys "SHOW-QS-light" "esc" \
     --keys "SHOW-CAL-light" "meta_l-v" --wait "SHOW-CAL-light" 8 \
@@ -320,10 +493,22 @@ TIMEOUT=1500 tools/boot-test.sh \
     --keys "SHOW-SEARCH-dark" "meta_l" --wait "SHOW-SEARCH-dark" 5 \
     --keys "SHOW-SEARCH-dark" "f i" --wait "SHOW-SEARCH-dark" 8 \
     --shot "SHOW-SEARCH-dark" out/screen-search-dark.ppm --keys "SHOW-SEARCH-dark" "esc esc esc" \
+    --wait "SHOW-SETTINGS-updates" 12 \
+    --shot "SHOW-SETTINGS-updates" out/screen-settings-updates.ppm \
+    --wait "SHOW-SETTINGS-extensions" 12 \
+    --shot "SHOW-SETTINGS-extensions" out/screen-settings-extensions.ppm \
+    --wait "SHOW-SETTINGS-dock" 12 \
+    --shot "SHOW-SETTINGS-dock" out/screen-settings-dock.ppm \
+    --wait "SHOW-SETTINGS-nodock" 12 \
+    --shot "SHOW-SETTINGS-nodock" out/screen-settings-nodock.ppm \
+    --wait "SHOW-SETTINGS-glass" 12 \
+    --shot "SHOW-SETTINGS-glass" out/screen-settings-glass.ppm \
     --credential desktop-test=out/desktop-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \
     --expect "GDM-active" \
+    --expect "BOOTCHECK-The desktop is up \(session [0-9a-z]+, greeter, user gdm-greeter" \
+    --expect "BOOTCHECK-required" \
     --expect "GFX-Graphics: [0-9a-f:.]+ bochs[-_]drm \(card[0-9]+\), ready" \
     --expect "GDM-AFTER-GRAPHICS" \
     --expect "KB-.*X11 Layout: it" \
@@ -332,14 +517,36 @@ TIMEOUT=1500 tools/boot-test.sh \
     --expect "SOUND-ready" \
     --expect "BUTTONS-'appmenu:minimize,maximize,close'" \
     --expect "ENV-GSETTINGS_SCHEMA_DIR=/run/xeeonos/gsettings" \
+    --expect "ENV-GIO_EXTRA_MODULES=/usr/lib/xeeonos/gio-modules" \
+    --expect "GLASS-SEEN-org.gnome.Settings" \
+    --expect "GLASS-CONF-Sidebars=true" \
+    --expect "SETTINGS-page-background-exit-0" \
+    --expect "GLASS-HC-on-Sidebars=false" \
+    --expect "GLASS-HC-off-Sidebars=true" \
+    --expect "GLASS-FLATPAK-GIO_EXTRA_MODULES=/var/lib/xeeonos/gio-modules" \
+    --expect "GLASS-FLATPAK-module-copied" \
+    --expect "LOOK-XeeonOS Shell: glass on: top-bar dock menus overview sidebars" \
+    --expect "LOOK-XeeonOS Shell: glass on: none" \
+    --expect "LOOK-XeeonOS Shell: window glass behind org.gnome.Settings" \
     --expect "APP-gnome-software-starts" \
     --expect "APP-simple-scan-starts" \
-    --expect "APP-xeeonos-update-starts" \
-    --expect "APP-IT-translated" \
-    --expect "APP-IT-menu" \
+    --expect "APP-gnome-control-center-starts" \
+    --expect "SETTINGS-icon-up-to-date" \
+    --expect "SETTINGS-LANGUAGES-checked" \
+    --expect "SETTINGS-DE-translated" \
+    --expect "SETTINGS-IT-translated" \
+    --expect "SETTINGS-xctl-action" \
+    --expect "SETTINGS-old-app-gone" \
+    --expect "SETTINGS-no-parental-controls" \
+    --expect "SETTINGS-page-system-exit-0" \
+    --expect "SETTINGS-page-dock-exit-0" \
     --expect "NOTIFY-active" \
     --expect "NOTIFIED-extensions rocm newer build" \
     --expect "NOTIFIED-system 99.1.1" \
+    --expect "NOTIFIED-restart rocm" \
+    --expect "NOTIFIED-installed 99.2.1" \
+    --expect "EXTJSON-.*flatpak:Flatpak printing:Printing scanner:Scanner" \
+    --expect "EXTUNIT-phase=failed" \
     --expect "POLKIT-exit-2" \
     --expect "UPDSTATUS-phase=failed" \
     --expect "UPDSTATUS-detail=/nonexistent has no SHA256SUMS" \
@@ -376,7 +583,8 @@ TIMEOUT=1500 tools/boot-test.sh \
     --expect "FONT-IBMPlexSans-installed" \
     --expect "LOOK-GLASSES-1([^0-9]|$)" \
     --expect "LOOK-XeeonOS Shell: dock glass shown [0-9]+x[0-9]+\+[0-9]+\+[0-9]+ opacity 255([^ ]|$)" \
-    --expect "LOOK-XeeonOS Shell: dock glass painted" \
+    --expect "DOCKSTEP-out-0([^0-9]|$)" \
+    --expect "DOCKSTEP-sizes-([2-9]|[1-9][0-9])" \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on light\)" \
     --expect "LOOK-XeeonOS Shell: top bar solid" \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on dark\)" \
@@ -394,10 +602,30 @@ TIMEOUT=1500 tools/boot-test.sh \
     --expect "XeeonOS Shell: login overview done \(overview visible: false\)" \
     out/disk.raw out/serial-desktop.log || rc=$?
 # The screenshots in the log, also when something above failed.
-for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark; do
+for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 \
+    qs-window150 cal-window150 qs-window200 cal-window200 \
+    qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
+    settings-updates settings-extensions settings-dock settings-nodock settings-glass; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi
 done
+# The corners of the menus, at every scale (Ivan's ThinkPad at 125% showed
+# a squarer shadow around round corners): the corner of the box around
+# the menu must look like what is outside the menu, not like a shadow.
+# The menu's place is from the journal (GEOM- lines), the corners are also
+# printed zoomed for the log.
+corners=0
+for shot in qs-window cal-window qs-window125 cal-window125 qs-window150 cal-window150 \
+    qs-window200 cal-window200 qs-light cal-light qs-dark cal-dark; do
+    geometry=$(grep -a "GEOM-$shot " out/serial-desktop.log | tail -1 | sed "s,^.*GEOM-$shot ,," | tr -d '\r')
+    if [[ -e out/screen-$shot.ppm && -n $geometry ]]; then
+        python3 tools/ci/check-screen.py "out/screen-$shot.ppm" corners $geometry || corners=1
+    else
+        echo "CORNERS $shot: no screenshot or no place in the journal"
+        corners=1
+    fi
+done
 (( rc == 0 )) || exit "$rc"
+(( corners == 0 )) || { echo "FAIL: menu corners (see CORNERS lines)"; exit 1; }
 python3 tools/ci/check-screen.py out/screen-greeter.ppm gdm-logo

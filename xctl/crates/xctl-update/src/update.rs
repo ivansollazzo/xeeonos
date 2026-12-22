@@ -30,14 +30,22 @@ use crate::util::{Result, err, need_root, output, run as run_program};
 // Getting the files (xctl-fetch), also for the installer and the extensions.
 use crate::version::compare;
 pub use xctl_fetch::manifest::{
-    Cleanup, Source, check_hashes, download_with, fetch_files, fetch_manifest, is_plain_file_name,
-    manifest_files, newest_version, versions_in,
+    Cleanup, Source, check_hashes, download_size, download_with, fetch_files, fetch_manifest,
+    is_plain_file_name, manifest_files, newest_version, versions_in,
 };
 use xctl_fetch::progress;
 
 pub fn run(args: &[String]) -> Result<()> {
+    // One update at a time (the app's service and `sudo xctl update` in a
+    // terminal would share the download directory). The lock goes when
+    // the program ends; --check needs none.
+    let _lock = if args.iter().any(|a| a == "--check") {
+        None
+    } else {
+        Some(lock()?)
+    };
     let result = run_update(args);
-    // The app "Aggiornamento XeeonOS" shows the error (xctl-fetch progress).
+    // The XeeonOS pages of Settings show the error (xctl-fetch progress).
     if let Err(e) = &result {
         progress::status("failed", None, &e.to_string());
     }
@@ -112,17 +120,48 @@ fn run_update(args: &[String]) -> Result<()> {
     } else {
         Path::new(config::CACHE)
     };
-    let _ = fs::remove_dir_all(cache);
-    if !check {
+    // An update cut short (no network, computer turned off) leaves its
+    // files in the download directory: the next attempt keeps those that
+    // are still part of the update and continues the one left half way.
+    if check {
+        let _ = fs::remove_dir_all(cache);
+    } else if !cache.is_dir() {
         make_cache_subvolume(cache);
     }
     fs::create_dir_all(cache)?;
-    let _cleanup = Cleanup(cache);
+    let _cleanup = check.then(|| Cleanup(cache));
+    let result = download_and_install(&source, cache, &keyrings, check, from_given, &current);
+    // Done or nothing to do: the download directory is not needed any more.
+    // After an error it stays, for the next attempt.
+    match &result {
+        Ok(()) => {
+            let _ = fs::remove_dir_all(cache);
+        }
+        Err(_) if !check => {
+            println!("The files downloaded so far are kept: the next attempt continues from there.")
+        }
+        Err(_) => {}
+    }
+    result
+}
+
+/// The rest of `xctl update`, from the signed manifest on (see `run_update`).
+fn download_and_install(
+    source: &Source,
+    cache: &Path,
+    keyrings: &[PathBuf],
+    check: bool,
+    from_given: bool,
+    current: &str,
+) -> Result<()> {
+    let current = current.to_string();
 
     // First only the signed manifest: it says which version the source has.
     progress::status("check", None, "");
-    fetch_manifest(&source, cache, &keyrings)?;
+    fetch_manifest(source, cache, keyrings)?;
     let names = manifest_files(&fs::read_to_string(cache.join("SHA256SUMS"))?)?;
+    // What a previous attempt left that is not part of this update.
+    prune(cache, &names, &["extensions"]);
     let new = versions_in(&names)
         .into_iter()
         .max_by(|a, b| compare(a, b))
@@ -131,11 +170,13 @@ fn run_update(args: &[String]) -> Result<()> {
     set_available(None);
     match compare(&new, &current) {
         Ordering::Equal => {
+            set_installed(None);
             progress::status("up-to-date", Some(&current), "");
             println!("XeeonOS {current} is up to date.");
             return Ok(());
         }
         Ordering::Less => {
+            set_installed(None);
             progress::status("up-to-date", Some(&current), "");
             println!(
                 "The source has XeeonOS {new}, older than the running {current}: nothing to do."
@@ -154,6 +195,12 @@ fn run_update(args: &[String]) -> Result<()> {
             "XeeonOS {new} is turned off on this computer (it did not start, or you went back \
              from it): not offered again. To install it again: sudo xctl update"
         );
+        return Ok(());
+    }
+    // Installed already, waiting for the restart: nothing to offer.
+    if check && waits_for_restart(&new) {
+        set_installed(Some(&new));
+        println!("XeeonOS {new} is installed. Restart to start using it.");
         return Ok(());
     }
     if check {
@@ -179,9 +226,10 @@ fn run_update(args: &[String]) -> Result<()> {
             Source::parse(&crate::ext::default_source(&new))
         };
         fs::create_dir_all(&ext_dir)?;
-        let published = fetch_manifest(&ext_source, &ext_dir, &keyrings)
+        let published = fetch_manifest(&ext_source, &ext_dir, keyrings)
             .and_then(|()| manifest_files(&fs::read_to_string(ext_dir.join("SHA256SUMS"))?))
             .unwrap_or_default();
+        prune(&ext_dir, &published, &[]);
         let mut missing = Vec::new();
         for name in &wanted {
             match crate::ext::files_of(name, &new, &published) {
@@ -200,6 +248,7 @@ fn run_update(args: &[String]) -> Result<()> {
             );
             return Ok(());
         }
+        check_data_space(&ext_source, &ext_dir, &ext_files, 0)?;
         fetch_files(&ext_source, &ext_dir, &ext_files)?;
         check_hashes(&ext_dir)?;
     }
@@ -220,11 +269,12 @@ fn run_update(args: &[String]) -> Result<()> {
         })
         .cloned()
         .collect();
-    if let Some(whole) = crate::delta::rebuild(&source, cache, &names, &new, &keyrings) {
+    if let Some(whole) = crate::delta::rebuild(source, cache, &names, &new, keyrings) {
         files.retain(|f| *f != whole);
     }
     progress::status("download", Some(&new), "");
-    fetch_files(&source, cache, &files)?;
+    check_data_space(source, cache, &files, 0)?;
+    fetch_files(source, cache, &files)?;
     progress::status("verify", Some(&new), "");
     check_hashes(cache)?;
     // The copy of a turned-off version still on the disk may be damaged:
@@ -243,8 +293,21 @@ fn run_update(args: &[String]) -> Result<()> {
     // slot the new one goes into: its kernel goes too.
     boot::drop_parked(&boot::esp())?;
     println!("Installing XeeonOS {new} (running: {current})...");
-    // The files were verified above against the signed manifest.
-    run_program(config::SYSUPDATE, &["update", &new])?;
+    // The files were verified above against the signed manifest. While
+    // they are written, turning the computer off waits (GNOME says why):
+    // the running system would be safe, but the update would start over.
+    run_program(
+        "systemd-inhibit",
+        &[
+            "--what=shutdown",
+            "--who=XeeonOS",
+            "--why=Installing an update of XeeonOS",
+            "--mode=block",
+            config::SYSUPDATE,
+            "update",
+            &new,
+        ],
+    )?;
     for name in &wanted {
         crate::ext::store(&ext_dir, &new, name)?;
         println!("Extension {name}: installed for XeeonOS {new}.");
@@ -256,8 +319,71 @@ fn run_update(args: &[String]) -> Result<()> {
     }
     // The extensions of the new version are installed with it.
     crate::ext::set_update_note(&[]);
+    set_installed(Some(&new));
     progress::status("done", Some(&new), "");
     println!("XeeonOS {new} is installed. Restart to start using it.");
+    Ok(())
+}
+
+/// Only one `xctl update` at a time: an exclusive lock on a file in /run,
+/// held until the returned file is closed (when xctl ends).
+fn lock() -> Result<fs::File> {
+    fs::create_dir_all(LOCK_DIR)?;
+    let file = fs::File::create(Path::new(LOCK_DIR).join("update.lock"))?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(fs::TryLockError::WouldBlock) => Err(err(
+            "another update is already running (Settings or a terminal); \
+             wait for it to end",
+        )),
+        Err(fs::TryLockError::Error(e)) => Err(err(format!("cannot lock the update: {e}"))),
+    }
+}
+
+const LOCK_DIR: &str = "/run/xctl";
+
+/// Remove from the download directory `dir` what is not one of `names`
+/// (left by an attempt at another version), apart from the manifest and
+/// the subdirectories in `keep`.
+fn prune(dir: &Path, names: &[String], keep: &[&str]) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name == "SHA256SUMS" || name == "SHA256SUMS.gpg" || keep.contains(&name.as_str()) {
+            continue;
+        }
+        if !names.contains(&name) {
+            let path = entry.path();
+            let _ = if path.is_dir() {
+                fs::remove_dir_all(&path)
+            } else {
+                fs::remove_file(&path)
+            };
+        }
+    }
+}
+
+/// Is there room on the data partition for the files still to download
+/// (plus `extra` bytes, plus 256 MB to spare)? Checked before downloading,
+/// so that the disk does not fill up half way. When the source does not
+/// say the sizes, the download goes on and reports a full disk itself.
+fn check_data_space(source: &Source, dir: &Path, names: &[String], extra: u64) -> Result<()> {
+    let Some(need) = download_size(source, dir, names) else {
+        return Ok(());
+    };
+    let need = need + extra;
+    let free = crate::util::free_space(dir)?;
+    if need + 256 * MB > free {
+        return Err(err(format!(
+            "not enough free space on the disk for the update: it needs {} MB, {} MB are free. \
+             Free some space (e.g. remove applications or files you no longer use) and try \
+             again. Nothing was changed.",
+            need / MB + 256,
+            free / MB
+        )));
+    }
     Ok(())
 }
 
@@ -342,15 +468,7 @@ fn forget(version: &str) -> Result<()> {
 fn check_boot_space(dir: &Path, new: &str, current: &str) -> Result<()> {
     let need = fs::metadata(dir.join(format!("xeeonos_{new}.efi")))?.len();
     let esp = boot::esp();
-    let avail = output(
-        "df",
-        &["--output=avail", "--block-size=1", &esp.to_string_lossy()],
-    )?;
-    let mut free: u64 = avail
-        .lines()
-        .nth(1)
-        .and_then(|l| l.trim().parse().ok())
-        .ok_or_else(|| err(format!("cannot read the free space of {}", esp.display())))?;
+    let mut free = crate::util::free_space(&esp)?;
     for entry in boot::entries(&esp)? {
         if entry.version != current
             && let Ok(meta) = fs::metadata(entry.path(&esp))
@@ -395,6 +513,39 @@ fn set_available(version: Option<&str>) {
     }
 }
 
+/// Remember (or forget) the version installed that waits for a restart.
+/// Only root can write it; for others this does nothing.
+fn set_installed(version: Option<&str>) {
+    let file = Path::new(config::UPDATE_INSTALLED);
+    match version {
+        Some(v) => {
+            if let Some(dir) = file.parent() {
+                let _ = fs::create_dir_all(dir);
+            }
+            let _ = fs::write(file, format!("{v}\n"));
+        }
+        None => {
+            let _ = fs::remove_file(file);
+        }
+    }
+}
+
+/// Is `version` in the boot menu, not turned off (so it starts at the next
+/// restart)? False when the boot menu cannot be read (not root).
+fn waits_for_restart(version: &str) -> bool {
+    boot::entries(&boot::esp())
+        .unwrap_or_default()
+        .iter()
+        .any(|e| e.version == version && !e.parked && !e.is_bad())
+}
+
+/// The version installed that waits for a restart, if any.
+pub fn installed() -> Option<String> {
+    let v = fs::read_to_string(config::UPDATE_INSTALLED).ok()?;
+    let v = v.trim();
+    (!v.is_empty()).then(|| v.to_string())
+}
+
 /// The version noted by the last check, if a newer one is available.
 pub fn available() -> Option<String> {
     let v = fs::read_to_string(config::UPDATE_AVAILABLE).ok()?;
@@ -405,6 +556,39 @@ pub fn available() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prune_keeps_the_update() {
+        let dir = std::env::temp_dir().join(format!("xctl-prune-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("extensions")).unwrap();
+        fs::create_dir_all(dir.join("delta")).unwrap();
+        for f in [
+            "SHA256SUMS",
+            "SHA256SUMS.gpg",
+            "xeeonos_2.efi",
+            "xeeonos_1.efi",
+        ] {
+            fs::write(dir.join(f), "x").unwrap();
+        }
+        prune(&dir, &["xeeonos_2.efi".to_string()], &["extensions"]);
+        let mut left: Vec<String> = fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            [
+                "SHA256SUMS",
+                "SHA256SUMS.gpg",
+                "extensions",
+                "xeeonos_2.efi"
+            ]
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn boot_space() {

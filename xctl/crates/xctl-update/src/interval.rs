@@ -3,7 +3,7 @@
 //!
 //! The timer itself says once a day; another interval is a drop-in in
 //! /etc, "off" turns the timer off (`xctl update --check` by hand, or the
-//! app XeeonOS Updates, still work).
+//! XeeonOS pages of Settings, still work).
 
 use std::fs;
 use std::path::Path;

@@ -7,8 +7,6 @@ XeeonOS is an image-based Linux distribution based on the packages of
 - **Simplicity**: one way to do each thing, and a system that updates and repairs itself.
 - **Speed**: fast boot, a responsive desktop, fresh packages.
 
-> Status: early development (Phase 1). Not ready for daily use.
-
 ## Branches
 
 The channel is the branch name (see [docs/updates.md](docs/updates.md)):
@@ -69,12 +67,13 @@ writes in `/etc` wins.
 
 `xctl update` installs the newest version of the system's channel into the
 free `/usr` slot; it starts at the next restart. Updates are published to
-`ghcr.io/ivansollazzo/xeeonos` and signed; only the parts of `/usr` that
+`ghcr.io/xeeonos/core` and signed; only the parts of `/usr` that
 changed are downloaded (delta updates). See [docs/updates.md](docs/updates.md).
-On the desktop, the app XeeonOS Updates (`apps/update`, "Aggiornamenti
-XeeonOS" in Italian) notifies a new version, or new builds of the system
-extensions, and installs them with a progress bar
-([docs/update-app.md](docs/update-app.md)).
+On the desktop, GNOME Settings has XeeonOS's own pages (Updates,
+Extensions, Disk Encryption, Firewall, Snapshots and more): a notification
+says when a new version or new builds of the system extensions are out, and
+the Updates page installs them with a progress bar
+([docs/settings.md](docs/settings.md)).
 
 A new version gets 3 attempts to start; if they all fail, the previous version
 starts again by itself. `xctl rollback` goes back on request. See
@@ -134,13 +133,4 @@ needs ([docs/maintenance.md](docs/maintenance.md)).
 XeeonOS is built from Arch Linux packages (a dated snapshot of the Arch Linux
 Archive), without Arch's package manager. It is not an official Arch Linux
 product: please report problems with XeeonOS
-[here](https://github.com/ivansollazzo/xeeonos/issues), not to Arch Linux.
-
-## Roadmap
-
-0. **Foundations**: mkosi base on Arch, CI, live ISO. *(done)*
-1. **Immutable system**: A/B `/usr` partitions with dm-verity, `systemd-sysupdate`, automatic rollback, installer, Recovery, Secure Boot and TPM. *(done)*
-2. **Desktop**: GNOME, Flatpak, system extensions. *(done)*
-3. **Releases**: `testing` and `stable` channels, versions `YY.MM.S`. *(done: 26.12.1)*
-4. Next: boot menu on real hardware, security checks, branding. *(delta updates: done)*
-5. `.xapp` applications: optional extension on testing, development paused.
+[here](https://github.com/xeeonos/core/issues), not to Arch Linux.

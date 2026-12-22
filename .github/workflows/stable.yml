@@ -9,7 +9,7 @@ name: Publish stable
 # (the signed update on ghcr.io as <version> and channel stable, the GitHub
 # release v<version> with the network ISO). If anything is red nothing is
 # published: "Re-run failed jobs" tries again with the same number. The
-# optional extensions are then built and published by xeeonos-extensions.
+# optional extensions are then built and published by xeeonos/extensions.
 
 on:
   push:

@@ -54,7 +54,7 @@ fn describe(hours: u32) -> String {
 
 /// Whether this computer can hibernate (enough swap, hibernation allowed),
 /// as logind sees it.
-fn can_hibernate() -> bool {
+pub fn can_hibernate() -> bool {
     output_opt(
         "busctl",
         &[

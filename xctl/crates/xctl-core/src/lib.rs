@@ -4,6 +4,7 @@
 pub mod apps;
 pub mod boot;
 pub mod config;
+pub mod i18n;
 pub mod secureboot;
 pub mod snapshots;
 pub mod ui;

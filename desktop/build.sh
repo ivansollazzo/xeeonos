@@ -4,9 +4,9 @@
 #   - wallpapers: the cut X of the logo, light and dark (wallpaper/*.svg,
 #     drawn here at 3840x2160);
 #   - GNOME Shell extensions in /usr/share/gnome-shell/extensions: XeeonOS
-#     Shell (shell/), XeeonOS Dock (dock/, a Dash to Dock) and the live
-#     dock icons (live-icons/), both fetched at the commit pinned in their
-#     upstream.conf;
+#     Shell (shell/), XeeonOS Dock (dock/, our fork of Dash to Dock, kept
+#     here) and the live dock icons (live-icons/, fetched at the commit
+#     pinned in its upstream.conf);
 #   - the app grid icon of the dock (icons/);
 #   - the login screen (gdm/): the shell theme of GNOME with the XeeonOS
 #     background added.
@@ -42,12 +42,11 @@ fetch() { # fetch <upstream.conf> <dir>: the pinned commit, no history
 mkdir -p "$ext/xeeonos-shell@xeeonos.github.io"
 cp "$here"/shell/{metadata.json,extension.js,stylesheet.css} \
     "$ext/xeeonos-shell@xeeonos.github.io/"
-fetch "$here/dock/upstream.conf" "$work/dock"
-"$here/dock/fork.sh" "$work/dock" "$root"
+"$here/dock/install.sh" "$root"
 fetch "$here/live-icons/upstream.conf" "$work/live-icons"
 "$here/live-icons/install.sh" "$work/live-icons" "$root"
 
-# App grid button of the dock (Dash to Dock looks for
+# App grid button of the dock (XeeonOS Dock looks for
 # view-app-grid-<session mode>-symbolic first).
 install -Dm0644 "$here/icons/view-app-grid-user-symbolic.svg" \
     "$root/usr/share/icons/hicolor/scalable/actions/view-app-grid-user-symbolic.svg"

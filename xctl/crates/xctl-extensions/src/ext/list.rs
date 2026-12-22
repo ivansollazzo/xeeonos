@@ -11,7 +11,7 @@ pub(super) struct ListOptions {
     available_only: bool,
     /// Only those whose name or description contains this (any case).
     filter: Option<String>,
-    /// For programs (XeeonOS Control Panel): JSON instead of text.
+    /// For programs (Settings): JSON instead of text.
     json: bool,
 }
 

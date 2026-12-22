@@ -334,7 +334,7 @@ pub fn run(args: &[String]) -> Result<()> {
     }
 }
 
-/// Tell XeeonOS Control Panel how turning an extension on or off ended,
+/// Tell Settings how turning an extension on or off ended,
 /// through the status file (xeeonos-extension-enable@.service): `done`, with
 /// the extensions whose change waits for a restart, or `failed`, with why.
 /// Nothing happens when no app follows.

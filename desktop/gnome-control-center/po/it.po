@@ -1,0 +1,1475 @@
+# Italian translations for XeeonOS package.
+# Copyright (C) 2026 THE XeeonOS'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the XeeonOS Settings package.
+# Automatically generated, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: XeeonOS Settings\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-21 21:27+0000\n"
+"PO-Revision-Date: 2026-12-21 20:58+0000\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:284
+msgid "XeeonOS Dock is not installed"
+msgstr "XeeonOS Dock non è installato"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:304
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:310
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:315
+msgid "Size"
+msgstr "Dimensione"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:318
+msgid "Small"
+msgstr "Piccolo"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:322
+msgid "Large"
+msgstr "Grande"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:335
+msgid "Position on Screen"
+msgstr "Posizione sullo schermo"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:339
+msgid "_Left"
+msgstr "_Sinistra"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:340
+msgid "_Bottom"
+msgstr "In _basso"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:341
+msgid "_Right"
+msgstr "_Destra"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:346
+msgid "_Automatically Hide and Show"
+msgstr "Nascondi e mostra _automaticamente"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:348
+msgid "The dock hides when a window covers it."
+msgstr "Il dock si nasconde quando una finestra lo copre."
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:353
+msgid "Show _Indicators for Open Apps"
+msgstr "Mostra gli _indicatori delle app aperte"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:355
+msgid "A dot under the apps that are running."
+msgstr "Un punto sotto le app in esecuzione."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:351
+msgid "Included"
+msgstr "Inclusa"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:353
+msgid "Restart needed"
+msgstr "Riavvio necessario"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:357
+#, c-format
+msgid "Needs %s"
+msgstr "Richiede %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:394
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:440
+msgid "_Install"
+msgstr "_Installa"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:421
+#, c-format
+msgid "Available for XeeonOS %s"
+msgstr "Disponibili per XeeonOS %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:425
+msgid "Looking for more extensions…"
+msgstr "Ricerca di altre estensioni…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:427
+msgid "Connect to the internet to see them."
+msgstr "Connettiti a Internet per vederle."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:429
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:468
+msgid "They could not be checked now."
+msgstr "Non è stato possibile controllarle ora."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:431
+msgid "None for now."
+msgstr "Nessuna per ora."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:433
+msgid "Downloaded when you install them."
+msgstr "Vengono scaricate quando le installi."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:587
+#, c-format
+msgid "Downloading %s%%"
+msgstr "Download %s%%"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:589
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:342
+msgid "Downloading…"
+msgstr "Download…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:590
+msgid "Turning on…"
+msgstr "Attivazione…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:590
+msgid "Turning off…"
+msgstr "Disattivazione…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:604
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:217
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:530
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:143
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:247
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:369
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:406
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:470
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:181
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:411
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:905
+msgid "It did not work."
+msgstr "Non ha funzionato."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:606
+#, c-format
+msgid "It did not work (see journalctl -u %s)."
+msgstr "Non ha funzionato (vedi journalctl -u %s)."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:608
+#, c-format
+msgid "Restart the computer to finish turning %s on or off."
+msgstr "Riavvia il computer per finire di attivare o disattivare %s."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:610
+#, c-format
+msgid "%s is on"
+msgstr "%s è attiva"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:612
+#, c-format
+msgid "%s is off"
+msgstr "%s è disattivata"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:726
+#, c-format
+msgid "%s needs other extensions, which will be turned on too:"
+msgstr "%s richiede altre estensioni, che verranno attivate anch’esse:"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:742
+#, c-format
+msgid "It cannot be on together with: %s. They will be turned off."
+msgstr "Non può essere attiva insieme a: %s. Verranno disattivate."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:749
+#, c-format
+msgid ""
+"%s is a special extension: %s. Without it, what depends on it stops working "
+"for everyone on this computer. Nothing is deleted: turning it on again "
+"brings everything back."
+msgstr ""
+"%s è un’estensione speciale: %s. Senza di essa, ciò che ne dipende smette di "
+"funzionare per tutti su questo computer. Non viene cancellato nulla: "
+"riattivandola torna tutto com’era."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:754
+#, c-format
+msgid "These extensions need it and will be turned off too: %s."
+msgstr ""
+"Queste estensioni ne hanno bisogno e verranno disattivate anch’esse: %s."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:764
+#, c-format
+msgid "Turn On %s?"
+msgstr "Attivare %s?"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:764
+#, c-format
+msgid "Turn Off %s?"
+msgstr "Disattivare %s?"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:771
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:247
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:283
+msgid "_Turn On"
+msgstr "_Attiva"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:771
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:251
+msgid "_Turn Off"
+msgstr "_Disattiva"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:797
+msgid "Extensions"
+msgstr "Estensioni"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:802
+msgid "Search extensions"
+msgstr "Cerca estensioni"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:809
+msgid "Installed"
+msgstr "Installate"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:810
+msgid ""
+"Turned on for everyone on this computer. Changing them asks for the password "
+"of an administrator."
+msgstr ""
+"Attive per tutti su questo computer. Per modificarle serve la password di un "
+"amministratore."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:829
+msgid "The extensions could not be listed"
+msgstr "Non è stato possibile elencare le estensioni"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:830
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:484
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:489
+msgid "_Try Again"
+msgstr "_Riprova"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:47
+msgid "None yet: one is taken before every update"
+msgstr "Ancora nessuno: ne viene creato uno prima di ogni aggiornamento"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:48
+#, c-format
+msgid "%u snapshot"
+msgid_plural "%u snapshots"
+msgstr[0] "%u snapshot"
+msgstr[1] "%u snapshot"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:55
+msgid "There is a problem: open for details"
+msgstr "C’è un problema: apri per i dettagli"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:56
+msgid "In good shape"
+msgstr "In buono stato"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:92
+msgid "_Updates"
+msgstr "_Aggiornamenti"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:96
+msgid "_Extensions"
+msgstr "_Estensioni"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:96
+msgid "Software added on top of the system"
+msgstr "Software aggiunto sopra il sistema"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:103
+msgid "S_napshots"
+msgstr "S_napshot"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:103
+msgid "Copies of settings and files, before every update"
+msgstr "Copie di impostazioni e file, prima di ogni aggiornamento"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:106
+msgid "Disk _Health"
+msgstr "_Salute del disco"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:106
+msgid "Checked every day"
+msgstr "Controllata ogni giorno"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:109
+msgid "Startup &amp; _Recovery"
+msgstr "Avvio e _ripristino"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:110
+msgid "Boot menu, previous version, Recovery"
+msgstr "Menu di avvio, versione precedente, Recovery"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:144
+msgid "Not encrypted"
+msgstr "Non cifrato"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:146
+msgid "Password at startup · unlocked by this computer"
+msgstr "Password all’avvio · sbloccato da questo computer"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:148
+msgid "Password at startup"
+msgstr "Password all'avvio"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:150
+msgid "Encrypted, no password at startup"
+msgstr "Cifrato, nessuna password all’avvio"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:159
+msgid "Off"
+msgstr "Disattiva"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:161
+msgid "Closed to other computers"
+msgstr "Chiuso agli altri computer"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:163
+#, c-format
+msgid "Closed · %u port open"
+msgid_plural "Closed · %u ports open"
+msgstr[0] "Chiuso · %u porta aperta"
+msgstr[1] "Chiuso · %u porte aperte"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:191
+msgid "XeeonOS"
+msgstr "XeeonOS"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:192
+msgid "Disk _Encryption"
+msgstr "_Cifratura del disco"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:195
+msgid "_Firewall"
+msgstr "_Firewall"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:218
+msgid "Could not change it"
+msgstr "Impossibile modificarlo"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:260
+msgid ""
+"This computer cannot hibernate now (not enough room for it): it only "
+"suspends."
+msgstr ""
+"Questo computer ora non può ibernarsi (non c’è abbastanza spazio): va solo "
+"in sospensione."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:262
+msgid ""
+"Saves everything to the disk and powers off: nothing is lost if the battery "
+"runs out."
+msgstr ""
+"Salva tutto sul disco e si spegne: non si perde nulla se la batteria si "
+"scarica."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:300
+msgid "After 1 hour"
+msgstr "Dopo 1 ora"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:301
+msgid "After 3 hours"
+msgstr "Dopo 3 ore"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:302
+msgid "After 6 hours"
+msgstr "Dopo 6 ore"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:303
+msgid "After 12 hours"
+msgstr "Dopo 12 ore"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:304
+msgid "After 24 hours"
+msgstr "Dopo 24 ore"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:305
+msgid "Never"
+msgstr "Mai"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:307
+msgid "_Hibernate After Suspend"
+msgstr "_Iberna dopo la sospensione"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:317
+msgid "Hibernation"
+msgstr "Ibernazione"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:318
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:499
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:350
+msgid "Changing it asks for the password of an administrator."
+msgstr "Per modificarlo serve la password di un amministratore."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:390
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:482
+msgid "Packages"
+msgstr "Pacchetti"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:408
+msgid "Sealed and verified: read-only and checked at every start"
+msgstr "Sigillato e verificato: in sola lettura e controllato a ogni avvio"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:409
+msgid "Not sealed (a development build, or the live system)"
+msgstr "Non sigillato (una build di sviluppo o il sistema live)"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:426
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:293
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:1065
+msgid "Stable"
+msgstr "Stabile"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:427
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:295
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:1066
+msgid "Testing"
+msgstr "Testing"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:429
+msgid "None (a development build)"
+msgstr "Nessuno (una build di sviluppo)"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:464
+msgid "Update Channel"
+msgstr "Canale di aggiornamento"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:468
+msgid "System"
+msgstr "Sistema"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:470
+msgid "Verified"
+msgstr "Verificato"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:478
+msgid "Arch Linux Snapshot"
+msgstr "Snapshot di Arch Linux"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:520
+msgid ""
+"Access this computer from the network with SSH. Turning it on also opens "
+"port 22 in the firewall."
+msgstr ""
+"Accedi a questo computer dalla rete con SSH. Attivandolo si apre anche la "
+"porta 22 nel firewall."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:531
+msgid "Could not change the SSH server"
+msgstr "Impossibile modificare il server SSH"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:33
+msgid "Could not restart into Recovery"
+msgstr "Impossibile riavviare in Recovery"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:46
+msgid "Restart into Recovery?"
+msgstr "Riavviare in Recovery?"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:47
+msgid ""
+"Recovery can reinstall XeeonOS, go back to the previous version, bring back "
+"a snapshot or erase everything. The computer restarts now: save your work "
+"first."
+msgstr ""
+"Recovery può reinstallare XeeonOS, tornare alla versione precedente, "
+"ripristinare uno snapshot o cancellare tutto. Il computer si riavvia ora: "
+"salva prima il tuo lavoro."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:48
+msgid "_Restart"
+msgstr "_Riavvia"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:111
+msgid "Before a restore"
+msgstr "Prima di un ripristino"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:112
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:116
+#, c-format
+msgid "%s · automatic"
+msgstr "%s · automatico"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:114
+#, c-format
+msgid "Before %s"
+msgstr "Prima di %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:118
+msgid "Taken by hand"
+msgstr "Creato a mano"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:124
+msgid "None yet"
+msgstr "Ancora nessuno"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:124
+msgid "One is taken before every update."
+msgstr "Ne viene creato uno prima di ogni aggiornamento."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:141
+msgid "Snapshot taken"
+msgstr "Snapshot creato"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:144
+msgid "No snapshot was taken"
+msgstr "Non è stato creato nessuno snapshot"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:167
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:169
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:173
+msgid "Snapshots"
+msgstr "Snapshot"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:170
+msgid ""
+"Copies of the settings and of the files of every user, taken by themselves "
+"before every update. They take room only for what changed since."
+msgstr ""
+"Copie delle impostazioni e dei file di ogni utente, create da sole prima di "
+"ogni aggiornamento. Occupano spazio solo per ciò che è cambiato da allora."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:174
+msgid "The newest three are kept."
+msgstr "Vengono tenuti i tre più recenti."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:177
+msgid "_Take Now"
+msgstr "_Crea ora"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:187
+msgid "Bring Back a Snapshot"
+msgstr "Ripristina uno snapshot"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:188
+msgid "Restart into Recovery: the current state is saved first."
+msgstr "Riavvia in Recovery: prima viene salvato lo stato attuale."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:189
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:524
+msgid "_Restart…"
+msgstr "_Riavvia…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:225
+msgid "The disk is in good shape"
+msgstr "Il disco è in buono stato"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:225
+msgid "The disk has a problem"
+msgstr "Il disco ha un problema"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:229
+msgid ""
+"Copy your files somewhere else (another disk, the cloud), then create a "
+"report in Startup & Recovery."
+msgstr ""
+"Copia i tuoi file altrove (un altro disco, il cloud), poi crea un rapporto "
+"in Avvio e ripristino."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:248
+msgid "Could not check the disk"
+msgstr "Impossibile controllare il disco"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:250
+msgid "Checked now"
+msgstr "Controllato ora"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:273
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:275
+msgid "Disk Health"
+msgstr "Salute del disco"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:276
+msgid ""
+"Checked every day: errors of the file system (Btrfs) and the disk's own "
+"report (SMART). A notice appears when something is wrong."
+msgstr ""
+"Controllata ogni giorno: errori del file system (Btrfs) e rapporto del disco "
+"stesso (SMART). Se qualcosa non va compare un avviso."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:285
+msgid "_Check Now"
+msgstr "_Controlla ora"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:291
+msgid "Problems"
+msgstr "Problemi"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:321
+msgid "Hidden: hold a key at power on to see it."
+msgstr "Nascosto: tieni premuto un tasto all’accensione per vederlo."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:323
+#, c-format
+msgid "Shown for %d second at power on."
+msgid_plural "Shown for %d seconds at power on."
+msgstr[0] "Mostrato per %d secondo all'accensione."
+msgstr[1] "Mostrato per %d secondi all'accensione."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:346
+#, c-format
+msgid ""
+"XeeonOS %s starts at the next restart. Your files and settings are not "
+"touched."
+msgstr ""
+"XeeonOS %s parte al prossimo riavvio. File e impostazioni non vengono "
+"toccati."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:349
+msgid ""
+"The version before this one starts at the next restart. Your files and "
+"settings are not touched."
+msgstr ""
+"La versione precedente a questa parte al prossimo riavvio. File e "
+"impostazioni non vengono toccati."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:367
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:179
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:897
+msgid "Saved"
+msgstr "Salvato"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:370
+msgid "Could not change the boot menu"
+msgstr "Impossibile modificare il menu di avvio"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:399
+msgid "Restart Now?"
+msgstr "Riavviare ora?"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:400
+msgid "The previous version starts at the next restart."
+msgstr "La versione precedente parte al prossimo riavvio."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:401
+msgid "_Later"
+msgstr "_Più tardi"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:401
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:462
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:477
+msgid "_Restart Now"
+msgstr "_Riavvia ora"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:407
+msgid "Could not go back"
+msgstr "Impossibile tornare indietro"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:424
+msgid "Go Back to the Previous Version?"
+msgstr "Tornare alla versione precedente?"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:425
+msgid ""
+"This version is turned off until the next update, which installs it again. "
+"Your files and settings are not touched."
+msgstr ""
+"Questa versione resta disattivata fino al prossimo aggiornamento, che la "
+"reinstalla. File e impostazioni non vengono toccati."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:426
+msgid "_Go Back"
+msgstr "_Torna indietro"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:457
+#, c-format
+msgid ""
+"Attach it to the report of the problem. It holds versions, disks and logs, "
+"no passwords, keys or personal files.\n"
+"\n"
+"%s"
+msgstr ""
+"Allegalo alla segnalazione del problema. Contiene versioni, dischi e log, "
+"nessuna password, chiave o file personale.\n"
+"\n"
+"%s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:458
+msgid "Report Created"
+msgstr "Rapporto creato"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:459
+#: desktop/gnome-control-center/panels/xeeonos/xe-util.c:272
+msgid "_Close"
+msgstr "_Chiudi"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:461
+msgid "_Show in Files"
+msgstr "_Mostra in File"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:471
+msgid "No report was created"
+msgstr "Non è stato creato nessun rapporto"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:494
+msgid "Startup & Recovery"
+msgstr "Avvio e ripristino"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:498
+msgid "Startup"
+msgstr "Avvio"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:501
+msgid "Hidden"
+msgstr "Nascosto"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:502
+msgid "3 seconds"
+msgstr "3 secondi"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:503
+msgid "5 seconds"
+msgstr "5 secondi"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:504
+msgid "10 seconds"
+msgstr "10 secondi"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:505
+msgid "30 seconds"
+msgstr "30 secondi"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:507
+msgid "_Boot Menu"
+msgstr "_Menu di avvio"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:517
+msgid "Recovery"
+msgstr "Ripristino"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:518
+msgid "Go Back to the Previous Version"
+msgstr "Torna alla versione precedente"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:519
+msgid "_Go Back…"
+msgstr "_Torna indietro…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:522
+msgid "Restart into Recovery"
+msgstr "Riavvia in Recovery"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:523
+msgid "Reinstall, bring back a snapshot, open a shell, erase everything."
+msgstr "Reinstalla, ripristina uno snapshot, apri una shell, cancella tutto."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:530
+msgid "Report a Problem"
+msgstr "Segnala un problema"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:531
+msgid "Create a Report"
+msgstr "Crea un rapporto"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:532
+msgid ""
+"Versions, disks and logs in one file, to attach to the report of a problem."
+msgstr ""
+"Versioni, dischi e log in un solo file, da allegare alla segnalazione di un "
+"problema."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:533
+msgid "C_reate…"
+msgstr "C_rea…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:87
+msgid "Current Password or Recovery Key"
+msgstr "Password attuale o chiave di ripristino"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:89
+msgid "New Password"
+msgstr "Nuova password"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:90
+msgid "Repeat the New Password"
+msgstr "Ripeti la nuova password"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:93
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:545
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:1046
+#: desktop/gnome-control-center/panels/xeeonos/xe-util.c:391
+msgid "_Cancel"
+msgstr "_Annulla"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:143
+msgid "Recovery Key"
+msgstr "Chiave di ripristino"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:144
+msgid ""
+"If the disk password is forgotten, this key opens the disk. Write it down "
+"and keep it somewhere safe: it is shown only now."
+msgstr ""
+"Se dimentichi la password del disco, questa chiave lo apre. Scrivila e "
+"conservala in un posto sicuro: viene mostrata solo ora."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:158
+msgid "Copy"
+msgstr "Copia"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:164
+msgid "I Wrote It Down"
+msgstr "L’ho scritta"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:182
+msgid "Nothing was changed"
+msgstr "Non è stato modificato nulla"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:245
+msgid "Ask for a Password at Startup?"
+msgstr "Chiedere una password all’avvio?"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:246
+msgid ""
+"The disk password is asked at every start, before anything else. A recovery "
+"key is shown once: it opens the disk if the password is forgotten."
+msgstr ""
+"La password del disco viene chiesta a ogni avvio, prima di tutto il resto. "
+"Viene mostrata una volta una chiave di ripristino: apre il disco se "
+"dimentichi la password."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:249
+msgid "Start Without a Password?"
+msgstr "Avviare senza password?"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:250
+msgid ""
+"The disk stays encrypted, but it opens by itself: anyone with this computer "
+"can read your files. The recovery key stops working."
+msgstr ""
+"Il disco resta cifrato, ma si apre da solo: chiunque abbia questo computer "
+"può leggere i tuoi file. La chiave di ripristino smette di funzionare."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:257
+msgid "Change the Disk Password"
+msgstr "Cambia la password del disco"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:258
+msgid "A new recovery key comes with it: the old one stops working."
+msgstr ""
+"Insieme arriva una nuova chiave di ripristino: quella vecchia smette di "
+"funzionare."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:259
+msgid "_Change"
+msgstr "_Cambia"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:265
+msgid "New Recovery Key?"
+msgstr "Nuova chiave di ripristino?"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:266
+msgid "The old recovery key stops working. The password stays the same."
+msgstr ""
+"La vecchia chiave di ripristino smette di funzionare. La password resta la "
+"stessa."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:267
+msgid "_Make a New Key"
+msgstr "_Crea una nuova chiave"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:281
+msgid "Unlock Automatically?"
+msgstr "Sbloccare automaticamente?"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:282
+msgid ""
+"The security chip of this computer (TPM) opens the disk by itself, as long "
+"as Secure Boot is unchanged. The password and the recovery key keep working."
+msgstr ""
+"Il chip di sicurezza di questo computer (TPM) apre il disco da solo, finché "
+"Secure Boot non cambia. La password e la chiave di ripristino continuano a "
+"funzionare."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:314
+msgid "Needs a TPM 2.0 chip and Secure Boot on."
+msgstr "Richiede un chip TPM 2.0 e Secure Boot attivo."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:316
+msgid "Needs the password on and Secure Boot on."
+msgstr "Richiede la password attiva e Secure Boot attivo."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:334
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:336
+msgid "Disk Encryption"
+msgstr "Cifratura del disco"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:337
+msgid ""
+"Your files are always encrypted. With a password, nobody can read them "
+"without it, not even with the disk in another computer."
+msgstr ""
+"I tuoi file sono sempre cifrati. Con una password, nessuno può leggerli "
+"senza di essa, nemmeno mettendo il disco in un altro computer."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:341
+msgid "This disk is not encrypted"
+msgstr "Questo disco non è cifrato"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:342
+msgid "It was installed before encryption existed: reinstall to encrypt it."
+msgstr ""
+"È stato installato prima che esistesse la cifratura: reinstalla per cifrarlo."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:349
+msgid "Password"
+msgstr "Password"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:352
+msgid "Ask for the _Password at Startup"
+msgstr "Chiedi la _password all’avvio"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:354
+msgid "The recovery key opens the disk too."
+msgstr "Anche la chiave di ripristino apre il disco."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:359
+msgid "_Change Password…"
+msgstr "_Cambia password…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:365
+msgid "New _Recovery Key…"
+msgstr "Nuova chiave di _ripristino…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:373
+msgid "Unlock With This Computer"
+msgstr "Sblocca con questo computer"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:374
+msgid ""
+"The security chip (TPM) opens the disk by itself, as long as Secure Boot "
+"does not change. The password and the recovery key keep working."
+msgstr ""
+"Il chip di sicurezza (TPM) apre il disco da solo, finché Secure Boot non "
+"cambia. La password e la chiave di ripristino continuano a funzionare."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:376
+msgid "Unlock _Automatically"
+msgstr "Sblocca _automaticamente"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:412
+msgid "Could not change the firewall"
+msgstr "Impossibile modificare il firewall"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:483
+#, c-format
+msgid "Close Port %s?"
+msgstr "Chiudere la porta %s?"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:484
+msgid "Other computers will no longer be able to connect to it."
+msgstr "Gli altri computer non potranno più connettersi a essa."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:485
+msgid "_Close Port"
+msgstr "_Chiudi la porta"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:525
+msgid "Open a Port"
+msgstr "Apri una porta"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:526
+msgid ""
+"Other computers can then connect to this one on it. Open only the ports of "
+"programs you trust."
+msgstr ""
+"Gli altri computer potranno poi connettersi a questo su di essa. Apri solo "
+"le porte di programmi di cui ti fidi."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:531
+msgid "Port Number"
+msgstr "Numero di porta"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:538
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:595
+msgid "TCP and UDP"
+msgstr "TCP e UDP"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:540
+msgid "Protocol"
+msgstr "Protocollo"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:545
+msgid "_Open"
+msgstr "_Apri"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:559
+msgid "Secure Shell"
+msgstr "Shell sicura"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:561
+msgid "Sharing (opened by the extension)"
+msgstr "Condivisione (aperta dall’estensione)"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:596
+msgid "Opened by hand"
+msgstr "Aperta a mano"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:601
+msgid "Close Port"
+msgstr "Chiudi la porta"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:610
+msgid "None"
+msgstr "Nessuna"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:610
+msgid "Nothing can connect to this computer from outside."
+msgstr "Nulla può connettersi a questo computer dall’esterno."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:628
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:630
+msgid "Firewall"
+msgstr "Firewall"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:631
+msgid ""
+"Closed to connections from other computers, except on the ports open here. "
+"Connections that this computer starts always work."
+msgstr ""
+"Chiuso alle connessioni dagli altri computer, tranne sulle porte aperte qui. "
+"Le connessioni avviate da questo computer funzionano sempre."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:634
+msgid "The firewall is off"
+msgstr "Il firewall è disattivato"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:635
+msgid "Restart the computer: it is turned on at every start."
+msgstr "Riavvia il computer: viene attivato a ogni avvio."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:642
+msgid "Open Ports"
+msgstr "Porte aperte"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:643
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:1063
+msgid "Changing them asks for the password of an administrator."
+msgstr "Per modificarle serve la password di un amministratore."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-security.c:646
+msgid "_Open a Port…"
+msgstr "_Apri una porta…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:221
+msgid "Updating…"
+msgstr "Aggiornamento in corso…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:223
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:460
+#, c-format
+msgid "XeeonOS %s is ready"
+msgstr "XeeonOS %s è pronto"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:226
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:438
+#, c-format
+msgid "XeeonOS %s is available"
+msgstr "XeeonOS %s è disponibile"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:228
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:443
+msgid "System extension updates available"
+msgstr "Aggiornamenti delle estensioni di sistema disponibili"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:229
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:432
+msgid "XeeonOS is up to date"
+msgstr "XeeonOS è aggiornato"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:276
+msgid "An update needs attention"
+msgstr "Un aggiornamento richiede attenzione"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:307
+#, c-format
+msgid "%s · %s channel"
+msgstr "%s · canale %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:309
+#, c-format
+msgid "Version %s"
+msgstr "Versione %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:313
+#, c-format
+msgid "last checked at %s"
+msgstr "ultimo controllo alle %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:322
+msgid "Checking the version…"
+msgstr "Controllo della versione…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:324
+msgid "Comparing with the installed version…"
+msgstr "Confronto con la versione installata…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:338
+#, c-format
+msgid "Downloading %s (%s of %s)…"
+msgstr "Download di %s (%s di %s)…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:345
+msgid "Checking the files…"
+msgstr "Verifica dei file…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:347
+msgid "Installing…"
+msgstr "Installazione…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:361
+#, c-format
+msgid "%d MB of %d MB"
+msgstr "%d MB di %d MB"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:368
+msgid "less than a minute"
+msgstr "meno di un minuto"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:371
+#, c-format
+msgid "about %d minute"
+msgid_plural "about %d minutes"
+msgstr[0] "circa %d minuto"
+msgstr[1] "circa %d minuti"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:381
+msgid "A newer build is available"
+msgstr "È disponibile una build più recente"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:383
+msgid "Not downloaded yet"
+msgstr "Non ancora scaricata"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:428
+msgid "Looking for updates…"
+msgstr "Ricerca aggiornamenti…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:434
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:469
+msgid "Check for Updates"
+msgstr "Controlla aggiornamenti"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:439
+#, c-format
+msgid ""
+"Installed now: %s. The update installs while you use the computer and starts "
+"with the next restart, together with the system extensions turned on."
+msgstr ""
+"Installata ora: %s. L’aggiornamento si installa mentre usi il computer e "
+"parte al prossimo riavvio, insieme alle estensioni di sistema attive."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:444
+#, c-format
+msgid "New builds for XeeonOS %s."
+msgstr "Nuove build per XeeonOS %s."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:445
+msgid "_Update System Extensions"
+msgstr "_Aggiorna le estensioni di sistema"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:450
+msgid "Updating system extensions…"
+msgstr "Aggiornamento delle estensioni di sistema in corso…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:453
+#, c-format
+msgid "Downloading XeeonOS %s"
+msgstr "Download di XeeonOS %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:455
+msgid "Updating XeeonOS…"
+msgstr "Aggiornamento di XeeonOS in corso…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:457
+msgid ""
+"You can keep using the computer, and close Settings too. When it is done, a "
+"restart is enough."
+msgstr ""
+"Puoi continuare a usare il computer e anche chiudere Impostazioni. Quando ha "
+"finito basta un riavvio."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:461
+msgid "Restart the computer to start using it."
+msgstr "Riavvia il computer per iniziare a usarlo."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:466
+msgid "System extensions updated"
+msgstr "Estensioni di sistema aggiornate"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:468
+msgid "They are already in use."
+msgstr "Sono già in uso."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:476
+#, c-format
+msgid "Restart the computer to use the new build of: %s."
+msgstr "Riavvia il computer per usare la nuova build di: %s."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:482
+#, c-format
+msgid "XeeonOS %s cannot be installed yet"
+msgstr "XeeonOS %s non si può ancora installare"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:483
+#, c-format
+msgid ""
+"The system extensions turned on (%s) are not ready for this version yet: "
+"they usually follow shortly. Try again later."
+msgstr ""
+"Le estensioni di sistema attive (%s) non sono ancora pronte per questa "
+"versione: di solito arrivano a breve. Riprova più tardi."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:487
+msgid "The update did not work"
+msgstr "Aggiornamento non riuscito"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:488
+msgid "Nothing was changed on the system."
+msgstr "Il sistema non è stato modificato."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:513
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:549
+msgid "Starting…"
+msgstr "Avvio…"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:628
+#, c-format
+msgid "The update stopped (see journalctl -u %s)."
+msgstr "L’aggiornamento si è fermato (vedi journalctl -u %s)."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:749
+msgid "Could not look for updates."
+msgstr "Impossibile cercare aggiornamenti."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:751
+msgid "Could not look for updates"
+msgstr "Impossibile cercare aggiornamenti"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:752
+msgid "Check the connection to the internet, then try again."
+msgstr "Controlla la connessione a internet, poi riprova."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:875
+msgid "Every 6 hours, with a notification when a new version is out."
+msgstr "Ogni 6 ore, con una notifica quando esce una nuova versione."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:877
+msgid "Every week, with a notification when a new version is out."
+msgstr "Ogni settimana, con una notifica quando esce una nuova versione."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:879
+msgid "Every day, with a notification when a new version is out."
+msgstr "Ogni giorno, con una notifica quando esce una nuova versione."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:996
+msgid "Updates"
+msgstr "Aggiornamenti"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:1036
+msgid "What is new in this version"
+msgstr "Novità di questa versione"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:1062
+msgid "Settings"
+msgstr "Impostazioni"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:1068
+msgid "_Channel"
+msgstr "_Canale"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:1070
+msgid "Stable: tested versions, every two weeks. Testing: what comes next."
+msgstr ""
+"Stable: versioni testate, ogni due settimane. Testing: ciò che arriverà."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:1077
+msgid "Check _Automatically"
+msgstr "Controlla _automaticamente"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-util.c:411
+#, c-format
+msgid "Today, %s"
+msgstr "Oggi, %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-util.c:413
+#, c-format
+msgid "Yesterday, %s"
+msgstr "Ieri, %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-util.c:417
+msgid "%e %B, %H:%M"
+msgstr "%e %B, %H:%M"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-util.c:471
+msgid "The password of an administrator is needed."
+msgstr "Serve la password di un amministratore."
+
+msgid "XeeonOS {version} is ready"
+msgstr "XeeonOS {version} è pronto"
+
+msgid "System extensions are ready"
+msgstr "Le estensioni di sistema sono pronte"
+
+msgid "Restart the computer to finish the changes to: {names}."
+msgstr "Riavvia il computer per completare le modifiche a: {names}."
+
+msgid "XeeonOS {version} is available"
+msgstr "È disponibile XeeonOS {version}"
+
+msgid "Open Settings to install it."
+msgstr "Apri Impostazioni per installarlo."
+
+msgid "New builds of: {names}."
+msgstr "Nuove build di: {names}."
+
+msgid "Restart Now"
+msgstr "Riavvia ora"
+
+msgid "Open"
+msgstr "Apri"
+
+#. Extension manifest (extensions.txt)
+msgid "AMD ROCm SDK: hipcc, HIP and OpenCL SDKs, math libraries, headers"
+msgstr "SDK AMD ROCm: hipcc, SDK HIP e OpenCL, librerie matematiche, header"
+
+#. Extension manifest (extensions.txt)
+msgid "AMD ROCm: HIP and OpenCL runtimes, rocminfo, rocm-smi"
+msgstr "AMD ROCm: runtime HIP e OpenCL, rocminfo, rocm-smi"
+
+#. Extension manifest (extensions.txt)
+msgid ""
+"Applications from Flathub (Flatpak), with GNOME Software as the app store"
+msgstr ""
+"Applicazioni da Flathub (Flatpak), con GNOME Software come negozio di app"
+
+#. Extension manifest (extensions.txt)
+msgid "Developer Tools"
+msgstr "Strumenti di sviluppo"
+
+#. Extension manifest (extensions.txt)
+msgid "Developer tools: GCC, make, CMake, Meson, GDB and the system headers"
+msgstr ""
+"Strumenti di sviluppo: GCC, make, CMake, Meson, GDB e gli header di sistema"
+
+#. Extension manifest (extensions.txt)
+msgid "Distrobox: other distributions in a container, with podman"
+msgstr "Distrobox: altre distribuzioni in un container, con podman"
+
+#. Extension manifest (extensions.txt)
+msgid "Docker: the Docker engine, Compose and Buildx"
+msgstr "Docker: il motore Docker, Compose e Buildx"
+
+#. Extension manifest (extensions.txt)
+msgid "Flatpak"
+msgstr "Flatpak"
+
+#. Extension manifest (extensions.txt)
+msgid "Gaming"
+msgstr "Giochi"
+
+#. Extension manifest (extensions.txt)
+msgid "Gaming: GameMode, the scx_lavd CPU scheduler, no split-lock slowdown"
+msgstr ""
+"Giochi: GameMode, lo scheduler della CPU scx_lavd, nessun rallentamento "
+"split-lock"
+
+#. Extension manifest (extensions.txt)
+msgid "Intel Thermal Daemon"
+msgstr "Controllo termico Intel"
+
+#. Extension manifest (extensions.txt)
+msgid "Libvirt and QEMU/KVM host for virt-manager Flatpak"
+msgstr "Host libvirt e QEMU/KVM per virt-manager Flatpak"
+
+#. Extension manifest (extensions.txt)
+msgid "NVIDIA CUDA toolkit: nvcc, CUDA libraries, headers (several GB)"
+msgstr "Toolkit NVIDIA CUDA: nvcc, librerie CUDA, header (diversi GB)"
+
+#. Extension manifest (extensions.txt)
+msgid "NVIDIA Driver"
+msgstr "Driver NVIDIA"
+
+#. Extension manifest (extensions.txt)
+msgid "NVIDIA driver (open kernel modules, GTX 16xx / RTX 20xx and newer)"
+msgstr ""
+"Driver NVIDIA (moduli del kernel open, GTX 16xx / RTX 20xx e successive)"
+
+#. Extension manifest (extensions.txt)
+msgid "Podman: containers without root"
+msgstr "Podman: container senza root"
+
+#. Extension manifest (extensions.txt)
+msgid "Printers: CUPS, network printers, the Printers page of Settings"
+msgstr ""
+"Stampanti: CUPS, stampanti di rete, la pagina Stampanti di Impostazioni"
+
+#. Extension manifest (extensions.txt)
+msgid "Printing"
+msgstr "Stampa"
+
+#. Extension manifest (extensions.txt)
+msgid "Scanner"
+msgstr "Scanner"
+
+#. Extension manifest (extensions.txt)
+msgid "Scanners: SANE, driverless scanning (network and USB), Document Scanner"
+msgstr ""
+"Scanner: SANE, scansione senza driver (rete e USB), Scansione documenti"
+
+#. Extension manifest (extensions.txt)
+msgid "Sharing"
+msgstr "Condivisione"
+
+#. Extension manifest (extensions.txt)
+msgid ""
+"Sharing: send and receive files with the devices nearby (LocalSend "
+"compatible)"
+msgstr ""
+"Condivisione: invia e ricevi file con i dispositivi vicini (compatibile con "
+"LocalSend)"
+
+#. Extension manifest (extensions.txt)
+msgid "Steam Devices"
+msgstr "Dispositivi Steam"
+
+#. Extension manifest (extensions.txt)
+msgid "TLP Power Saving"
+msgstr "Risparmio energetico TLP"
+
+#. Extension manifest (extensions.txt)
+msgid "TLP: advanced power saving for laptops (replaces the GNOME power modes)"
+msgstr ""
+"TLP: risparmio energetico avanzato per portatili (sostituisce le modalità "
+"energetiche di GNOME)"
+
+#. Extension manifest (extensions.txt)
+msgid "ThinkPad T14 AMD Touchpad"
+msgstr "Touchpad ThinkPad T14 AMD"
+
+#. Extension manifest (extensions.txt)
+msgid ""
+"ThinkPad T14/P14s AMD and E495 touchpad over SMBus (patched kernel modules)"
+msgstr ""
+"Touchpad di ThinkPad T14/P14s AMD ed E495 via SMBus (moduli del kernel "
+"modificati)"
+
+#. Extension manifest (extensions.txt)
+msgid "Virtual Machines"
+msgstr "Macchine virtuali"
+
+#. Extension manifest (extensions.txt)
+msgid "XeeonOS Applications"
+msgstr "Applicazioni XeeonOS"
+
+#. Extension manifest (extensions.txt)
+msgid ""
+"XeeonOS applications (.xapp): one file per application in ~/Applications, "
+"each in its own sandbox"
+msgstr ""
+"Applicazioni XeeonOS (.xapp): un file per applicazione in ~/Applications, "
+"ognuna nella sua sandbox"
+
+#. Extension manifest (extensions.txt)
+msgid "steam-devices: controllers and VR headsets for Steam (Flathub)"
+msgstr "steam-devices: controller e visori VR per Steam (Flathub)"
+
+#. Extension manifest (extensions.txt)
+msgid "thermald: keeps Intel processors cool before they slow down"
+msgstr "thermald: tiene freschi i processori Intel prima che rallentino"

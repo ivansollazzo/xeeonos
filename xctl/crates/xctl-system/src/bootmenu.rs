@@ -108,6 +108,14 @@ pub fn saved() -> Option<Menu> {
 }
 
 /// How the menu is shown on the running system.
+/// Seconds the menu is shown (0: hidden), for `xctl status --json`.
+pub fn seconds() -> u32 {
+    match choice() {
+        Menu::Seconds(n) => n,
+        Menu::Hidden => 0,
+    }
+}
+
 pub fn choice() -> Menu {
     saved().unwrap_or_else(|| esp().map_or(Menu::Hidden, |esp| default_menu(&esp)))
 }

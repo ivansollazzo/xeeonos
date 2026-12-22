@@ -1,0 +1,124 @@
+/*
+ * XeeonOS pages of GNOME Settings (desktop/gnome-control-center/README.md).
+ *
+ * Copyright 2026 The XeeonOS authors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * The pages never change the system themselves: xctl does. They read its
+ * state with `xctl status --json` (and `xctl extensions list --json`), as
+ * the user; changes run `pkexec /usr/bin/xctl ...` (polkit asks for the
+ * password of an administrator, io.github.xeeonos.xctl.policy), or start
+ * the update services through systemd (50-xeeonos-update.rules), which
+ * keep running when Settings is closed.
+ */
+
+#pragma once
+
+#include <adwaita.h>
+#include <json-glib/json-glib.h>
+
+#include "cc-panel.h"
+
+G_BEGIN_DECLS
+
+/* Our own translation domain (desktop/gnome-control-center/po). */
+#define XE_DOMAIN "xeeonos-settings"
+#define XE_(s) g_dgettext (XE_DOMAIN, s)
+#define XE_N_(s) (s)
+
+#define XE_XCTL "/usr/bin/xctl"
+
+/* ---- xe-util.c ---- */
+
+void          xe_init                (void);
+
+/* Run a program; the callback gets whether it succeeded and its output. */
+typedef void (*XeRunDone) (gboolean ok, const char *out, const char *err, gpointer data);
+void          xe_run                 (const char *const *argv,
+                                      const char        *input,
+                                      XeRunDone          done,
+                                      gpointer           data);
+/* `pkexec /usr/bin/xctl <args>`: polkit asks for an administrator. */
+void          xe_admin               (const char *const *args,
+                                      const char        *input,
+                                      XeRunDone          done,
+                                      gpointer           data);
+/* `xctl status --json` (NULL when it failed). */
+typedef void (*XeStateDone) (JsonObject *state, gpointer data);
+void          xe_state               (XeStateDone done, gpointer data);
+
+/* The message of an xctl error, for people (without "xctl: "). */
+char         *xe_error_text          (const char *err, const char *fallback);
+/* Did the person close the password dialog (pkexec: 126/127)? */
+gboolean      xe_cancelled           (const char *err);
+
+/* Helpers of the JSON state. */
+const char   *xe_str                 (JsonObject *o, const char *member);
+gboolean      xe_bool                (JsonObject *o, const char *member, gboolean fallback);
+gint64        xe_int                 (JsonObject *o, const char *member, gint64 fallback);
+JsonObject   *xe_obj                 (JsonObject *o, const char *member);
+JsonArray    *xe_arr                 (JsonObject *o, const char *member);
+
+/* A page of ours: header bar, toasts, a preferences page. */
+AdwNavigationPage    *xe_page_new    (const char *title, const char *tag, AdwPreferencesPage **prefs);
+void                  xe_toast       (GtkWidget *any, const char *text);
+void                  xe_alert       (GtkWidget *any, const char *heading, const char *body);
+/* A row that opens a subpage (navigation.push <tag>). */
+GtkWidget            *xe_link_row    (const char *title, const char *subtitle, const char *icon, const char *tag);
+/* A row with an icon box in front, like GNOME's. */
+GtkWidget            *xe_row         (const char *title, const char *subtitle, const char *icon);
+/* The big icon + title + text at the top of a page. */
+AdwPreferencesGroup  *xe_header      (const char *icon, const char *title, const char *text);
+AdwPreferencesPage   *xe_find_prefs  (GtkWidget *root);
+void                  xe_clear_group (AdwPreferencesGroup *group);
+/* Ask before something that cannot be undone; then calls `yes`. */
+void                  xe_confirm     (GtkWidget *any, const char *heading, const char *body,
+                                      const char *action, gboolean destructive,
+                                      GCallback yes, gpointer data);
+/* A date of a snapshot name or a file, for people ("Today, 10:12"). */
+char                 *xe_when        (GDateTime *time);
+
+/* systemd units (the update services). */
+gboolean      xe_unit_running        (const char *unit);
+gboolean      xe_unit_failed         (const char *unit);
+typedef void (*XeUnitDone) (gboolean ok, const char *error, gpointer data);
+void          xe_unit_start          (const char *unit, XeUnitDone done, gpointer data);
+void          xe_unit_stop           (const char *unit, XeUnitDone done, gpointer data);
+void          xe_reboot              (void);
+
+/* ---- the update state (xe-updates.c) ---- */
+
+/* Something waits for the person: a new version or new builds to install,
+ * an update running or one waiting for a restart. */
+gboolean      xe_update_wants_attention (void);
+/* The dot next to System in the sidebar and next to Updates. */
+GtkWidget    *xeeonos_update_dot_new    (void);
+/* "XeeonOS is up to date" / "XeeonOS 27.1.1 is ready" for the row. */
+char         *xe_update_summary         (void);
+
+/* ---- pages ---- */
+
+AdwNavigationPage *xe_updates_page_new    (void);
+AdwNavigationPage *xe_extensions_page_new (void);
+AdwNavigationPage *xe_encryption_page_new (void);
+AdwNavigationPage *xe_firewall_page_new   (void);
+AdwNavigationPage *xe_snapshots_page_new  (void);
+AdwNavigationPage *xe_health_page_new     (void);
+AdwNavigationPage *xe_recovery_page_new   (void);
+
+/* ---- hooks into GNOME's panels (patches/) ---- */
+
+void xeeonos_system_panel_extend  (CcPanel *panel, GtkWidget *about_row);
+void xeeonos_privacy_panel_extend (CcPanel *panel);
+void xeeonos_power_panel_extend   (CcPanel *panel);
+void xeeonos_about_page_extend    (AdwNavigationPage *page);
+/* Secure Shell: `xctl ssh-server on|off` (server and port 22 together). */
+void xeeonos_secure_shell_set     (AdwSwitchRow *row);
+void xeeonos_secure_shell_get     (AdwSwitchRow *row);
+
+/* The Dock panel (cc-dock-panel.c). */
+GType cc_dock_panel_get_type (void);
+/* Shows the Dock row only while XeeonOS Dock is on. */
+void  cc_dock_panel_static_init_func (void);
+
+G_END_DECLS

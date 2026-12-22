@@ -80,7 +80,7 @@ the same way. One directory per extension in `extensions/<name>/`:
 
 - `extension.conf`, the manifest (shell syntax):
   - `Description=`, shown by `xctl extensions list`;
-  - `Title=`, the name people read in XeeonOS Control Panel ("Virtual
+  - `Title=`, the name people read in Settings ("Virtual
     Machines"; default: the extension's name), and `Icon=`, a symbolic
     icon of the icon theme (default: `application-x-addon-symbolic`);
   - `Special=yes|no`, `Default=yes|no` (yes: included in the system image);

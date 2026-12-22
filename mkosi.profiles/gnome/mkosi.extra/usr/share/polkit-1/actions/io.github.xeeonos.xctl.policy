@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  The XeeonOS pages of Settings (docs/settings.md) change the system with
+  `pkexec /usr/bin/xctl ...` (disk encryption, firewall, Secure Shell, boot
+  menu, hibernation, snapshots, disk check, report, previous version,
+  update channel and automatic checks): always the password of an
+  administrator, remembered for a few minutes.
+-->
+<policyconfig>
+  <vendor>XeeonOS</vendor>
+  <vendor_url>https://xeeonos.github.io</vendor_url>
+  <action id="io.github.xeeonos.xctl">
+    <description>Change the settings of XeeonOS</description>
+    <description xml:lang="it">Modificare le impostazioni di XeeonOS</description>
+    <description xml:lang="de">Die Einstellungen von XeeonOS ändern</description>
+    <description xml:lang="fr">Modifier les paramètres de XeeonOS</description>
+    <description xml:lang="es">Cambiar la configuración de XeeonOS</description>
+    <description xml:lang="pt_BR">Alterar as configurações do XeeonOS</description>
+    <message>Changing the settings of XeeonOS needs the password of an administrator</message>
+    <message xml:lang="it">Per modificare le impostazioni di XeeonOS serve la password di un amministratore</message>
+    <message xml:lang="de">Zum Ändern der Einstellungen von XeeonOS wird das Passwort eines Administrators benötigt</message>
+    <message xml:lang="fr">La modification des paramètres de XeeonOS nécessite le mot de passe d’un administrateur</message>
+    <message xml:lang="es">Para cambiar la configuración de XeeonOS se necesita la contraseña de un administrador</message>
+    <message xml:lang="pt_BR">Para alterar as configurações do XeeonOS é necessária a senha de um administrador</message>
+    <icon_name>preferences-system</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/xctl</annotate>
+  </action>
+</policyconfig>

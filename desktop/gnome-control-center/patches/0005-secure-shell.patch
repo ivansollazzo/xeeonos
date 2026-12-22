@@ -1,0 +1,34 @@
+diff --git a/panels/system/secure-shell/cc-secure-shell.c b/panels/system/secure-shell/cc-secure-shell.c
+index 92bf86c..0c40f82 100644
+--- a/panels/system/secure-shell/cc-secure-shell.c
++++ b/panels/system/secure-shell/cc-secure-shell.c
+@@ -44,11 +44,19 @@ typedef struct {
+ 
+ G_DEFINE_AUTOPTR_CLEANUP_FUNC (CallbackData, g_free)
+ 
++/* XeeonOS (panels/xeeonos): `xctl ssh-server on|off` turns the server and its
++ * port in the firewall (22/tcp) on and off together. */
++extern void xeeonos_secure_shell_get (AdwSwitchRow *row);
++extern void xeeonos_secure_shell_set (AdwSwitchRow *row);
++
+ void
+ cc_secure_shell_get_enabled (AdwSwitchRow *widget)
+ {
+     gboolean sshd_enabled;
+ 
++    xeeonos_secure_shell_get (widget);
++    return;
++
+     /* disable the switch until the current state is known */
+     gtk_widget_set_sensitive (GTK_WIDGET (widget), FALSE);
+ 
+@@ -133,6 +141,9 @@ cc_secure_shell_set_enabled (GCancellable *cancellable, AdwSwitchRow *widget)
+         return;
+     }
+ 
++    xeeonos_secure_shell_set (widget);
++    return;
++
+     callback_data = g_new0 (CallbackData, 1);
+     callback_data->widget = widget;
+     callback_data->cancellable = cancellable;

@@ -1,5 +1,5 @@
 # Restart into Recovery once (`xctl recovery --yes`), from the menu of the
-# app XeeonOS Control Panel (polkit decides who may). See docs/recovery.md.
+# XeeonOS pages of Settings (polkit decides who may). See docs/recovery.md.
 [Unit]
 Description=Restart into XeeonOS Recovery
 Documentation=https://github.com/xeeonos/core/blob/testing/docs/recovery.md

@@ -1,9 +1,9 @@
 # Turn a system extension off (`xctl extensions disable <name> --yes`),
-# from XeeonOS Control Panel (polkit decides who may). The panel warns
+# from Settings (polkit decides who may). The panel warns
 # first about special extensions and about those that need this one.
 [Unit]
 Description=Turn off the XeeonOS system extension %i
-Documentation=https://github.com/xeeonos/core/blob/testing/docs/control-panel.md
+Documentation=https://github.com/xeeonos/core/blob/testing/docs/settings.md
 
 [Service]
 Type=oneshot

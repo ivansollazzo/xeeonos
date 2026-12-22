@@ -1,0 +1,23 @@
+[Desktop Entry]
+Name=Dock
+Name[it]=Dock
+Name[de]=Dock
+Name[fr]=Dock
+Name[es]=Dock
+Name[pt_BR]=Dock
+Comment=Choose the size and position of the dock and when it hides
+Comment[it]=Scegli dimensione e posizione del dock e quando si nasconde
+Comment[de]=Größe und Position des Docks festlegen und wann es sich ausblendet
+Comment[fr]=Choisir la taille et la position du dock et quand il se masque
+Comment[es]=Elige el tamaño y la posición del dock y cuándo se oculta
+Comment[pt_BR]=Escolha o tamanho e a posição da dock e quando ela se oculta
+Exec=gnome-control-center dock
+Icon=xeeonos-dock-symbolic
+Terminal=false
+Type=Application
+NoDisplay=true
+StartupNotify=true
+Categories=GNOME;GTK;Settings;DesktopSettings;X-GNOME-Settings-Panel;X-GNOME-PersonalizationSettings;
+OnlyShowIn=GNOME;
+Keywords=Dock;Dash;Taskbar;Launcher;Panel;Autohide;
+Keywords[it]=Dock;Barra;Applicazioni;Nascondi;

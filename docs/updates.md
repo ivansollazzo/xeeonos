@@ -99,9 +99,9 @@ settings and users' files ([snapshots.md](snapshots.md)). A timer runs
 6h|1d|7d|off` changes how often), then `xctl update --extensions --check`;
 `xctl status` and the login message say when a new version is available
 ([maintenance.md](maintenance.md)). On the GNOME desktop a notification
-says so too (or that system extensions have newer builds), and the app
-XeeonOS Control Panel installs them with a progress bar
-([control-panel.md](control-panel.md)).
+says so too (or that system extensions have newer builds), and the Updates
+page of Settings installs them with a progress bar
+([settings.md](settings.md)).
 
 ## Channels and versions
 

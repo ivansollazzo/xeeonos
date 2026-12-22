@@ -36,23 +36,7 @@ picture-uri='file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'
 picture-options='zoom'
 primary-color='#18181b'
 
-# XeeonOS Dock: floating at the bottom with GNOME's own dash look (built-in
-# theme), out of the way of windows, the app grid button at the end; no
-# trash or disks (they are in Files); unread notifications on the icons;
-# straight to the desktop after login.
-[org.gnome.shell.extensions.xeeonos-dock]
-dock-position='BOTTOM'
-dock-fixed=false
-intellihide=true
-dash-max-icon-size=48
-show-trash=false
-show-mounts=false
-show-apps-at-top=false
-show-show-apps-button=true
-show-icons-notifications-counter=true
-apply-custom-theme=true
-extend-height=false
-disable-overview-on-startup=true
+# XeeonOS Dock: its defaults are in its own schema (desktop/dock/README.md).
 
 # Live icons in the dock: date on Calendar, hands on Clocks, weather and
 # temperature on Weather.

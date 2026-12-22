@@ -45,7 +45,8 @@ fn set_port(open: bool) -> Result<()> {
     firewall::load()
 }
 
-fn status() -> Result<()> {
+/// (running, turned on at start, port open in the firewall).
+pub fn state() -> Result<(bool, bool, bool)> {
     // (is-active and is-enabled exit with an error when the answer is no:
     // only their output counts.)
     let state = |verb: &str| {
@@ -56,8 +57,15 @@ fn status() -> Result<()> {
             .unwrap_or_default()
     };
     let open = firewall::allowed()?.iter().any(|p| p == PORT);
-    let running = state("is-active") == "active";
-    let enabled = state("is-enabled") == "enabled";
+    Ok((
+        state("is-active") == "active",
+        state("is-enabled") == "enabled",
+        open,
+    ))
+}
+
+fn status() -> Result<()> {
+    let (running, enabled, open) = state()?;
     let summary = match (running || enabled, open) {
         (true, true) => "on",
         (false, false) => "off",

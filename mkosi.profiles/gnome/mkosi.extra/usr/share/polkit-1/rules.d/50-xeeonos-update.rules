@@ -1,14 +1,12 @@
-// XeeonOS Control Panel (docs/control-panel.md): installing updates
-// (system or system extensions), cancelling them, changing the update
-// preferences and turning system extensions on or off always asks for the password of an administrator, whoever is at the
-// computer; polkit remembers it for a few minutes (auth_admin_keep), so one
-// update does not ask twice. The services the app starts and stops:
+// The XeeonOS pages of Settings (docs/settings.md): installing updates
+// (system or system extensions), cancelling them, restarting into Recovery
+// and turning system extensions on or off always ask for the password of an
+// administrator, whoever is at the computer; polkit remembers it for a few
+// minutes (auth_admin_keep), so one update does not ask twice. The services
+// the pages start and stop (everything else they change runs
+// `pkexec /usr/bin/xctl ...`, io.github.xeeonos.xctl.policy):
 //   xeeonos-update.service             xctl update
 //   xeeonos-update-extensions.service  xctl update --extensions
-//   xeeonos-update-channel@<name>.service
-//                                      xctl channel set <name>
-//   xeeonos-update-check-interval@<6h|1d|7d|off>.service
-//                                      xctl update --set-check-interval
 //   xeeonos-restart-recovery.service   xctl recovery --yes (restart into
 //                                      Recovery)
 //   xeeonos-extension-enable@<name>.service
@@ -25,8 +23,6 @@ polkit.addRule(function(action, subject) {
         (unit == "xeeonos-update.service" ||
          unit == "xeeonos-update-extensions.service" ||
          unit == "xeeonos-restart-recovery.service" ||
-         /^xeeonos-update-channel@(stable|testing)\.service$/.test(unit) ||
-         /^xeeonos-update-check-interval@(6h|1d|7d|off)\.service$/.test(unit) ||
          /^xeeonos-extension-(enable|disable)@[a-z0-9][a-z0-9-]*\.service$/.test(unit))) {
         return polkit.Result.AUTH_ADMIN_KEEP;
     }

@@ -53,11 +53,16 @@ pub fn run_firewall(args: &[String]) -> Result<()> {
     }
 }
 
+/// Are the firewall rules loaded?
+pub fn active() -> bool {
+    output("systemctl", &["is-active", "xeeonos-firewall.service"])
+        .map(|s| s.trim() == "active")
+        .unwrap_or(false)
+}
+
 fn status() -> Result<()> {
     let list = allowed()?;
-    let active = output("systemctl", &["is-active", "xeeonos-firewall.service"])
-        .map(|s| s.trim() == "active")
-        .unwrap_or(false);
+    let active = active();
     println!(
         "Firewall:    {}",
         if active {

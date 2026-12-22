@@ -737,6 +737,7 @@ class DockGlass extends Clutter.Actor {
         this._shape = '';
         this._wallKey = '';
         this._outOfStep = 0;
+        this._born = GLib.get_monotonic_time();
         // Every actor between the dock's background and the shell's top
         // layer: the dock moves by moving them (intellihide slides it).
         this._chain = [];
@@ -744,7 +745,15 @@ class DockGlass extends Clutter.Actor {
         this._background.connectObject('destroy', () => this.destroy(), this);
         // Checked after every frame drawn: the glass and the dock in the
         // same place (journal lines for CI, the first few only).
-        global.stage.connectObject('after-paint', () => this._check(), this);
+        // And placed again right before every frame is drawn, after the
+        // shell has laid it out: a dock turned back on behind a window
+        // slid out of the screen in a layout that told the glass nothing,
+        // and the glass was drawn where the dock had been for one frame
+        // (#115 CI).
+        global.stage.connectObject(
+            'before-paint', () => this._sync(),
+            'after-paint', () => this._check(),
+            this);
         this._sync();
         console.log('XeeonOS Shell: dock glass on');
     }
@@ -878,17 +887,36 @@ class DockGlass extends Clutter.Actor {
         this._wall.set_position(at.left - gx, at.top - gy);
     }
 
-    // After a frame: was the glass where the dock was?
-    _check() {
-        if (!this.visible || !this._background.mapped || this._outOfStep >= 5)
-            return;
+    // How far the glass is from the dock, in pixels.
+    _offBy() {
         const m = this._margin();
         const [x, y] = this._background.get_transformed_position();
         const [w, h] = this._background.get_transformed_size();
         const [gx, gy] = this.get_transformed_position();
         const [gw, gh] = this.get_transformed_size();
-        const off = Math.max(Math.abs(gx + m - x), Math.abs(gy + m - y),
+        return Math.max(Math.abs(gx + m - x), Math.abs(gy + m - y),
             Math.abs(gw - 2 * m - w), Math.abs(gh - 2 * m - h));
+    }
+
+    // After a frame: was the glass where the dock was?
+    _check() {
+        if (!this.visible || !this._background.mapped || this._outOfStep >= 5)
+            return;
+        // The dock's first second (turned on, or rebuilt after a new scale)
+        // is not counted: it puts itself together over a few frames, in
+        // layouts the glass is told of only afterwards. In #115 CI the glass
+        // was one frame behind there, twice, and in place the frame after.
+        if (GLib.get_monotonic_time() - this._born < 1000000) {
+            if (this._offBy() > 0.5)
+                this._sync();
+            return;
+        }
+        const m = this._margin();
+        const [x, y] = this._background.get_transformed_position();
+        const [w, h] = this._background.get_transformed_size();
+        const [gx, gy] = this.get_transformed_position();
+        const [gw, gh] = this.get_transformed_size();
+        const off = this._offBy();
         if (off > 0.5) {
             this._outOfStep++;
             console.log(`XeeonOS Shell: dock glass out of step by ${off.toFixed(1)} px` +

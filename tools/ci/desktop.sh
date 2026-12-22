@@ -267,6 +267,11 @@ settings_page() { # <args>: hands itself to the running window and ends
     echo "SETTINGS-page-$1-exit-$?"
     sleep 10
 }
+# The Overview (first page): the same update with Restart Now, the state
+# of the system in the words of the pages.
+settings_page overview
+echo SHOW-SETTINGS-overview
+sleep 25
 settings_page system xeeonos-extensions
 echo SHOW-SETTINGS-extensions
 sleep 25
@@ -536,6 +541,8 @@ TIMEOUT=2700 tools/boot-test.sh \
     --shot "SHOW-SEARCH-dark" out/screen-search-dark.ppm --keys "SHOW-SEARCH-dark" "esc esc esc" \
     --wait "SHOW-SETTINGS-updates" 12 \
     --shot "SHOW-SETTINGS-updates" out/screen-settings-updates.ppm \
+    --wait "SHOW-SETTINGS-overview" 12 \
+    --shot "SHOW-SETTINGS-overview" out/screen-settings-overview.ppm \
     --wait "SHOW-SETTINGS-extensions" 12 \
     --shot "SHOW-SETTINGS-extensions" out/screen-settings-extensions.ppm \
     --wait "SHOW-SETTINGS-desktop" 12 \
@@ -656,7 +663,7 @@ TIMEOUT=2700 tools/boot-test.sh \
 for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 \
     qs-window150 cal-window150 qs-window200 cal-window200 \
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
-    settings-updates settings-extensions settings-desktop settings-dock settings-nodock settings-glass; do
+    settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-nodock settings-glass; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi

@@ -333,8 +333,8 @@ xe_encryption_page_new (void)
 
     e->page = xe_page_new (XE_("Disk Encryption"), "xeeonos-encryption", &prefs);
     g_object_set_data_full (G_OBJECT (e->page), "xe-encryption", e, g_free);
-    adw_preferences_page_add (prefs, xe_header ("xeeonos-encryption-symbolic", XE_("Disk Encryption"),
-                                                XE_("Your files are always encrypted. With a password, nobody can read them without it, not even with the disk in another computer.")));
+    /* As GNOME\'s own pages: what the page is about, at its top. */
+    adw_preferences_page_set_description (prefs, XE_("Your files are always encrypted. With a password, nobody can read them without it, not even with the disk in another computer."));
 
     group = ADW_PREFERENCES_GROUP (adw_preferences_group_new ());
     row = adw_action_row_new ();
@@ -627,8 +627,8 @@ xe_firewall_page_new (void)
 
     f->page = xe_page_new (XE_("Firewall"), "xeeonos-firewall", &prefs);
     g_object_set_data_full (G_OBJECT (f->page), "xe-firewall", f, g_free);
-    adw_preferences_page_add (prefs, xe_header ("xeeonos-firewall-symbolic", XE_("Firewall"),
-                                                XE_("Closed to connections from other computers, except on the ports open here. Connections that this computer starts always work.")));
+    /* As GNOME\'s own pages: what the page is about, at its top. */
+    adw_preferences_page_set_description (prefs, XE_("Closed to connections from other computers, except on the ports open here. Connections that this computer starts always work."));
 
     group = ADW_PREFERENCES_GROUP (adw_preferences_group_new ());
     adw_preferences_group_add (group, xe_row (XE_("The firewall is off"),

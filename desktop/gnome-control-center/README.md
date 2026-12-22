@@ -16,6 +16,7 @@ panels/xeeonos/       our pages, in C (GTK 4 + libadwaita), GPL-3.0-or-later
   xe-hooks.c            what the patches call: rows in System, Privacy,
                         Power (Hibernation), About, Secure Shell
   cc-desktop-icons-panel.c  the Desktop panel (XeeonOS Desktop Icons, desktop/desktop-icons)
+  cc-overview-panel.c   the Overview panel, the first page of Settings
   cc-dock-panel.c       the Dock panel (XeeonOS Dock, desktop/dock)
   icons/                our symbolic icons (/usr/share/xeeonos-settings/icons)
 patches/              small changes to GNOME's files, applied in order
@@ -26,6 +27,8 @@ patches/              small changes to GNOME's files, applied in order
   0005                  Secure Shell through xctl
   0006                  Appearance: the Glass Effect row
   0007                  opens a subpage also when its panel is already shown
+  0008                  registers the Overview, first in the sidebar, and
+                        opens Settings on it (not on the page used last)
 po/                   our texts (domain xeeonos-settings), update.sh
 ```
 

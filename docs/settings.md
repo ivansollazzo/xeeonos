@@ -10,6 +10,7 @@ separate XeeonOS app.
 
 | Where | Page | xctl |
 | --- | --- | --- |
+| Overview (first row, alone) | the computer (name, model, system, as in About) and the state of the system: Updates (with Install / Restart Now), Extensions, Security, Disk Health, Snapshots, Battery; each row opens its page | `status --json`, `extensions list --json --offline` |
 | System | **Updates** (first row; a dot on it and on System while an update waits for the person) | `update`, `channel`, `update --set-check-interval` |
 | System | **Extensions** | `extensions list --json`, `extensions enable/disable` |
 | System | **Snapshots**, **Disk Health**, **Startup & Recovery** (after GNOME's rows) | `snapshots`, `health`, `boot-menu`, `rollback`, `recovery`, `report` |
@@ -21,13 +22,25 @@ separate XeeonOS app.
 | Desktop (after Appearance) | icons on or off, size, layout (aligned to grid, arranged automatically with sort order, free), group by type, home folder, trash, drives | none: GSettings of XeeonOS Desktop Icons |
 | Dock (after Desktop) | size, position, hide automatically, dots of open apps | none: the dock's own GSettings |
 
+Opened from its icon, Settings always starts on the **Overview**, not on
+the page used last; a page asked by name (below) opens that page. The
+Overview says only what the pages say, in their words: Security is the
+disk password (Disk Encryption), the firewall (Firewall) and Secure Boot
+(the same EFI variable as GNOME's Device Security); Battery is GNOME's
+Power text, shown only on computers with a battery. Our pages follow
+GNOME's layout: what a page is about is the page's description at its
+top, our rows go in GNOME's groups (Disk Encryption and Firewall in
+Privacy's System group, channel and packages in About's Software
+Information), indicators sit before the arrow.
+
 GNOME's own "Software Updates" row of System is replaced by Updates. A
 page opens from a terminal or a notification with
 `gnome-control-center system xeeonos-updates` (also `xeeonos-extensions`,
 `xeeonos-snapshots`, `xeeonos-health`, `xeeonos-recovery`),
 `gnome-control-center privacy xeeonos-encryption` (or `xeeonos-firewall`)
 `gnome-control-center background xeeonos-glass`,
-`gnome-control-center desktop-icons` and `gnome-control-center dock`.
+`gnome-control-center desktop-icons` and `gnome-control-center dock`
+(and `gnome-control-center overview`).
 
 The Dock row is there only while XeeonOS Dock is on: turning the dock off
 (Extensions app, `gnome-extensions disable`, or all extensions off) hides

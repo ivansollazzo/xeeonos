@@ -1,0 +1,23 @@
+[Desktop Entry]
+Name=Overview
+Name[it]=Panoramica
+Name[de]=Übersicht
+Name[fr]=Vue d’ensemble
+Name[es]=Resumen
+Name[pt_BR]=Visão geral
+Comment=The state of the system: updates, extensions, security, disk, snapshots and battery
+Comment[it]=Lo stato del sistema: aggiornamenti, estensioni, sicurezza, disco, snapshot e batteria
+Comment[de]=Der Zustand des Systems: Aktualisierungen, Erweiterungen, Sicherheit, Datenträger, Schnappschüsse und Akku
+Comment[fr]=L’état du système : mises à jour, extensions, sécurité, disque, instantanés et batterie
+Comment[es]=El estado del sistema: actualizaciones, extensiones, seguridad, disco, instantáneas y batería
+Comment[pt_BR]=O estado do sistema: atualizações, extensões, segurança, disco, snapshots e bateria
+Exec=gnome-control-center overview
+Icon=go-home-symbolic
+Terminal=false
+Type=Application
+NoDisplay=true
+StartupNotify=true
+Categories=GNOME;GTK;Settings;X-GNOME-Settings-Panel;X-GNOME-DetailsSettings;
+OnlyShowIn=GNOME;
+Keywords=Overview;Status;Home;System;
+Keywords[it]=Panoramica;Stato;Home;Sistema;

@@ -103,7 +103,7 @@ test -x /usr/bin/ptyxis && echo TERMINAL-ptyxis
 # folders Ptyxis knows (its palette key is not documented).
 journalctl -b --no-pager -o cat _UID="$uid" | grep -iE 'xeeonos|extension|dash|appindicator|dynamic' \
     | tail -40 | cut -c1-300 | sed s,^,SHELL-LOG-,
-journalctl -b --no-pager -o short-monotonic _UID="$uid" | grep -E 'XeeonOS Shell|gnome-shell.*(JS|rror)' \
+journalctl -b --no-pager -o short-monotonic | grep -E 'XeeonOS Shell|gnome-shell.*(JS|rror)' \
     | tail -40 | cut -c1-300 | sed s,^,XSHELL-LOG-,
 as_test gsettings list-keys org.gnome.Ptyxis.Profile | tr '\n' ' ' | sed s,^,PTYXIS-KEYS-,; echo
 as_test gsettings get org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/ci/ palette | sed s,^,PTYXIS-PALETTE-,
@@ -112,6 +112,8 @@ echo SHOW-DESKTOP
 sleep 30
 session_vars=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user show-environment \
     | grep -E '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|XDG_DATA_DIRS)=')
+# Settings refuses to start outside GNOME, and the user manager does not carry this.
+session_vars="$session_vars XDG_CURRENT_DESKTOP=GNOME"
 runuser -u test -- env $session_vars ptyxis --maximize -- sh -c 'xctl status; sleep 400' >/tmp/ptyxis.log 2>&1 &
 sleep 20
 echo SHOW-WINDOW
@@ -302,7 +304,7 @@ session_env=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
 echo "$session_env" | grep -E '^(GSETTINGS_SCHEMA_DIR|GIO_EXTRA_MODULES)=' | sed s,^,ENV-,
 for app in gnome-software simple-scan gnome-control-center; do
     runuser -u test -- env $(echo "$session_env" | grep -E \
-        '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|GSETTINGS_SCHEMA_DIR|XDG_DATA_DIRS)=') \
+        '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|GSETTINGS_SCHEMA_DIR|XDG_DATA_DIRS)=') XDG_CURRENT_DESKTOP=GNOME \
         timeout 20 "$app" >/tmp/$app.log 2>&1
     rc=$?
     if test $rc = 124 || test $rc = 0; then
@@ -315,7 +317,9 @@ done
 # The dock's glass kept in step with the dock in every frame, also while
 # the dock grew and shrank for the windows of the applications above.
 echo "DOCKSTEP-out-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass out of step')"
-journalctl -b --no-pager -o cat _UID="$uid" | grep 'XeeonOS Shell: dock glass out of step' | head -5 | sed s,^,DOCKSTEP-LOG-,
+# With the time, and the glass's own lines around it, to tell which step it was.
+journalctl -b --no-pager -o short-monotonic | grep -E 'XeeonOS Shell: dock glass|SHOW-' |
+    grep -B8 -A2 'out of step' | head -40 | sed s,^,DOCKSTEP-LOG-,
 echo "DOCKSTEP-sizes-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -oE 'XeeonOS Shell: dock glass shown [0-9]+x' | sort -u | wc -l)"
 # The XeeonOS pages of Settings (docs/settings.md):
 # - their translations, in every language of the setup (with the

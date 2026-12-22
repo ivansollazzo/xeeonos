@@ -739,7 +739,26 @@ class DockGlass extends Clutter.Actor {
         this._outOfStep = 0;
         // Every actor between the dock's background and the shell's top
         // layer: the dock moves by moving them (intellihide slides it).
+        this._chain = [];
+        this._watch();
+        this._background.connectObject('destroy', () => this.destroy(), this);
+        // Checked after every frame drawn: the glass and the dock in the
+        // same place (journal lines for CI, the first few only).
+        global.stage.connectObject('after-paint', () => this._check(), this);
+        this._sync();
+        console.log('XeeonOS Shell: dock glass on');
+    }
+
+    // Follows every actor that carries the dock. The chain is built again
+    // when one of them gets a new parent: a dock turned back on is put
+    // together after its glass, and a glass that watched the old chain
+    // stayed 84 px above the dock while it slid in (#115 CI).
+    _watch() {
+        for (const a of this._chain)
+            a.disconnectObject(this);
+        this._chain = [];
         for (let a = this._background; a && a !== Main.uiGroup; a = a.get_parent()) {
+            this._chain.push(a);
             a.connectObject(
                 'notify::allocation', () => this._sync(),
                 'notify::translation-x', () => this._sync(),
@@ -750,14 +769,12 @@ class DockGlass extends Clutter.Actor {
                 'notify::scale-y', () => this._sync(),
                 'notify::mapped', () => this._sync(),
                 'notify::opacity', () => this._sync(),
+                'parent-set', () => {
+                    this._watch();
+                    this._sync();
+                },
                 this);
         }
-        this._background.connectObject('destroy', () => this.destroy(), this);
-        // Checked after every frame drawn: the glass and the dock in the
-        // same place (journal lines for CI, the first few only).
-        global.stage.connectObject('after-paint', () => this._check(), this);
-        this._sync();
-        console.log('XeeonOS Shell: dock glass on');
     }
 
     // One journal line each time the glass changes state (CI reads them):
@@ -876,7 +893,10 @@ class DockGlass extends Clutter.Actor {
             this._outOfStep++;
             console.log(`XeeonOS Shell: dock glass out of step by ${off.toFixed(1)} px` +
                 ` (dock ${Math.round(w)}x${Math.round(h)}+${Math.round(x)}+${Math.round(y)},` +
-                ` glass ${Math.round(gw - 2 * m)}x${Math.round(gh - 2 * m)}+${Math.round(gx + m)}+${Math.round(gy + m)})`);
+                ` glass ${Math.round(gw - 2 * m)}x${Math.round(gh - 2 * m)}+${Math.round(gx + m)}+${Math.round(gy + m)},` +
+                ` last state: ${this._lastState})`);
+            // Back in place for the next frame whatever was missed.
+            this._sync();
         }
     }
 
@@ -887,8 +907,9 @@ class DockGlass extends Clutter.Actor {
 
     destroy() {
         global.stage.disconnectObject(this);
-        for (let a = this._background; a && a !== Main.uiGroup; a = a.get_parent())
+        for (const a of this._chain)
             a.disconnectObject(this);
+        this._chain = [];
         this._background.disconnectObject(this);
         this._container.remove_style_class_name('xeeonos-glass');
         super.destroy();

@@ -351,6 +351,9 @@ grep -q 'XeeonOS ist auf dem neuesten Stand' /usr/share/locale/de/LC_MESSAGES/xe
 test -f /usr/share/xeeonos-settings/icons/xeeonos-up-to-date-symbolic.svg && echo SETTINGS-icon-up-to-date
 pkaction --action-id io.github.xeeonos.xctl --verbose 2>&1 | grep -q 'implicit active: *auth_admin_keep' && echo SETTINGS-xctl-action
 test -e /usr/bin/xeeonos-control-panel || echo SETTINGS-old-app-gone
+# Built without parental controls: with them, Settings > Applications shows
+# only an error page unless malcontent is installed (and it needs flatpak).
+grep -qa libmalcontent /usr/bin/gnome-control-center || echo SETTINGS-no-parental-controls
 runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
     systemctl --user is-active xeeonos-update-notify.path | sed s,^,NOTIFY-,
 notified=/home/test/.local/share/xeeonos/update-notified
@@ -534,6 +537,7 @@ TIMEOUT=2700 tools/boot-test.sh \
     --expect "SETTINGS-IT-translated" \
     --expect "SETTINGS-xctl-action" \
     --expect "SETTINGS-old-app-gone" \
+    --expect "SETTINGS-no-parental-controls" \
     --expect "SETTINGS-page-system-exit-0" \
     --expect "SETTINGS-page-dock-exit-0" \
     --expect "NOTIFY-active" \

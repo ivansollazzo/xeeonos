@@ -1,0 +1,44 @@
+diff --git a/shell/cc-panel.c b/shell/cc-panel.c
+index 2373111..284361a 100644
+--- a/shell/cc-panel.c
++++ b/shell/cc-panel.c
+@@ -105,6 +105,21 @@ cc_panel_buildable_init (GtkBuildableIface *iface)
+ 
+ /* GObject overrides */
+ 
++static gboolean
++panel_is_shown (AdwNavigationView *navigation, AdwNavigationPage *panel_page)
++{
++    g_autoptr (GListModel) stack = adw_navigation_view_get_navigation_stack (navigation);
++    guint n = g_list_model_get_n_items (stack);
++
++    for (guint i = 0; i < n; i++) {
++        g_autoptr (AdwNavigationPage) page = g_list_model_get_item (stack, i);
++
++        if (page == panel_page)
++            return TRUE;
++    }
++    return FALSE;
++}
++
+ static void
+ set_subpage (CcPanel *panel, const gchar *tag)
+ {
+@@ -128,6 +143,17 @@ set_subpage (CcPanel *panel, const gchar *tag)
+     }
+ 
+     adw_navigation_page_set_can_pop (page, !priv->single_page_mode);
++
++    /* XeeonOS: the panel is already shown (Settings opened again on it, from
++     * the command line or a notification): go to the page now, as the stack
++     * below is only read when the panel is first shown. */
++    if (panel_is_shown (navigation, ADW_NAVIGATION_PAGE (panel))) {
++        adw_navigation_view_pop_to_page (navigation, ADW_NAVIGATION_PAGE (panel));
++        if (page != ADW_NAVIGATION_PAGE (panel))
++            adw_navigation_view_push (navigation, page);
++        return;
++    }
++
+     g_ptr_array_add (priv->navigation_stack, page);
+ }
+ 

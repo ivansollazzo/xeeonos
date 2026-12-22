@@ -1,0 +1,28 @@
+#!/usr/bin/bash
+# Boot after "Erase everything" only (see the unit): systemd-repart has just
+# created the data partition again, and systemd-factory-reset-complete has
+# asked udev to announce every disk again, now outside factory reset mode.
+# Only then does udev create /dev/disk/by-designator/root-luks, which starts
+# systemd-cryptsetup@root, which opens the partition as
+# /dev/disk/by-designator/root, which the boot waits for (90 s, then
+# emergency mode).
+#
+# That announcement was lost twice in CI (Test recovery, 2026-12-18 and
+# 2026-12-22): no link, cryptsetup never started, emergency mode. So: wait for
+# the opened partition; when it is still missing after 10 s, print what udev
+# knows (for the log) and ask udev again, every 10 s, until the boot's own
+# 90 s run out. A normal boot never runs this (not a factory reset), and it
+# does not wait for udev to finish anything (no `udevadm settle`).
+ready() {
+    [ "$(systemctl show -P ActiveState 'dev-disk-by\x2ddesignator-root.device')" = active ]
+}
+for second in $(seq 1 85); do
+    ready && exit 0
+    if [ $((second % 10)) = 0 ]; then
+        [ "$second" = 10 ] && /usr/lib/xeeonos/initrd-diagnose
+        echo "XeeonOS: the erased data partition is not open yet; asking udev to announce the disks again."
+        udevadm trigger --action=change --subsystem-match=block
+    fi
+    sleep 1
+done
+exit 0

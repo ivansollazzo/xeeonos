@@ -4,12 +4,12 @@ The dock of XeeonOS (GNOME Shell extension `xeeonos-dock@xeeonos.github.io`,
 settings schema `org.gnome.shell.extensions.xeeonos-dock`).
 
 It is a fork of [Dash to Dock](https://github.com/micheleg/dash-to-dock)
-(the code Ubuntu Dock is also made from) by Michele Gallo and its
-contributors, GPL-2.0-or-later like the original (COPYING here; the
-original README is README.dash-to-dock.md). Copied once from commit
-4f3543407fa7a866cb933a114342832a17da6f91 (extensions.gnome.org version 111,
-GNOME 45 to 51); there is no sync with upstream: XeeonOS adapts it to each
-new GNOME itself.
+(the code Ubuntu Dock is also made from), GPL-2.0-or-later like the
+original (COPYING here; the original README is README.dash-to-dock.md).
+Copied once from commit 4f3543407fa7a866cb933a114342832a17da6f91
+(extensions.gnome.org version 111, GNOME 45 to 51); there is no sync with
+upstream: XeeonOS adapts it to each new GNOME itself, and copies a fix from
+Dash to Dock by hand when one is useful.
 
 What XeeonOS changed:
 
@@ -21,11 +21,35 @@ What XeeonOS changed:
   menu of the app grid button opens it ("Dock Settings…");
 - the XeeonOS defaults are the defaults of the schema: bottom, hides when a
   window touches it, 48 px icons, no trash or disks, app grid button at the
-  end, unread counts on the icons, its own theme, straight to the desktop
-  after login, click = focus, minimize or show the window previews;
+  end, unread counts on the icons, straight to the desktop after login;
 - a new setting `running-indicators` (the dots under running apps, on by
-  default).
+  default);
+- what XeeonOS never uses is removed, with its settings: Dash to Dock's
+  built-in theme is always on (its `dashtodock` class and the
+  `dashtodockContainer` name are what XeeonOS Shell's glass styles) and
+  draws only the dots, no other indicator style, backlit or glossy icons;
+  no custom colours, opacity or transparency modes (the background is
+  XeeonOS Shell's glass); fixed click actions (click = focus, minimize or
+  show the window previews, shift + click = minimize, middle click = new
+  window), no app spread; only the floating dock (no panel mode, shrunk
+  theme or straight corners);
+- translations only for the languages of XeeonOS (it, de, fr, es, pt_BR).
+
+Kept on purpose although off by default: the trash and the drives in the
+dock (`locations.js`, `fileManager1API.js`) and the space kept free for
+desktop icons (`desktopIconsIntegration.js`), used with the desktop icons;
+the unread counts and progress bars (`launcherAPI.js`,
+`notificationsMonitor.js`); Super+1…9 for the apps of the dock.
 
 `install.sh` builds it (stylesheet, translations) and installs it into the
 image, called by `desktop/build.sh`. The look around it (the glass behind
 it) is XeeonOS Shell's (`desktop/shell`).
+
+## Credits
+
+XeeonOS Dock is Dash to Dock by Michele Gaio (micheleg), Marco Trevisan
+and all the other Dash to Dock contributors
+(<https://github.com/micheleg/dash-to-dock/graphs/contributors>), with
+the translators of its translations. Dash to Dock is itself based on the
+dash of GNOME Shell. The copyright of their code stays theirs; XeeonOS's
+changes are under the same licence, GPL-2.0-or-later.

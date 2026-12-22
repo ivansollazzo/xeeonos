@@ -61,3 +61,12 @@ need changes.
 `po/update.sh`, then translate the new entries of each `.po`
 ([docs/translations.md](../../docs/translations.md)). The titles and
 descriptions of the system extensions are listed in `po/extensions.txt`.
+
+## Credits
+
+GNOME Settings (gnome-control-center) is the work of the GNOME project and
+its contributors (<https://gitlab.gnome.org/GNOME/gnome-control-center>),
+GPL-2.0-or-later; the build recipe is Arch Linux's package. XeeonOS only
+adds its pages and the small patches above, under GPL-3.0-or-later (which
+the combined program is then distributed under). The copyright of GNOME's
+code stays its authors'.

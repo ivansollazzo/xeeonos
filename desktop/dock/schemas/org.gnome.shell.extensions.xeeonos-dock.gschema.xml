@@ -1,19 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist gettext-domain="gnome-shell-extensions">
-  <enum id='org.gnome.shell.extensions.xeeonos-dock.clickAction'>
-    <value value='0' nick='skip'/>
-    <value value='1' nick='minimize'/>
-    <value value='2' nick='launch'/>
-    <value value='3' nick='cycle-windows'/>
-    <value value='4' nick='minimize-or-overview'/>
-    <value value='5' nick='previews'/>
-    <value value='6' nick='minimize-or-previews'/>
-    <value value='7' nick='focus-or-previews'/>
-    <value value='8' nick='focus-or-appspread'/>
-    <value value='9' nick='focus-minimize-or-previews'/>
-    <value value='10' nick='focus-minimize-or-appspread'/>
-    <value value='11' nick='quit'/>
-  </enum>
   <enum id='org.gnome.shell.extensions.xeeonos-dock.scrollAction'>
     <value value='0' nick='do-nothing'/>
     <value value='1' nick='cycle-windows'/>
@@ -32,23 +18,6 @@
     <value value='1' nick='FOCUS_APPLICATION_WINDOWS'/>
     <value value='2' nick='MAXIMIZED_WINDOWS'/>
     <value value='3' nick='ALWAYS_ON_TOP'/>
-  </enum>
-  <enum id='org.gnome.shell.extensions.xeeonos-dock.transparency-mode'>
-    <value value='0' nick='DEFAULT'/>
-    <value value='1' nick='FIXED'/>
-    <value value='3' nick='DYNAMIC'/>
-  </enum>
-    <enum id='org.gnome.shell.extensions.xeeonos-dock.running-indicator-style'>
-    <value value='0' nick='DEFAULT'/>
-    <value value='1' nick='DOTS'/>
-    <value value='2' nick='SQUARES'/>
-    <value value='3' nick='DASHES'/>
-    <value value='4' nick='SEGMENTED'/>
-    <value value='5' nick='SOLID'/>
-    <value value='6' nick='CILIORA'/>
-    <value value='7' nick='METRO'/>
-    <value value='8' nick='BINARY'/>
-    <value value='9' nick='DOT'/>
   </enum>
   <schema path="/org/gnome/shell/extensions/xeeonos-dock/" id="org.gnome.shell.extensions.xeeonos-dock">
     <key name="dock-position" enum="org.gnome.shell.extensions.xeeonos-dock.position">
@@ -75,51 +44,6 @@
       <default>true</default>
       <summary>Do not show overview on startup</summary>
       <description>Whether to show or not the overview during startup animation.</description>
-    </key>
-    <key type="b" name="custom-background-color">
-      <default>false</default>
-      <summary>Set a custom dash background background color</summary>
-      <description>Sets the color for the dash background.</description>
-    </key>
-    <key type="s" name="background-color">
-      <default>"#ffffff"</default>
-      <summary>Dash background color.</summary>
-      <description>Customize the background color of the dash.</description>
-    </key>
-    <key name="transparency-mode" enum="org.gnome.shell.extensions.xeeonos-dock.transparency-mode">
-      <default>'DEFAULT'</default>
-      <summary>Transparency mode for the dock</summary>
-      <description>FIXED: constant transparency. DYNAMIC: dock takes the opaque style only when windows are close to it.</description>
-    </key>
-    <key name="running-indicator-style" enum="org.gnome.shell.extensions.xeeonos-dock.running-indicator-style">
-      <default>'DEFAULT'</default>
-      <summary>...</summary>
-      <description>DEFAULT: .... DOTS: ....</description>
-    </key>
-    <key type="b" name="running-indicator-dominant-color">
-      <default>false</default>
-      <summary>Use application icon dominant color for the indicator color</summary>
-      <description></description>
-    </key>
-    <key type="b" name="customize-alphas">
-      <default>false</default>
-      <summary>Manually set the min and max opacity</summary>
-      <description>For the dynamic mode, the min/max opacity values will be given by 'min-alpha' and 'max-alpha'.</description>
-    </key>
-    <key type="d" name="min-alpha">
-      <default>0.2</default>
-      <summary>Opacity of the dash background when free-floating</summary>
-      <description>Sets the opacity of the dash background when no windows are close.</description>
-    </key>
-    <key type="d" name="max-alpha">
-      <default>0.8</default>
-      <summary>Opacity of the dash background when windows are close.</summary>
-      <description>Sets the opacity of the dash background when windows are close.</description>
-    </key>
-    <key type="d" name="background-opacity">
-      <default>0.8</default>
-      <summary>Opacity of the dash background</summary>
-      <description>Sets the opacity of the dash background  when in autohide mode.</description>
     </key>
     <key type="b" name="manualhide">
       <default>false</default>
@@ -166,11 +90,6 @@
       <summary>Dock always visible</summary>
       <description>Dock is always visible</description>
     </key>
-    <key type="b" name="scroll-switch-workspace">
-      <default>true</default>
-      <summary>Switch workspace by scrolling over the dock</summary>
-      <description>Add the possibility to switch workspace by mouse scrolling over the dock.</description>
-    </key>
     <key type="i" name="dash-max-icon-size">
       <default>48</default>
       <summary>Maximum dash icon size</summary>
@@ -185,36 +104,6 @@
       <default>false</default>
       <summary>Fixed icon size</summary>
       <description>Keep the icon size fixed by scrolling the dock.</description>
-    </key>
-    <key type="b" name="apply-custom-theme">
-      <default>true</default>
-      <summary>Apply custom theme</summary>
-      <description>Apply customization to the dash appearance</description>
-    </key>
-    <key type="b" name="custom-theme-shrink">
-      <default>false</default>
-      <summary>TODO</summary>
-      <description>TODO</description>
-    </key>
-    <key type="b" name="custom-theme-customize-running-dots">
-      <default>false</default>
-      <summary>Customize the style of the running application indicators.</summary>
-      <description>Customize the style of the running application indicators.</description>
-    </key>
-    <key type="s" name="custom-theme-running-dots-color">
-      <default>"#ffffff"</default>
-      <summary>Running application indicators color</summary>
-      <description>Customize the color of the running application indicators.</description>
-    </key>
-    <key type="s" name="custom-theme-running-dots-border-color">
-      <default>"#ffffff"</default>
-      <summary>Running application indicators border color.</summary>
-      <description>Customize the border color of the running application indicators.</description>
-    </key>
-    <key type="i" name="custom-theme-running-dots-border-width">
-      <default>0</default>
-      <summary>Running application indicators border width.</summary>
-      <description>Customize the border width of the running application indicators.</description>
     </key>
     <key type="b" name="running-indicators">
       <default>true</default>
@@ -301,26 +190,9 @@
       <summary>Show application button on the left</summary>
       <description>Show application button on the left of the dash</description>
     </key>
-    <key type="b" name="show-apps-always-in-the-edge">
-      <default>true</default>
-      <summary>Show application button on the edge when using centered panel mode</summary>
-    </key>
-    <key type="b" name="bolt-support">
-      <default>true</default>
-      <summary>Basic compatibility with bolt extensions</summary>
-      <description>Make the extension work properly when bolt extensions is enabled</description>
-    </key>
     <key type="d" name="height-fraction">
       <default>0.90</default>
       <summary>Dock max height/width (fraction of available space)</summary>
-    </key>
-    <key type="b" name="extend-height">
-      <default>false</default>
-      <summary>Extend the dock container to all the available height/width</summary>
-    </key>
-    <key type="b" name="always-center-icons">
-      <default>false</default>
-      <summary>Center icons when dock container is extended to all the available size</summary>
     </key>
     <key type="i" name="preferred-monitor">
       <default>-2</default>
@@ -337,38 +209,10 @@
       <summary>Enable multi-monitor docks</summary>
       <description>Show a dock on every monitor</description>
     </key>
-    <key type="b" name="minimize-shift">
-      <default>true</default>
-      <summary>Minimize on shift+click</summary>
-    </key>
-    <key type="b" name="activate-single-window">
-      <default>true</default>
-      <summary>Activate only one window</summary>
-    </key>
-    <key name="click-action" enum="org.gnome.shell.extensions.xeeonos-dock.clickAction">
-      <default>'focus-minimize-or-previews'</default>
-      <summary>Action when clicking on a running app</summary>
-      <description>Set the action that is executed when clicking on the icon of a running application</description>
-    </key>
     <key name="scroll-action" enum="org.gnome.shell.extensions.xeeonos-dock.scrollAction">
       <default>'do-nothing'</default>
       <summary>Action when scrolling app</summary>
       <description>Set the action that is executed when scrolling on the application icon</description>
-    </key>
-    <key name="shift-click-action" enum="org.gnome.shell.extensions.xeeonos-dock.clickAction">
-      <default>'minimize'</default>
-      <summary>Action when shift+clicking on a running app</summary>
-      <description>Set the action that is executed when shift+clicking on the icon of a running application</description>
-    </key>
-    <key name="middle-click-action" enum="org.gnome.shell.extensions.xeeonos-dock.clickAction">
-      <default>'launch'</default>
-      <summary>Action when clicking on a running app</summary>
-      <description>Set the action that is executed when middle-clicking on the icon of a running application</description>
-    </key>
-    <key name="shift-middle-click-action" enum="org.gnome.shell.extensions.xeeonos-dock.clickAction">
-      <default>'launch'</default>
-      <summary>Action when clicking on a running app</summary>
-      <description>Set the action that is executed when shift+middle-clicking on the icon of a running application</description>
     </key>
     <key type="b" name="hot-keys">
       <default>true</default>
@@ -379,11 +223,6 @@
       <default>true</default>
       <summary>Show the dock when using the hotkeys</summary>
       <description>The dock will be quickly shown so that the number-overlay is visible and app activation is easier</description>
-    </key>
-    <key type="s" name="shortcut-text">
-      <default>"&lt;Super&gt;q"</default>
-      <summary>Keybinding to show the dock and the number overlay.</summary>
-      <description>Behavior depends on hotkeys-show-dock and hotkeys-overlay.</description>
     </key>
     <key type="as" name="shortcut">
       <default><![CDATA[['<Super>q']]]></default>
@@ -609,21 +448,6 @@
       <description>
         Keybinding to either show or launch the 10th application in the dash.
       </description>
-    </key>
-    <key name="force-straight-corner" type="b">
-      <default>false</default>
-      <summary>Force straight corners in dash</summary>
-      <description>Make the borders in the dash non rounded</description>
-    </key>
-    <key name="unity-backlit-items" type="b">
-      <default>false</default>
-      <summary>Enable unity7 like glossy backlit items</summary>
-      <description>Emulate the unity7 backlit glossy items behaviour</description>
-    </key>
-    <key name="apply-glossy-effect" type="b">
-      <default>true</default>
-      <summary>Enable glossy effect</summary>
-      <description>Toggle the glossy effect of the unity7 backlit feature.</description>
     </key>
     <key name="hide-tooltip" type="b">
       <default>false</default>

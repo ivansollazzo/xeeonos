@@ -1,5 +1,5 @@
 diff --git a/panels/system/cc-system-panel.c b/panels/system/cc-system-panel.c
-index 81f77f7..55a7f06 100644
+index 81f77f7..04648fc 100644
 --- a/panels/system/cc-system-panel.c
 +++ b/panels/system/cc-system-panel.c
 @@ -35,6 +35,10 @@
@@ -13,7 +13,27 @@ index 81f77f7..55a7f06 100644
  struct _CcSystemPanel {
      CcPanel parent_instance;
  
-@@ -169,4 +173,6 @@ cc_system_panel_init (CcSystemPanel *self)
+@@ -86,7 +90,8 @@ gpk_update_viewer_exists (void)
+     return path != NULL;
+ }
+ 
+-static gboolean
++/* XeeonOS: not used, the group below is always hidden. */
++static G_GNUC_UNUSED gboolean
+ show_software_updates_group (CcSystemPanel *self)
+ {
+     return (gnome_software_exists () && gnome_software_allows_updates ()) || gpk_update_viewer_exists ();
+@@ -162,11 +167,15 @@ cc_system_panel_init (CcSystemPanel *self)
+     /* Hide the remote-desktop page if the g-r-d service is either "masked", "static", or "not-found". */
+     gtk_widget_set_visible (GTK_WIDGET (self->remote_desktop_row),
+                             service_state == CC_SERVICE_STATE_ENABLED || service_state == CC_SERVICE_STATE_DISABLED);
+-    gtk_widget_set_visible (GTK_WIDGET (self->software_updates_group), show_software_updates_group (self));
++    /* XeeonOS: system updates are our Updates page, and app updates stay in
++     * Software's own Updates tab: no row that opens Software from here. */
++    gtk_widget_set_visible (GTK_WIDGET (self->software_updates_group), FALSE);
+ 
+     cc_panel_add_static_subpage (CC_PANEL (self), "about", CC_TYPE_ABOUT_PAGE);
+     cc_panel_add_static_subpage (CC_PANEL (self), "datetime", CC_TYPE_DATE_TIME_PAGE);
      cc_panel_add_static_subpage (CC_PANEL (self), "region", CC_TYPE_REGION_PAGE);
      cc_panel_add_static_subpage (CC_PANEL (self), "remote-desktop", CC_TYPE_REMOTE_DESKTOP_PAGE);
      cc_panel_add_static_subpage (CC_PANEL (self), "users", CC_TYPE_USERS_PAGE);

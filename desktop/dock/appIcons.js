@@ -50,19 +50,14 @@ const Labels = Object.freeze({
     URGENT_WINDOWS: Symbol('urgent-windows'),
 });
 
+// XeeonOS: the click actions are fixed (Dash to Dock's other actions and
+// their settings are gone): click = focus, minimize or show the window
+// previews; shift + click = minimize; middle click = new window.
 const clickAction = Object.freeze({
     SKIP: 0,
     MINIMIZE: 1,
     LAUNCH: 2,
-    CYCLE_WINDOWS: 3,
-    MINIMIZE_OR_OVERVIEW: 4,
-    PREVIEWS: 5,
-    MINIMIZE_OR_PREVIEWS: 6,
-    FOCUS_OR_PREVIEWS: 7,
-    FOCUS_OR_APP_SPREAD: 8,
     FOCUS_MINIMIZE_OR_PREVIEWS: 9,
-    FOCUS_MINIMIZE_OR_APP_SPREAD: 10,
-    QUIT: 11,
 });
 
 const scrollAction = Object.freeze({
@@ -545,44 +540,23 @@ export const DockAbstractAppIcon = GObject.registerClass({
         // We check what type of click we have and if the modifier SHIFT is
         // being used. We then define what buttonAction should be for this
         // event.
-        let buttonAction = 0;
-        const {settings} = Docking.DockManager;
+        let buttonAction = clickAction.SKIP;
         if (button && button === 2) {
-            if (modifiers & Clutter.ModifierType.SHIFT_MASK)
-                buttonAction = settings.shiftMiddleClickAction;
-            else
-                buttonAction = settings.middleClickAction;
+            buttonAction = clickAction.LAUNCH;
         } else if (button && button === 1) {
             if (modifiers & Clutter.ModifierType.SHIFT_MASK)
-                buttonAction = settings.shiftClickAction;
+                buttonAction = clickAction.MINIMIZE;
             else
-                buttonAction = settings.clickAction;
-        }
-
-        switch (buttonAction) {
-        case clickAction.FOCUS_OR_APP_SPREAD:
-            if (!Docking.DockManager.getDefault().appSpread.supported)
-                buttonAction = clickAction.FOCUS_OR_PREVIEWS;
-            break;
-
-        case clickAction.FOCUS_MINIMIZE_OR_APP_SPREAD:
-            if (!Docking.DockManager.getDefault().appSpread.supported)
                 buttonAction = clickAction.FOCUS_MINIMIZE_OR_PREVIEWS;
-            break;
         }
 
         // We check if the app is running, and that the # of windows is > 0 in
         // case we use workspace isolation.
         const windows = this.getInterestingWindows();
 
-        // Some action modes (e.g. MINIMIZE_OR_OVERVIEW) require overview to remain open
-        // This variable keeps track of this
-        let shouldHideOverview = true;
-
         // We customize the action only when the application is already running
         if (this.running) {
             const hasUrgentWindows = !!this._urgentWindows.size;
-            const singleOrUrgentWindows = windows.length === 1 || hasUrgentWindows;
             switch (buttonAction) {
             case clickAction.MINIMIZE:
                 // In overview just activate the app, unless the action is explicitly
@@ -605,55 +579,6 @@ export const DockAbstractAppIcon = GObject.registerClass({
                 }
                 break;
 
-            case clickAction.MINIMIZE_OR_OVERVIEW:
-                // When a single window is present, toggle minimization
-                // If only one windows is present toggle minimization, but
-                // only when triggered with the simple click action
-                // (no modifiers, no middle click).
-                if (singleOrUrgentWindows && !modifiers && button === 1) {
-                    const [w] = windows;
-                    if (this.focused) {
-                        if (buttonAction !== clickAction.FOCUS_OR_APP_SPREAD) {
-                            // Window is raised, minimize it
-                            this._minimizeWindow(w);
-                        }
-                    } else {
-                        // Window is minimized, raise it
-                        Main.activateWindow(w);
-                    }
-                    // Launch overview when multiple windows are present
-                    // TODO: only show current app windows when gnome shell API will allow it
-                } else {
-                    shouldHideOverview = false;
-                    Main.overview.toggle();
-                }
-                break;
-
-            case clickAction.CYCLE_WINDOWS:
-                if (!Main.overview.visible) {
-                    if (this.focused && !hasUrgentWindows) {
-                        this._cycleThroughWindows();
-                    } else {
-                        // Activate the first window
-                        const [w] = windows;
-                        Main.activateWindow(w);
-                    }
-                } else {
-                    this.app.activate();
-                }
-                break;
-
-            case clickAction.FOCUS_OR_PREVIEWS:
-                if (this.focused && !hasUrgentWindows &&
-                    (windows.length > 1 || modifiers || button !== 1)) {
-                    this._windowPreviews();
-                } else {
-                    // Activate the first window
-                    const [w] = windows;
-                    Main.activateWindow(w);
-                }
-                break;
-
             case clickAction.FOCUS_MINIMIZE_OR_PREVIEWS:
                 if (this.focused && !hasUrgentWindows) {
                     if (windows.length > 1 || modifiers || button !== 1)
@@ -671,74 +596,6 @@ export const DockAbstractAppIcon = GObject.registerClass({
                 this.launchNewWindow();
                 break;
 
-            case clickAction.PREVIEWS:
-                if (!Main.overview.visible) {
-                    // If only one windows is present just switch to it,
-                    // but only when triggered with the simple click action
-                    // (no modifiers, no middle click).
-                    if (singleOrUrgentWindows && !modifiers && button === 1) {
-                        const [w] = windows;
-                        Main.activateWindow(w);
-                    } else {
-                        this._windowPreviews();
-                    }
-                } else {
-                    this.app.activate();
-                }
-                break;
-
-            case clickAction.MINIMIZE_OR_PREVIEWS:
-                // When a single window is present, toggle minimization
-                // If only one windows is present toggle minimization, but only
-                // when triggered with the standard click action (no modifiers,
-                // no middle click).
-                if (!Main.overview.visible) {
-                    if (singleOrUrgentWindows && !modifiers && button === 1) {
-                        const [w] = windows;
-                        if (this.focused) {
-                            // Window is raised, minimize it
-                            this._minimizeWindow(w);
-                        } else {
-                            // Window is minimized, raise it
-                            Main.activateWindow(w);
-                        }
-                    } else {
-                        // Launch previews when multiple windows are present
-                        this._windowPreviews();
-                    }
-                } else {
-                    this.app.activate();
-                }
-                break;
-
-            case clickAction.FOCUS_OR_APP_SPREAD:
-                if (this.focused && !singleOrUrgentWindows && !modifiers && button === 1) {
-                    shouldHideOverview = false;
-                    this._doubleClickGesture?.cancel();
-                    Docking.DockManager.getDefault().appSpread.toggle(this.app);
-                } else {
-                    // Activate the first window
-                    Main.activateWindow(windows[0]);
-                }
-                break;
-
-            case clickAction.FOCUS_MINIMIZE_OR_APP_SPREAD:
-                if (this.focused && !singleOrUrgentWindows && !modifiers && button === 1) {
-                    shouldHideOverview = false;
-                    this._doubleClickGesture?.cancel();
-                    Docking.DockManager.getDefault().appSpread.toggle(this.app);
-                } else if (!this.focused) {
-                    // Activate the first window
-                    Main.activateWindow(windows[0]);
-                } else {
-                    this._minimizeWindow();
-                }
-                break;
-
-            case clickAction.QUIT:
-                this.closeAllWindows();
-                break;
-
             case clickAction.SKIP:
                 Main.activateWindow(windows[0]);
                 break;
@@ -747,9 +604,7 @@ export const DockAbstractAppIcon = GObject.registerClass({
             this.launchNewWindow();
         }
 
-        // Hide overview except when action mode requires it
-        if (shouldHideOverview)
-            Main.overview.hide();
+        Main.overview.hide();
     }
 
     shouldShowTooltip() {

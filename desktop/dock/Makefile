@@ -7,7 +7,6 @@ BASE_MODULES = extension.js \
                $(NULL)
 
 EXTRA_MODULES = \
-                appSpread.js \
                 dash.js \
                 docking.js \
                 appIcons.js \

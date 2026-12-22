@@ -29,7 +29,6 @@ import {
 
 import {
     AppIconsDecorator,
-    AppSpread,
     DockDash,
     DesktopIconsIntegration,
     FileManager1API,
@@ -1895,7 +1894,6 @@ export class DockManager {
         this._oldDash = Main.overview.isDummy ? null : Main.overview.dash;
         this._signalsHandler.add(this._oldDash, 'destroy', () => (this._oldDash = null));
         this._discreteGpuAvailable = AppDisplay.discreteGpuAvailable;
-        this._appSpread = new AppSpread.AppSpread();
         this._notificationsMonitor = new NotificationsMonitor.NotificationsMonitor();
         this._windowTracker = Shell.WindowTracker.get_default();
 
@@ -2028,10 +2026,6 @@ export class DockManager {
 
     get discreteGpuAvailable() {
         return AppDisplay.discreteGpuAvailable || this._discreteGpuAvailable;
-    }
-
-    get appSpread() {
-        return this._appSpread;
     }
 
     get notificationsMonitor() {
@@ -2889,7 +2883,6 @@ export class DockManager {
             this._fm1Client.destroy();
             this._fm1Client = null;
         }
-        this._appSpread.destroy();
         this._trash?.destroy();
         this._trash = null;
         Locations.unWrapFileManagerApp();

@@ -29,6 +29,10 @@ if [ ! -f "$work/done" ]; then
     mkdir -p "$work/src"
     git -c advice.detachedHead=false clone -q --depth 1 --branch "$version" \
         "https://gitlab.archlinux.org/archlinux/packaging/packages/$pkg.git" "$work/recipe"
+    # Without parental controls (malcontent): built with them, Settings >
+    # Applications shows only an error page unless the malcontent package
+    # is installed, and that package needs flatpak, an extension here.
+    sed -i 's/-D malcontent=true/-D malcontent=false/' "$work/recipe/PKGBUILD"
     (
         set +u
         srcdir=$work/src

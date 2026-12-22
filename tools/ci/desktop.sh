@@ -96,7 +96,7 @@ test "$(sha256sum < /home/test/.config/gtk-4.0/xeeonos.css)" = "$(sha256sum < /u
     echo GTKCSS-copied
 grep -q '^@import url("xeeonos.css");' /home/test/.config/gtk-4.0/gtk.css && echo GTKCSS-imported
 test -s /home/test/.local/share/org.gnome.Ptyxis/palettes/xeeonos.palette && echo PALETTE-copied
-grep -q '^filesystems=xdg-config/gtk-4.0:ro;' /var/lib/flatpak/overrides/global && echo FLATPAK-override
+grep -Eq '^filesystems=(.*;)?xdg-config/gtk-4.0:ro;' /var/lib/flatpak/overrides/global && echo FLATPAK-override
 grep -aq xeeonos-x-dark-blur /usr/share/gnome-shell/gnome-shell-theme.gresource && echo GDM-THEME-xeeonos
 test -x /usr/bin/ptyxis && echo TERMINAL-ptyxis
 # For the log: what the shell said about the extensions, and the palette
@@ -111,7 +111,8 @@ as_test gsettings get org.gnome.Ptyxis interface-style | sed s,^,PTYXIS-STYLE-,
 echo SHOW-DESKTOP
 sleep 30
 session_vars=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user show-environment \
-    | grep -E '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|XDG_DATA_DIRS)=')
+    | grep -E '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|XDG_DATA_DIRS|GIO_EXTRA_MODULES)=')
+# (GIO_EXTRA_MODULES: the glass module, as in apps that GNOME starts.)
 # Settings refuses to start outside GNOME, and the user manager does not carry this.
 session_vars="$session_vars XDG_CURRENT_DESKTOP=GNOME"
 runuser -u test -- env $session_vars ptyxis --maximize -- sh -c 'xctl status; sleep 400' >/tmp/ptyxis.log 2>&1 &

@@ -28,11 +28,6 @@ EXTRA_MODULES = \
                 desktopIconsIntegration.js \
                 $(NULL)
 
-EXTRA_MEDIA = glossy.svg \
-              highlight_stacked_bg.svg \
-              highlight_stacked_bg_h.svg \
-              $(NULL)
-
 MSGSRC = $(wildcard po/*.po)
 ifeq ($(strip $(DESTDIR)),)
 	INSTALLTYPE = local
@@ -124,8 +119,6 @@ _build: all
 	cp $(BASE_MODULES) $(EXTRA_MODULES) _build
 	cp -a dependencies _build
 	cp stylesheet.css _build
-	mkdir -p _build/media
-	cd media ; cp $(EXTRA_MEDIA) ../_build/media/
 	mkdir -p _build/schemas
 	cp schemas/*.gschema.xml _build/schemas/
 	mkdir -p _build/locale

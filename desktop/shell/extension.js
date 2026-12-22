@@ -744,7 +744,15 @@ class DockGlass extends Clutter.Actor {
         this._background.connectObject('destroy', () => this.destroy(), this);
         // Checked after every frame drawn: the glass and the dock in the
         // same place (journal lines for CI, the first few only).
-        global.stage.connectObject('after-paint', () => this._check(), this);
+        // And placed again right before every frame is drawn, after the
+        // shell has laid it out: a dock turned back on behind a window
+        // slid out of the screen in a layout that told the glass nothing,
+        // and the glass was drawn where the dock had been for one frame
+        // (#115 CI).
+        global.stage.connectObject(
+            'before-paint', () => this._sync(),
+            'after-paint', () => this._check(),
+            this);
         this._sync();
         console.log('XeeonOS Shell: dock glass on');
     }

@@ -91,7 +91,8 @@ xeeonos_system_panel_extend (CcPanel *panel, GtkWidget *about_row)
     summary = xe_update_summary ();
     rows->updates_row = xe_link_row (XE_("_Updates"), summary, "software-update-available-symbolic", "xeeonos-updates");
     dot = xeeonos_update_dot_new ();
-    adw_action_row_add_suffix (ADW_ACTION_ROW (rows->updates_row), dot);
+    /* Before the arrow, as GNOME places indicators. */
+    xe_row_add_suffix_first (ADW_ACTION_ROW (rows->updates_row), dot);
     adw_preferences_group_add (top, rows->updates_row);
     rows->extensions_row = xe_link_row (XE_("_Extensions"), XE_("Software added on top of the system"),
                                         "application-x-addon-symbolic", "xeeonos-extensions");
@@ -172,6 +173,22 @@ privacy_refresh (GtkWidget *panel)
     xe_state (privacy_state, g_object_ref (panel));
 }
 
+static AdwPreferencesGroup *
+first_group (GtkWidget *w)
+{
+    for (GtkWidget *child = gtk_widget_get_first_child (w); child != NULL;
+         child = gtk_widget_get_next_sibling (child)) {
+        AdwPreferencesGroup *found;
+
+        if (ADW_IS_PREFERENCES_GROUP (child) && gtk_widget_get_visible (child))
+            return ADW_PREFERENCES_GROUP (child);
+        found = first_group (child);
+        if (found != NULL)
+            return found;
+    }
+    return NULL;
+}
+
 void
 xeeonos_privacy_panel_extend (CcPanel *panel)
 {
@@ -187,16 +204,19 @@ xeeonos_privacy_panel_extend (CcPanel *panel)
     cc_panel_add_subpage (panel, "xeeonos-encryption", xe_encryption_page_new ());
     cc_panel_add_subpage (panel, "xeeonos-firewall", xe_firewall_page_new ());
 
-    group = ADW_PREFERENCES_GROUP (adw_preferences_group_new ());
-    adw_preferences_group_set_title (group, XE_("XeeonOS"));
+    /* In GNOME's first group, System (Screen Lock, Location...): groups are
+     * named by what they hold, not by who added it. */
+    group = first_group (GTK_WIDGET (prefs));
+    if (group == NULL) {
+        group = ADW_PREFERENCES_GROUP (adw_preferences_group_new ());
+        adw_preferences_page_add (prefs, group);
+    }
     row = xe_link_row (XE_("Disk _Encryption"), NULL, "xeeonos-encryption-symbolic", "xeeonos-encryption");
     g_object_set_data (G_OBJECT (panel), "xe-encryption-row", row);
     adw_preferences_group_add (group, row);
     row = xe_link_row (XE_("_Firewall"), NULL, "xeeonos-firewall-symbolic", "xeeonos-firewall");
     g_object_set_data (G_OBJECT (panel), "xe-firewall-row", row);
     adw_preferences_group_add (group, row);
-    /* After the first group (System). */
-    adw_preferences_page_insert (prefs, group, 1);
 
     g_signal_connect (panel, "map", G_CALLBACK (privacy_refresh), NULL);
 }
@@ -282,6 +302,15 @@ collect_prefs (GtkWidget *w, GPtrArray *found)
     }
 }
 
+static void
+hibernation_to_end (GtkWidget *page, AdwPreferencesGroup *group)
+{
+    g_object_ref (group);
+    adw_preferences_page_remove (ADW_PREFERENCES_PAGE (page), group);
+    adw_preferences_page_add (ADW_PREFERENCES_PAGE (page), group);
+    g_object_unref (group);
+}
+
 void
 xeeonos_power_panel_extend (CcPanel *panel)
 {
@@ -321,6 +350,10 @@ xeeonos_power_panel_extend (CcPanel *panel)
      * without a battery, where GNOME moves the "Power Saving" groups into
      * it; with a battery it holds the battery and the power mode. */
     adw_preferences_page_add (ADW_PREFERENCES_PAGE (g_ptr_array_index (pages, 0)), group);
+    /* GNOME moves its groups in after this (once it knows about the
+     * battery): put Hibernation back at the end, after them, each time the
+     * page shows. */
+    g_signal_connect_object (g_ptr_array_index (pages, 0), "map", G_CALLBACK (hibernation_to_end), group, 0);
 }
 
 /* ---- About ---- */
@@ -443,6 +476,23 @@ about_refresh (GtkWidget *page)
     xe_run (argv, NULL, about_sealed, g_object_ref (rows->sealed));
 }
 
+static AdwPreferencesGroup *
+group_titled (GtkWidget *w, const char *title)
+{
+    for (GtkWidget *child = gtk_widget_get_first_child (w); child != NULL;
+         child = gtk_widget_get_next_sibling (child)) {
+        AdwPreferencesGroup *found;
+
+        if (ADW_IS_PREFERENCES_GROUP (child) &&
+            g_strcmp0 (adw_preferences_group_get_title (ADW_PREFERENCES_GROUP (child)), title) == 0)
+            return ADW_PREFERENCES_GROUP (child);
+        found = group_titled (child, title);
+        if (found != NULL)
+            return found;
+    }
+    return NULL;
+}
+
 void
 xeeonos_about_page_extend (AdwNavigationPage *page)
 {
@@ -458,8 +508,14 @@ xeeonos_about_page_extend (AdwNavigationPage *page)
     }
     rows = g_new0 (AboutRows, 1);
     g_object_set_data_full (G_OBJECT (page), "xe-about", rows, g_free);
-    group = ADW_PREFERENCES_GROUP (adw_preferences_group_new ());
-    adw_preferences_group_set_title (group, "XeeonOS");
+    /* In GNOME's Software Information, after the system's name and build:
+     * the same kind of facts, so the same group. */
+    group = group_titled (GTK_WIDGET (prefs), _("Software Information"));
+    if (group == NULL) {
+        group = ADW_PREFERENCES_GROUP (adw_preferences_group_new ());
+        adw_preferences_group_set_title (group, "XeeonOS");
+        adw_preferences_page_add (prefs, group);
+    }
 
     rows->channel = xe_row (XE_("Update Channel"), "…", NULL);
     gtk_widget_add_css_class (rows->channel, "property");
@@ -487,7 +543,6 @@ xeeonos_about_page_extend (AdwNavigationPage *page)
     g_signal_connect (rows->packages, "activated", G_CALLBACK (packages_show), NULL);
     adw_preferences_group_add (group, rows->packages);
 
-    adw_preferences_page_add (prefs, group);
     g_signal_connect (page, "map", G_CALLBACK (about_refresh), NULL);
 }
 

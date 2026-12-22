@@ -69,9 +69,10 @@ void                  xe_alert       (GtkWidget *any, const char *heading, const
 GtkWidget            *xe_link_row    (const char *title, const char *subtitle, const char *icon, const char *tag);
 /* A row with an icon box in front, like GNOME's. */
 GtkWidget            *xe_row         (const char *title, const char *subtitle, const char *icon);
-/* The big icon + title + text at the top of a page. */
-AdwPreferencesGroup  *xe_header      (const char *icon, const char *title, const char *text);
 AdwPreferencesPage   *xe_find_prefs  (GtkWidget *root);
+/* A suffix in front of the others (before the arrow), as GNOME places
+ * indicators. */
+void                  xe_row_add_suffix_first (AdwActionRow *row, GtkWidget *widget);
 void                  xe_clear_group (AdwPreferencesGroup *group);
 /* Ask before something that cannot be undone; then calls `yes`. */
 void                  xe_confirm     (GtkWidget *any, const char *heading, const char *body,
@@ -97,6 +98,12 @@ gboolean      xe_update_wants_attention (void);
 GtkWidget    *xeeonos_update_dot_new    (void);
 /* "XeeonOS is up to date" / "XeeonOS 27.1.1 is ready" for the row. */
 char         *xe_update_summary         (void);
+/* What the main button of the Updates page does now, for a new version of
+ * XeeonOS: nothing, Install or Restart Now (the Overview shows it too). */
+typedef enum { XE_UPDATE_NONE, XE_UPDATE_INSTALL, XE_UPDATE_RESTART } XeUpdateAction;
+XeUpdateAction xe_update_action         (void);
+/* Starts installing the new version, as Install on the Updates page. */
+void          xe_update_install         (XeUnitDone done, gpointer data);
 
 /* ---- pages ---- */
 
@@ -119,6 +126,9 @@ void xeeonos_about_page_extend    (AdwNavigationPage *page);
 /* Secure Shell: `xctl ssh-server on|off` (server and port 22 together). */
 void xeeonos_secure_shell_set     (AdwSwitchRow *row);
 void xeeonos_secure_shell_get     (AdwSwitchRow *row);
+
+/* The Overview panel (cc-overview-panel.c), the first page. */
+GType cc_overview_panel_get_type (void);
 
 /* The Dock panel (cc-dock-panel.c). */
 GType cc_dock_panel_get_type (void);

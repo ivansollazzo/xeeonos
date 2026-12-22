@@ -305,31 +305,15 @@ xe_row (const char *title, const char *subtitle, const char *icon)
     return row;
 }
 
-AdwPreferencesGroup *
-xe_header (const char *icon, const char *title, const char *text)
+void
+xe_row_add_suffix_first (AdwActionRow *row, GtkWidget *widget)
 {
-    GtkWidget *group, *box, *image, *column, *label;
+    GtkWidget *box;
 
-    group = adw_preferences_group_new ();
-    box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 18);
-    image = gtk_image_new_from_icon_name (icon);
-    gtk_image_set_pixel_size (GTK_IMAGE (image), 32);
-    gtk_widget_set_valign (image, GTK_ALIGN_START);
-    gtk_widget_add_css_class (image, "dimmed");
-    gtk_box_append (GTK_BOX (box), image);
-    column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
-    label = gtk_label_new (title);
-    gtk_label_set_xalign (GTK_LABEL (label), 0);
-    gtk_widget_add_css_class (label, "title-3");
-    gtk_box_append (GTK_BOX (column), label);
-    label = gtk_label_new (text);
-    gtk_label_set_xalign (GTK_LABEL (label), 0);
-    gtk_label_set_wrap (GTK_LABEL (label), TRUE);
-    gtk_widget_add_css_class (label, "dimmed");
-    gtk_box_append (GTK_BOX (column), label);
-    gtk_box_append (GTK_BOX (box), column);
-    adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), box);
-    return ADW_PREFERENCES_GROUP (group);
+    adw_action_row_add_suffix (row, widget);
+    box = gtk_widget_get_parent (widget);
+    if (GTK_IS_BOX (box))
+        gtk_box_reorder_child_after (GTK_BOX (box), widget, NULL);
 }
 
 static AdwPreferencesPage *

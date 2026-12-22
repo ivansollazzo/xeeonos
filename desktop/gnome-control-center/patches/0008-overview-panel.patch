@@ -1,0 +1,56 @@
+diff --git a/shell/cc-panel-list.c b/shell/cc-panel-list.c
+index 5120d1a..02cbe6b 100644
+--- a/shell/cc-panel-list.c
++++ b/shell/cc-panel-list.c
+@@ -341,6 +341,11 @@ filter_func (GtkListBoxRow *row, gpointer user_data)
+ 
+ static const gchar *const panel_order[] = {
+     /* Main page */
++    /* XeeonOS: the Overview first, alone (panels/xeeonos). */
++    "overview",
++
++    "separator",
++
+     "wifi",
+     "network",
+     "wwan",
+diff --git a/shell/cc-panel-loader.c b/shell/cc-panel-loader.c
+index ad5f96b..c48fd1c 100644
+--- a/shell/cc-panel-loader.c
++++ b/shell/cc-panel-loader.c
+@@ -42,6 +42,8 @@ extern GType cc_display_panel_get_type (void);
+ /* XeeonOS Dock (panels/xeeonos): its row only while the dock is on. */
+ extern GType cc_dock_panel_get_type (void);
+ extern void cc_dock_panel_static_init_func (void);
++/* XeeonOS Overview (panels/xeeonos): the first page. */
++extern GType cc_overview_panel_get_type (void);
+ extern GType cc_keyboard_panel_get_type (void);
+ extern GType cc_mouse_panel_get_type (void);
+ extern GType cc_multitasking_panel_get_type (void);
+@@ -105,6 +107,7 @@ static CcPanelLoaderVtable default_panels[] = {
+ #endif
+     PANEL_TYPE ("notifications", cc_notifications_panel_get_type, NULL),
+     PANEL_TYPE ("online-accounts", cc_online_accounts_panel_get_type, NULL),
++    PANEL_TYPE ("overview", cc_overview_panel_get_type, NULL),
+     PANEL_TYPE ("power", cc_power_panel_get_type, NULL),
+     PANEL_TYPE ("printers", cc_printers_panel_get_type, NULL),
+     PANEL_TYPE ("privacy", cc_privacy_panel_get_type, NULL),
+diff --git a/shell/cc-window.c b/shell/cc-window.c
+index 53a4c72..bb38d7d 100644
+--- a/shell/cc-window.c
++++ b/shell/cc-window.c
+@@ -616,6 +616,14 @@ maybe_load_last_panel (CcWindow *self)
+     if (cc_panel_list_get_current_panel (self->panel_list))
+         return;
+ 
++    /* XeeonOS: opened from its icon, Settings always starts on the Overview
++     * (a panel asked on the command line or over D-Bus is opened before
++     * this, which then does nothing). */
++    if (cc_shell_model_has_panel (self->store, "overview")) {
++        g_free (id);
++        id = g_strdup ("overview");
++    }
++
+     self->inhibit_panel_focus = TRUE;
+ 
+     /* select the last used panel, if any, or the first visible panel */

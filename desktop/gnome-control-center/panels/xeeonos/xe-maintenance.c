@@ -166,8 +166,8 @@ xe_snapshots_page_new (void)
 
     s->page = xe_page_new (XE_("Snapshots"), "xeeonos-snapshots", &prefs);
     g_object_set_data_full (G_OBJECT (s->page), "xe-snapshots", s, g_free);
-    adw_preferences_page_add (prefs, xe_header ("document-open-recent-symbolic", XE_("Snapshots"),
-                                                XE_("Copies of the settings and of the files of every user, taken by themselves before every update. They take room only for what changed since.")));
+    /* As GNOME\'s own pages: what the page is about, at its top. */
+    adw_preferences_page_set_description (prefs, XE_("Copies of the settings and of the files of every user, taken by themselves before every update. They take room only for what changed since."));
 
     s->list = ADW_PREFERENCES_GROUP (adw_preferences_group_new ());
     adw_preferences_group_set_title (s->list, XE_("Snapshots"));
@@ -272,8 +272,8 @@ xe_health_page_new (void)
 
     h->page = xe_page_new (XE_("Disk Health"), "xeeonos-health", &prefs);
     g_object_set_data_full (G_OBJECT (h->page), "xe-health", h, g_free);
-    adw_preferences_page_add (prefs, xe_header ("drive-harddisk-symbolic", XE_("Disk Health"),
-                                                XE_("Checked every day: errors of the file system (Btrfs) and the disk's own report (SMART). A notice appears when something is wrong.")));
+    /* As GNOME\'s own pages: what the page is about, at its top. */
+    adw_preferences_page_set_description (prefs, XE_("Checked every day: errors of the file system (Btrfs) and the disk's own report (SMART). A notice appears when something is wrong."));
 
     group = ADW_PREFERENCES_GROUP (adw_preferences_group_new ());
     row = adw_action_row_new ();

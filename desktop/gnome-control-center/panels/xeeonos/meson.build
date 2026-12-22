@@ -11,6 +11,7 @@ install_data(
 sources = files(
   'cc-dock-panel.c',
   'xe-extensions.c',
+  'xe-glass.c',
   'xe-hooks.c',
   'xe-maintenance.c',
   'xe-security.c',

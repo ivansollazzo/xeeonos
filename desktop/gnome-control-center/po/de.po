@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: XeeonOS Settings\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 21:27+0000\n"
+"POT-Creation-Date: 2026-12-21 22:49+0000\n"
 "PO-Revision-Date: 2026-12-21 20:58+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -243,6 +243,96 @@ msgstr "Die Erweiterungen konnten nicht aufgelistet werden"
 #: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:489
 msgid "_Try Again"
 msgstr "_Erneut versuchen"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:178
+msgctxt "apps"
+msgid "None yet"
+msgstr "Noch keine"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:219
+msgid "Off while High Contrast is on (Accessibility)"
+msgstr "Aus, solange Hoher Kontrast an ist (Barrierefreiheit)"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:249
+msgid "Glass Effect"
+msgstr "Glaseffekt"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:262
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:337
+msgid "_Glass Effect"
+msgstr "_Glaseffekt"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:263
+msgid "Blurred background behind the parts chosen below"
+msgstr "Unscharfer Hintergrund hinter den unten gewählten Teilen"
+
+#. TRANSLATORS: title of the group of the parts of the desktop that can be glass.
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:270
+msgid "Where"
+msgstr "Wo"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:271
+msgid "_Top Bar"
+msgstr "_Obere Leiste"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:271
+msgid "Over the background, when no window touches it"
+msgstr "Über dem Hintergrund, wenn kein Fenster sie berührt"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:272
+msgid "_Dock"
+msgstr "_Dock"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:273
+msgid "_Menus"
+msgstr "_Menüs"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:273
+msgid "Quick settings, calendar and the menus of the top bar"
+msgstr "Schnelleinstellungen, Kalender und Menüs der oberen Leiste"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:274
+msgid "_Overview and App Grid"
+msgstr "_Übersicht und App-Raster"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:275
+msgid "Window _Sidebars"
+msgstr "_Seitenleisten der Fenster"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:275
+msgid "Only in apps designed for GNOME"
+msgstr "Nur in für GNOME entwickelten Apps"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:280
+msgid "Apps Designed for GNOME"
+msgstr "Für GNOME entwickelte Apps"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:282
+msgid ""
+"Apps with a sidebar appear here the first time they show it. Turn an app off "
+"if its sidebar looks wrong."
+msgstr ""
+"Apps mit Seitenleiste erscheinen hier, sobald sie sie zum ersten Mal zeigen. "
+"Schalte eine App aus, wenn ihre Seitenleiste falsch aussieht."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:309
+msgctxt "glass"
+msgid "Off"
+msgstr "Aus"
+
+#. TRANSLATORS: the glass effect is on, but High Contrast turns it off.
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:312
+msgid "Off: High Contrast"
+msgstr "Aus: Hoher Kontrast"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:314
+msgctxt "glass"
+msgid "On"
+msgstr "An"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-glass.c:337
+msgid "Blur behind the top bar, dock, menus and sidebars"
+msgstr "Unschärfe hinter oberer Leiste, Dock, Menüs und Seitenleisten"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:47
 msgid "None yet: one is taken before every update"

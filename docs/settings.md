@@ -17,6 +17,7 @@ separate XeeonOS app.
 | System > Secure Shell | GNOME's switch runs `ssh-server on/off` (server and port 22) | `ssh-server` |
 | Privacy & Security | **Disk Encryption**, **Firewall** | `encryption`, `firewall` |
 | Power | **Hibernation** group (hibernate after suspend) | `power` |
+| Appearance | **Glass Effect** (between Accent Color and Background): on/off, each part, apps designed for GNOME | none: GSettings `io.github.xeeonos.desktop` ([desktop.md](desktop.md)) |
 | Dock (after Appearance) | size, position, hide automatically, dots of open apps | none: the dock's own GSettings |
 
 GNOME's own "Software Updates" row of System is replaced by Updates. A
@@ -24,7 +25,8 @@ page opens from a terminal or a notification with
 `gnome-control-center system xeeonos-updates` (also `xeeonos-extensions`,
 `xeeonos-snapshots`, `xeeonos-health`, `xeeonos-recovery`),
 `gnome-control-center privacy xeeonos-encryption` (or `xeeonos-firewall`)
-and `gnome-control-center dock`.
+`gnome-control-center background xeeonos-glass` and
+`gnome-control-center dock`.
 
 The Dock row is there only while XeeonOS Dock is on: turning the dock off
 (Extensions app, `gnome-extensions disable`, or all extensions off) hides
@@ -206,7 +208,8 @@ refreshes them. GNOME's own texts keep GNOME's translations. See
 ## Tests (CI)
 
 - Desktop: screenshots of the Updates page with a version waiting for the
-  restart, of the Extensions page, of the Dock page, and of Settings once
+  restart, of the Extensions page, of the Dock page, of the Glass Effect
+  page (Settings listed among the apps designed for GNOME), and of Settings once
   XeeonOS Dock is turned off (no Dock row); gnome-control-center starts;
   the translations in every language and the icons are there; the polkit
   action for xctl asks for an administrator; the old app is gone; the

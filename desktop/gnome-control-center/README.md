@@ -12,6 +12,7 @@ panels/xeeonos/       our pages, in C (GTK 4 + libadwaita), GPL-3.0-or-later
   xe-extensions.c       System > Extensions
   xe-security.c         Privacy & Security > Disk Encryption, Firewall
   xe-maintenance.c      System > Snapshots, Disk Health, Startup & Recovery
+  xe-glass.c            Appearance > Glass Effect (row and page)
   xe-hooks.c            what the patches call: rows in System, Privacy,
                         Power (Hibernation), About, Secure Shell
   cc-dock-panel.c       the Dock panel (XeeonOS Dock, desktop/dock)
@@ -22,6 +23,7 @@ patches/              small changes to GNOME's files, applied in order
   0003                  Privacy & Security, Power
   0004                  About
   0005                  Secure Shell through xctl
+  0006                  Appearance: the Glass Effect row
 po/                   our texts (domain xeeonos-settings), update.sh
 ```
 

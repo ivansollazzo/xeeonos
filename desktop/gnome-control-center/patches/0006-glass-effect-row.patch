@@ -1,0 +1,20 @@
+diff --git a/panels/background/cc-background-panel.c b/panels/background/cc-background-panel.c
+--- a/panels/background/cc-background-panel.c
++++ b/panels/background/cc-background-panel.c
+@@ -477,12 +477,16 @@
+     update_preview (self);
+ }
+ 
++/* XeeonOS (panels/xeeonos): the Glass Effect row and page. */
++extern void xeeonos_background_panel_extend (CcPanel *panel);
++
+ static void
+ cc_background_panel_init (CcBackgroundPanel *self)
+ {
+     g_resources_register (cc_background_get_resource ());
+ 
+     gtk_widget_init_template (GTK_WIDGET (self));
++    xeeonos_background_panel_extend (CC_PANEL (self));
+ 
+     self->connection = g_application_get_dbus_connection (g_application_get_default ());
+ 

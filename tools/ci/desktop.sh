@@ -96,7 +96,7 @@ test "$(sha256sum < /home/test/.config/gtk-4.0/xeeonos.css)" = "$(sha256sum < /u
     echo GTKCSS-copied
 grep -q '^@import url("xeeonos.css");' /home/test/.config/gtk-4.0/gtk.css && echo GTKCSS-imported
 test -s /home/test/.local/share/org.gnome.Ptyxis/palettes/xeeonos.palette && echo PALETTE-copied
-grep -q '^filesystems=xdg-config/gtk-4.0:ro;' /var/lib/flatpak/overrides/global && echo FLATPAK-override
+grep -Eq '^filesystems=(.*;)?xdg-config/gtk-4.0:ro;' /var/lib/flatpak/overrides/global && echo FLATPAK-override
 grep -aq xeeonos-x-dark-blur /usr/share/gnome-shell/gnome-shell-theme.gresource && echo GDM-THEME-xeeonos
 test -x /usr/bin/ptyxis && echo TERMINAL-ptyxis
 # For the log: what the shell said about the extensions, and the palette
@@ -111,7 +111,8 @@ as_test gsettings get org.gnome.Ptyxis interface-style | sed s,^,PTYXIS-STYLE-,
 echo SHOW-DESKTOP
 sleep 30
 session_vars=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user show-environment \
-    | grep -E '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|XDG_DATA_DIRS)=')
+    | grep -E '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|XDG_DATA_DIRS|GIO_EXTRA_MODULES)=')
+# (GIO_EXTRA_MODULES: the glass module, as in apps that GNOME starts.)
 # Settings refuses to start outside GNOME, and the user manager does not carry this.
 session_vars="$session_vars XDG_CURRENT_DESKTOP=GNOME"
 runuser -u test -- env $session_vars ptyxis --maximize -- sh -c 'xctl status; sleep 400' >/tmp/ptyxis.log 2>&1 &
@@ -253,12 +254,35 @@ echo SHOW-SETTINGS-nodock
 sleep 25
 as_test gnome-extensions enable xeeonos-dock@xeeonos.github.io
 sleep 10
+# Glass Effect (docs/desktop.md): Settings shows a sidebar, so the glass
+# module in it recorded it (seen/) and XeeonOS Shell draws the blurred
+# wallpaper behind its window (journal, LOOK- lines); its Glass Effect page
+# lists it. High Contrast turns every part off (glass.conf for the apps,
+# the Shell's "glass on: none"), and off again brings them back.
+glassdir=/home/test/.config/xeeonos/glass
+ls "$glassdir/seen" 2>/dev/null | sed s,^,GLASS-SEEN-,
+sed s,^,GLASS-CONF-, "$glassdir/glass.conf"
+settings_page background xeeonos-glass
+echo SHOW-SETTINGS-glass
+sleep 25
+as_test gsettings set org.gnome.desktop.a11y.interface high-contrast true
+sleep 5
+grep '^Sidebars=' "$glassdir/glass.conf" | sed s,^,GLASS-HC-on-,
+as_test gsettings set org.gnome.desktop.a11y.interface high-contrast false
+sleep 5
+grep '^Sidebars=' "$glassdir/glass.conf" | sed s,^,GLASS-HC-off-,
+# Flatpak apps load the same module (global override, a copy in /var).
+if test -x /usr/bin/flatpak; then
+    flatpak override --system --show | grep -E '^GIO_EXTRA_MODULES=|xeeonos' | sed s,^,GLASS-FLATPAK-,
+    test "$(sha256sum < /usr/lib/xeeonos/gio-modules/libxeeonos-glass.so)" = \
+        "$(sha256sum < /var/lib/xeeonos/gio-modules/libxeeonos-glass.so)" && echo GLASS-FLATPAK-module-copied
+fi
 sed s,^,SETTINGS-LOG-, /tmp/settings.log | head -20
 pkill -u test -x gnome-control-c || true
 rm -f /var/lib/xeeonos/update-installed
 sleep 5
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
-journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small)' \
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|glass on|window glass)' \
     | uniq | sed s,^,LOOK-,
 echo "LOOK-GLASSES-$glasses"
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'JS ERROR|JS WARNING|Gjs-WARNING|Exception' \
@@ -278,7 +302,7 @@ runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
 # already running (0).
 session_env=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
     systemctl --user show-environment)
-echo "$session_env" | grep '^GSETTINGS_SCHEMA_DIR=' | sed s,^,ENV-,
+echo "$session_env" | grep -E '^(GSETTINGS_SCHEMA_DIR|GIO_EXTRA_MODULES)=' | sed s,^,ENV-,
 for app in gnome-software simple-scan gnome-control-center; do
     runuser -u test -- env $(echo "$session_env" | grep -E \
         '^(DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|WAYLAND_DISPLAY|GSETTINGS_SCHEMA_DIR|XDG_DATA_DIRS)=') XDG_CURRENT_DESKTOP=GNOME \
@@ -474,6 +498,8 @@ TIMEOUT=2700 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-dock" out/screen-settings-dock.ppm \
     --wait "SHOW-SETTINGS-nodock" 12 \
     --shot "SHOW-SETTINGS-nodock" out/screen-settings-nodock.ppm \
+    --wait "SHOW-SETTINGS-glass" 12 \
+    --shot "SHOW-SETTINGS-glass" out/screen-settings-glass.ppm \
     --credential desktop-test=out/desktop-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \
@@ -488,6 +514,17 @@ TIMEOUT=2700 tools/boot-test.sh \
     --expect "SOUND-ready" \
     --expect "BUTTONS-'appmenu:minimize,maximize,close'" \
     --expect "ENV-GSETTINGS_SCHEMA_DIR=/run/xeeonos/gsettings" \
+    --expect "ENV-GIO_EXTRA_MODULES=/usr/lib/xeeonos/gio-modules" \
+    --expect "GLASS-SEEN-org.gnome.Settings" \
+    --expect "GLASS-CONF-Sidebars=true" \
+    --expect "SETTINGS-page-background-exit-0" \
+    --expect "GLASS-HC-on-Sidebars=false" \
+    --expect "GLASS-HC-off-Sidebars=true" \
+    --expect "GLASS-FLATPAK-GIO_EXTRA_MODULES=/var/lib/xeeonos/gio-modules" \
+    --expect "GLASS-FLATPAK-module-copied" \
+    --expect "LOOK-XeeonOS Shell: glass on: top-bar dock menus overview sidebars" \
+    --expect "LOOK-XeeonOS Shell: glass on: none" \
+    --expect "LOOK-XeeonOS Shell: window glass behind org.gnome.Settings" \
     --expect "APP-gnome-software-starts" \
     --expect "APP-simple-scan-starts" \
     --expect "APP-gnome-control-center-starts" \
@@ -564,7 +601,7 @@ TIMEOUT=2700 tools/boot-test.sh \
 for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 \
     qs-window150 cal-window150 qs-window200 cal-window200 \
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
-    settings-updates settings-extensions settings-dock settings-nodock; do
+    settings-updates settings-extensions settings-dock settings-nodock settings-glass; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi

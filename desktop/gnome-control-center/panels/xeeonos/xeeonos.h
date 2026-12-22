@@ -25,6 +25,8 @@ G_BEGIN_DECLS
 #define XE_DOMAIN "xeeonos-settings"
 #define XE_(s) g_dgettext (XE_DOMAIN, s)
 #define XE_N_(s) (s)
+/* A text that reads differently by what it is about: XE_C ("glass", "Off"). */
+#define XE_C(ctx, s) g_dpgettext2 (XE_DOMAIN, ctx, s)
 
 #define XE_XCTL "/usr/bin/xctl"
 
@@ -111,6 +113,8 @@ AdwNavigationPage *xe_recovery_page_new   (void);
 void xeeonos_system_panel_extend  (CcPanel *panel, GtkWidget *about_row);
 void xeeonos_privacy_panel_extend (CcPanel *panel);
 void xeeonos_power_panel_extend   (CcPanel *panel);
+/* Appearance: the Glass Effect row and page (xe-glass.c). */
+void xeeonos_background_panel_extend (CcPanel *panel);
 void xeeonos_about_page_extend    (AdwNavigationPage *page);
 /* Secure Shell: `xctl ssh-server on|off` (server and port 22 together). */
 void xeeonos_secure_shell_set     (AdwSwitchRow *row);

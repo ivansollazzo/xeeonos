@@ -24,6 +24,7 @@ patches/              small changes to GNOME's files, applied in order
   0004                  About
   0005                  Secure Shell through xctl
   0006                  Appearance: the Glass Effect row
+  0007                  opens a subpage also when its panel is already shown
 po/                   our texts (domain xeeonos-settings), update.sh
 ```
 

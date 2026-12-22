@@ -9,7 +9,7 @@ It is a GNOME Shell extension (`desktop-icons@xeeonos.github.io`, schema
 GTK 4 / libadwaita program (`app/adw-ding.js`, app id
 `io.github.xeeonos.DesktopIcons`) and places its windows on the desktop.
 The extension is enabled by default; its setting `show-icons` (Settings,
-Desktop page) stops and starts the program while the extension stays on.
+Desktop page: `desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c`) stops and starts the program while the extension stays on.
 
 ## Credits
 

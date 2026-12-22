@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: XeeonOS Settings\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 22:49+0000\n"
+"POT-Creation-Date: 2026-12-22 20:53+0000\n"
 "PO-Revision-Date: 2026-12-21 20:58+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -17,23 +17,114 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:284
-msgid "XeeonOS Dock is not installed"
-msgstr "XeeonOS Dock non è installato"
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:247
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:318
+msgid "Small"
+msgstr "Piccolo"
 
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:247
+msgid "Default"
+msgstr "Normale"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:247
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:322
+msgid "Large"
+msgstr "Grande"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:248
+msgid "Aligned to Grid"
+msgstr "Allineate alla griglia"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:248
+msgid "Arranged Automatically"
+msgstr "Ordinate automaticamente"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:248
+msgid "Free"
+msgstr "Libere"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:249
+msgid "Name"
+msgstr "Nome"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:249
+msgid "Modification Date"
+msgstr "Data di modifica"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:249
+msgid "Type"
+msgstr "Tipo"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:249
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:304
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:310
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:315
 msgid "Size"
 msgstr "Dimensione"
 
-#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:318
-msgid "Small"
-msgstr "Piccolo"
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:260
+msgid "XeeonOS Desktop Icons is not installed"
+msgstr "XeeonOS Desktop Icons non è installato"
 
-#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:322
-msgid "Large"
-msgstr "Grande"
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:271
+msgid "_Desktop Icons"
+msgstr "_Icone sulla scrivania"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:273
+msgid "Show the files and folders of the Desktop folder"
+msgstr "Mostra i file e le cartelle della cartella Scrivania"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:279
+msgid "Icons"
+msgstr "Icone"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:280
+msgid "_Size"
+msgstr "_Dimensione"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:282
+msgid "_Layout"
+msgstr "Dis_posizione"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:282
+msgid "How the icons are placed when you add or move one"
+msgstr "Come si sistemano le icone quando ne aggiungi o ne sposti una"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:284
+msgid "Sort _By"
+msgstr "_Ordina per"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:286
+msgid "_Group by Type"
+msgstr "_Raggruppa per tipo"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:287
+msgid "Files of the same type are gathered in a stack"
+msgstr "Riunisce i file dello stesso tipo in una pila"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:292
+msgid "Show on the Desktop"
+msgstr "Mostra sulla scrivania"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:293
+msgid "_Home Folder"
+msgstr "Cartella _personale"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:294
+msgid "_Trash"
+msgstr "_Cestino"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:295
+msgid "Drives and _USB Sticks"
+msgstr "Dischi e _chiavette"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:296
+msgid "They appear on the right side when you connect them"
+msgstr "Compaiono sul lato destro quando li colleghi"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:284
+msgid "XeeonOS Dock is not installed"
+msgstr "XeeonOS Dock non è installato"
 
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:335
 msgid "Position on Screen"

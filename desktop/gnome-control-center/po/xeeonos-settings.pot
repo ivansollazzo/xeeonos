@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: XeeonOS Settings\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 22:49+0000\n"
+"POT-Creation-Date: 2026-12-22 20:53+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,22 +18,113 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:284
-msgid "XeeonOS Dock is not installed"
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:247
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:318
+msgid "Small"
 msgstr ""
 
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:247
+msgid "Default"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:247
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:322
+msgid "Large"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:248
+msgid "Aligned to Grid"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:248
+msgid "Arranged Automatically"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:248
+msgid "Free"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:249
+msgid "Name"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:249
+msgid "Modification Date"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:249
+msgid "Type"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:249
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:304
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:310
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:315
 msgid "Size"
 msgstr ""
 
-#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:318
-msgid "Small"
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:260
+msgid "XeeonOS Desktop Icons is not installed"
 msgstr ""
 
-#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:322
-msgid "Large"
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:271
+msgid "_Desktop Icons"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:273
+msgid "Show the files and folders of the Desktop folder"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:279
+msgid "Icons"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:280
+msgid "_Size"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:282
+msgid "_Layout"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:282
+msgid "How the icons are placed when you add or move one"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:284
+msgid "Sort _By"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:286
+msgid "_Group by Type"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:287
+msgid "Files of the same type are gathered in a stack"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:292
+msgid "Show on the Desktop"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:293
+msgid "_Home Folder"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:294
+msgid "_Trash"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:295
+msgid "Drives and _USB Sticks"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-desktop-icons-panel.c:296
+msgid "They appear on the right side when you connect them"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:284
+msgid "XeeonOS Dock is not installed"
 msgstr ""
 
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:335

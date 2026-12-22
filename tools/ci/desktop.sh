@@ -112,7 +112,9 @@ as_test gsettings get org.gnome.Ptyxis interface-style | sed s,^,PTYXIS-STYLE-,
 # WebKit (no desktop widgets); a few files on the desktop for the
 # screenshot; the labels follow the wallpaper (XeeonOS Shell); the switch
 # of Settings (show-icons) stops and starts the program.
-desktop_dir=$(as_test xdg-user-dir DESKTOP)
+desktop_dir=$(as_test xdg-user-dir DESKTOP 2>/dev/null)
+[[ -n $desktop_dir && $desktop_dir != /home/test ]] || desktop_dir=/home/test/Desktop
+echo "ICONS-folder-$desktop_dir"
 as_test mkdir -p "$desktop_dir/Progetti"
 as_test sh -c "echo XeeonOS > '$desktop_dir/Note.txt'"
 as_test cp /usr/share/pixmaps/xeeonos-logo-light.svg "$desktop_dir/Logo.svg" 2>/dev/null || true
@@ -267,6 +269,9 @@ settings_page() { # <args>: hands itself to the running window and ends
 }
 settings_page system xeeonos-extensions
 echo SHOW-SETTINGS-extensions
+sleep 25
+settings_page desktop-icons
+echo SHOW-SETTINGS-desktop
 sleep 25
 settings_page dock
 echo SHOW-SETTINGS-dock
@@ -533,6 +538,8 @@ TIMEOUT=2700 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-updates" out/screen-settings-updates.ppm \
     --wait "SHOW-SETTINGS-extensions" 12 \
     --shot "SHOW-SETTINGS-extensions" out/screen-settings-extensions.ppm \
+    --wait "SHOW-SETTINGS-desktop" 12 \
+    --shot "SHOW-SETTINGS-desktop" out/screen-settings-desktop.ppm \
     --wait "SHOW-SETTINGS-dock" 12 \
     --shot "SHOW-SETTINGS-dock" out/screen-settings-dock.ppm \
     --wait "SHOW-SETTINGS-nodock" 12 \
@@ -576,6 +583,7 @@ TIMEOUT=2700 tools/boot-test.sh \
     --expect "SETTINGS-old-app-gone" \
     --expect "SETTINGS-no-parental-controls" \
     --expect "SETTINGS-page-system-exit-0" \
+    --expect "SETTINGS-page-desktop-icons-exit-0" \
     --expect "SETTINGS-page-dock-exit-0" \
     --expect "NOTIFY-active" \
     --expect "NOTIFIED-extensions rocm newer build" \
@@ -648,7 +656,7 @@ TIMEOUT=2700 tools/boot-test.sh \
 for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 \
     qs-window150 cal-window150 qs-window200 cal-window200 \
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
-    settings-updates settings-extensions settings-dock settings-nodock settings-glass; do
+    settings-updates settings-extensions settings-desktop settings-dock settings-nodock settings-glass; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi

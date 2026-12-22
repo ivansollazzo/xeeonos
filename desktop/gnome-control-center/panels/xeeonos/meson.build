@@ -1,14 +1,17 @@
 # The XeeonOS pages (desktop/gnome-control-center/README.md): one static
 # library with the pages that our patches add to GNOME's panels, and the
-# Dock panel, a panel of its own (sidebar row "Dock").
-panels_list += 'dock'
+# Dock and Desktop panels, panels of their own (sidebar rows "Dock" and
+# "Desktop").
+panels_list += ['dock', 'desktop-icons']
 
 install_data(
+  'gnome-desktop-icons-panel.desktop',
   'gnome-dock-panel.desktop',
   install_dir: control_center_desktopdir
 )
 
 sources = files(
+  'cc-desktop-icons-panel.c',
   'cc-dock-panel.c',
   'xe-extensions.c',
   'xe-glass.c',

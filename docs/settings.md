@@ -18,20 +18,23 @@ separate XeeonOS app.
 | Privacy & Security | **Disk Encryption**, **Firewall** | `encryption`, `firewall` |
 | Power | **Hibernation** group (hibernate after suspend) | `power` |
 | Appearance | **Glass Effect** (between Accent Color and Background): on/off, each part, apps designed for GNOME | none: GSettings `io.github.xeeonos.desktop` ([desktop.md](desktop.md)) |
-| Dock (after Appearance) | size, position, hide automatically, dots of open apps | none: the dock's own GSettings |
+| Desktop (after Appearance) | icons on or off, size, layout (aligned to grid, arranged automatically with sort order, free), group by type, home folder, trash, drives | none: GSettings of XeeonOS Desktop Icons |
+| Dock (after Desktop) | size, position, hide automatically, dots of open apps | none: the dock's own GSettings |
 
 GNOME's own "Software Updates" row of System is replaced by Updates. A
 page opens from a terminal or a notification with
 `gnome-control-center system xeeonos-updates` (also `xeeonos-extensions`,
 `xeeonos-snapshots`, `xeeonos-health`, `xeeonos-recovery`),
 `gnome-control-center privacy xeeonos-encryption` (or `xeeonos-firewall`)
-`gnome-control-center background xeeonos-glass` and
-`gnome-control-center dock`.
+`gnome-control-center background xeeonos-glass`,
+`gnome-control-center desktop-icons` and `gnome-control-center dock`.
 
 The Dock row is there only while XeeonOS Dock is on: turning the dock off
 (Extensions app, `gnome-extensions disable`, or all extensions off) hides
 it at once, turning it on shows it again, as GNOME hides Mobile Network
-without a modem.
+without a modem. The Desktop row works the same way with XeeonOS Desktop
+Icons; its "Desktop Icons" switch only hides the icons (the extension
+stays on, the row stays).
 
 ## Updates
 
@@ -121,8 +124,8 @@ descriptions are translated with the pages' own texts
 
 **Password.** Every change asks for the password of an administrator,
 whoever is at the computer (an administrator types their own); polkit
-remembers it for 5 minutes. The Dock page needs none: its settings are the
-person's own.
+remembers it for 5 minutes. The Dock and Desktop pages need none: their
+settings are the person's own.
 
 ## How it works
 
@@ -208,7 +211,7 @@ refreshes them. GNOME's own texts keep GNOME's translations. See
 ## Tests (CI)
 
 - Desktop: screenshots of the Updates page with a version waiting for the
-  restart, of the Extensions page, of the Dock page, of the Glass Effect
+  restart, of the Extensions page, of the Dock page, of the Desktop page, of the Glass Effect
   page (Settings listed among the apps designed for GNOME), and of Settings once
   XeeonOS Dock is turned off (no Dock row); gnome-control-center starts;
   the translations in every language and the icons are there; the polkit

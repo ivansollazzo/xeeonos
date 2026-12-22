@@ -15,6 +15,7 @@ panels/xeeonos/       our pages, in C (GTK 4 + libadwaita), GPL-3.0-or-later
   xe-glass.c            Appearance > Glass Effect (row and page)
   xe-hooks.c            what the patches call: rows in System, Privacy,
                         Power (Hibernation), About, Secure Shell
+  cc-desktop-icons-panel.c  the Desktop panel (XeeonOS Desktop Icons, desktop/desktop-icons)
   cc-dock-panel.c       the Dock panel (XeeonOS Dock, desktop/dock)
   icons/                our symbolic icons (/usr/share/xeeonos-settings/icons)
 patches/              small changes to GNOME's files, applied in order

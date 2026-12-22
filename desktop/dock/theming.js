@@ -7,10 +7,7 @@ import {
 
 import {Main} from './dependencies/shell/ui.js';
 
-import {
-    Docking,
-    Utils,
-} from './imports.js';
+import {Utils} from './imports.js';
 
 const {signals: Signals} = imports;
 
@@ -31,7 +28,6 @@ export const PositionStyleClass = Object.freeze([
 export class ThemeManager {
     constructor(dock) {
         this._signalsHandler = new Utils.GlobalSignalsHandler(this);
-        this._bindSettingsChanges();
         this._actor = dock;
         this._dash = dock.dash;
 
@@ -110,17 +106,10 @@ export class ThemeManager {
     }
 
     _updateCustomStyleClasses() {
-        const {settings} = Docking.DockManager;
-
         // XeeonOS: Dash to Dock's own theme is always on (its class is also
         // what XeeonOS Shell's glass styles). Custom colours, opacity and
         // transparency modes are gone: the background is XeeonOS Shell's.
         this._actor.add_style_class_name('dashtodock');
-
-        if (settings.customThemeShrink)
-            this._actor.add_style_class_name('shrink');
-        else
-            this._actor.remove_style_class_name('shrink');
     }
 
     updateCustomTheme() {
@@ -130,16 +119,6 @@ export class ThemeManager {
         this._updateCustomStyleClasses();
         this._dash._background.set_style(null);
         this.emit('updated');
-    }
-
-    _bindSettingsChanges() {
-        const keys = ['custom-theme-shrink', 'extend-height'];
-
-        this._signalsHandler.addWithLabel(Labels.THEME_CHANGED, ...keys.map(key => [
-            Docking.DockManager.settings,
-            `changed::${key}`,
-            () => this.updateCustomTheme(),
-        ]));
     }
 }
 Signals.addSignalMethods(ThemeManager.prototype);

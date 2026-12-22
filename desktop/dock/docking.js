@@ -720,16 +720,9 @@ const DockedDash = GObject.registerClass({
         ],
         [
             settings,
-            'changed::extend-height',
-            () => this._resetPosition(),
-        ], [
-            settings,
             'changed::height-fraction',
             () => this._resetPosition(),
-        ], [
-            settings,
-            'changed::always-center-icons',
-            () => this.dash.resetAppIcons(),
+
         ], [
             settings,
             'changed::require-pressure-to-show',
@@ -1313,7 +1306,7 @@ const DockedDash = GObject.registerClass({
     }
 
     _resetPosition() {
-        const {dockFixed: fixedIsEnabled, dockExtended: extendHeight} = DockManager.settings;
+        const {dockFixed: fixedIsEnabled} = DockManager.settings;
 
         if (fixedIsEnabled)
             this.add_style_class_name('fixed');
@@ -1326,9 +1319,7 @@ const DockedDash = GObject.registerClass({
         const workArea = Main.layoutManager.getWorkAreaForMonitor(this.monitorIndex);
 
         let fraction = DockManager.settings.heightFraction;
-        if (extendHeight)
-            fraction = 1;
-        else if ((fraction < 0) || (fraction > 1))
+        if ((fraction < 0) || (fraction > 1))
             fraction = 0.95;
 
         if (this._isHorizontal) {
@@ -1340,14 +1331,6 @@ const DockedDash = GObject.registerClass({
 
             this.x = workArea.x + Math.round((1 - fraction) / 2 * workArea.width);
             this.y = posY;
-
-            if (extendHeight) {
-                this.dash._container.set_width(this.width);
-                this.add_style_class_name('extended');
-            } else {
-                this.dash._container.set_width(-1);
-                this.remove_style_class_name('extended');
-            }
         } else {
             this.height = Math.round(fraction * workArea.height);
 
@@ -1357,14 +1340,6 @@ const DockedDash = GObject.registerClass({
 
             this.x = posX;
             this.y = workArea.y + Math.round((1 - fraction) / 2 * workArea.height);
-
-            if (extendHeight) {
-                this.dash._container.set_height(this.height);
-                this.add_style_class_name('extended');
-            } else {
-                this.dash._container.set_height(-1);
-                this.remove_style_class_name('extended');
-            }
         }
     }
 
@@ -2183,9 +2158,6 @@ export class DockManager {
                     {get: () => this.settings[camelKey]});
             }
         });
-        Object.defineProperties(this.settings, {
-            dockExtended: {get: () => this.settings.extendHeight},
-        });
     }
 
     _bindSettingsChanges() {
@@ -2214,14 +2186,6 @@ export class DockManager {
             this._settings,
             'changed::dock-position',
             this._toggle.bind(this),
-        ], [
-            this._settings,
-            'changed::extend-height',
-            () => this._adjustPanelCorners(),
-        ], [
-            this._settings,
-            'changed::dock-fixed',
-            () => this._adjustPanelCorners(),
         ], [
             this._settings,
             'changed::show-trash',
@@ -2296,7 +2260,6 @@ export class DockManager {
         this._prepareMainDash();
 
         // Adjust corners if necessary
-        this._adjustPanelCorners();
 
         if (this.settings.multiMonitor) {
             const nMon = Main.layoutManager.monitors.length;
@@ -2876,7 +2839,6 @@ export class DockManager {
         }
         this._restoreDash();
         this._deleteDocks();
-        this._revertPanelCorners();
         if (this._oldSelectorMargin)
             this.searchController.margin_bottom = this._oldSelectorMargin;
         if (this._fm1Client) {
@@ -2905,38 +2867,6 @@ export class DockManager {
 
         this._extension = null;
         DockManager._singleton = null;
-    }
-
-    /**
-     * Adjust Panel corners, remove this when 41 won't be supported anymore
-     */
-    _adjustPanelCorners() {
-        if (!this._hasPanelCorners())
-            return;
-
-        const position = Utils.getPosition();
-        const isHorizontal = (position === St.Side.TOP) || (position === St.Side.BOTTOM);
-        const dockOnPrimary  = this._settings.multiMonitor ||
-                             this._preferredMonitorIndex === Main.layoutManager.primaryIndex;
-
-        if (!isHorizontal && dockOnPrimary && this.settings.dockExtended && this.settings.dockFixed) {
-            Main.panel._rightCorner.hide();
-            Main.panel._leftCorner.hide();
-        } else {
-            this._revertPanelCorners();
-        }
-    }
-
-    _revertPanelCorners() {
-        if (!this._hasPanelCorners())
-            return;
-
-        Main.panel._leftCorner.show();
-        Main.panel._rightCorner.show();
-    }
-
-    _hasPanelCorners() {
-        return !!Main.panel?._rightCorner && !!Main.panel?._leftCorner;
     }
 }
 Signals.addSignalMethods(DockManager.prototype);

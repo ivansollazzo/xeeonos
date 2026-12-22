@@ -32,17 +32,8 @@ $dock_spacing: round($base_padding / 4);
 $dock_bottom_margin: $base_margin * 4;
 $dock_start_margin: $dock_bottom_margin;
 $dock_side_margin: $dock_start_margin / 4;
-$dock_edge_items_padding: $dash_padding - $dock_spacing;
 $dock_fixed_inner_margin: $dock_side_margin;
 $dock_icons_distance: 4px;
-
-@function shrink($val) {
-    @return round($val / 4);
-}
-
-@function shrink_light($val) {
-    @return round($val * 0.75);
-}
 
 @function is_horizontal($side) {
     @return $side == top or $side == bottom;
@@ -97,73 +88,19 @@ $dock_icons_distance: 4px;
     }
 }
 
-@mixin padded-edge-child($chid, $side, $padding) {
-    @if $chid == first {
-        @if is_horizontal($side) {
-            padding-left: $padding;
-        } @else {
-            padding-top: $padding;
-        }
-    } @else if $chid == last {
-        @if is_horizontal($side) {
-            padding-right: $padding;
-        } @else {
-            padding-bottom: $padding;
-        }
-    } @else {
-        @error "Invalid rule";
-    }
-}
-
-// In extended mode we need to use the first and last .dash-item-container's
-// to apply the padding on the dock, to ensure that the actual first or last
-// child show-apps item will actually include the padding area so that it will
-// be clickable up to the dock edge, and make Fitts happy.
-// I don't think the same should happen for normal icons, so in the other side
-// the padding will be applied via the scrolled area, given we can't get the
-// parent of the first/last app-well-app icon to apply a rule there.
-@mixin padded-dash-edge-items($side, $padding) {
-    @each $child_pos in first, last {
-        > :#{$child_pos}-child {
-            // Use this instead of #dashtodockDashScrollview rule to apply the
-            // padding via the last app-icon item
-            //.dash-item-container:#{$child_pos}-child .app-well-app,
-            .show-apps {
-                @include padded-edge-child($child_pos, $side, $padding);
-            }
-        }
-
-        #dashtodockDashScrollview:#{$child_pos}-child {
-            @include padded-edge-child($child_pos, $side, $padding);
-        }
-    }
-}
-
 $dock_sides: bottom, top, left, right;
-$dock_style_modes: null, shrink, extended, extended-shrink;
 
-@mixin dock-container-style($side, $style_mode, $parameters) {
-    $style_selector: '';
-    $is_shrink: checked-map-get($parameters, is_shrink);
-    $is_extended: checked-map-get($parameters, is_extended);
+// XeeonOS: only the floating dock (no panel mode, no shrunk theme).
+@mixin dock-container-style($side, $parameters) {
     $base_padding: checked-map-get($parameters, base_padding);
     $spacing: checked-map-get($parameters, spacing);
     $border_radius: checked-map-get($parameters, border_radius);
     $side_margin: checked-map-get($parameters, side_margin);
     $padding: checked-map-get($parameters, padding);
     $margin: checked-map-get($parameters, margin);
-    $edge_items_padding: checked-map-get($parameters, edge_items_padding);
     $fixed_inner_margin: checked-map-get($parameters, fixed_inner_margin);
 
-    @if ($is_extended) {
-        $style_selector: $style_selector +'.extended';
-    }
-
-    @if ($is_shrink) {
-        $style_selector: $style_selector +'.shrink';
-    }
-
-    &#{$style_selector} {
+    & {
         #dash {
             margin: 0px;
             padding: 0px;
@@ -191,17 +128,13 @@ $dock_style_modes: null, shrink, extended, extended-shrink;
             }
 
             #dashtodockDashContainer {
-                padding: if($is_extended, 0, $padding);
+                padding: $padding;
                 padding-#{$side}: 0;
                 padding-#{opposite($side)}: 0;
 
                 > #dashtodockDashScrollview {
                     @include set-internal-children-property($side, margin,
                         0, $dock_icons_distance / 2);
-                }
-
-                @if ($is_extended) {
-                    @include padded-dash-edge-items($side, $edge_items_padding);
                 }
             }
 
@@ -281,63 +214,27 @@ $dock_style_modes: null, shrink, extended, extended-shrink;
 }
 
 @each $side in $dock_sides {
-    @each $style_mode in $dock_style_modes {
-        $is_shrink: str-index(#{$style_mode}, shrink) !=null;
-        $is_extended: str-index(#{$style_mode}, extended) !=null;
+    #dashtodockContainer.#{$side} {
+        @include dock-container-style($side, (
+            base_padding: $base_padding,
+            spacing: $dock_spacing,
+            border_radius: $dash_border_radius,
+            side_margin: $dock_side_margin,
+            padding: $dash_padding,
+            margin: $base_margin,
+            fixed_inner_margin: $dock_fixed_inner_margin,
+        ));
+    }
 
-        #dashtodockContainer.#{$side} {
-            $parameters: (
-                is_shrink: $is_shrink,
-                is_extended: $is_extended,
-                base_padding: $base_padding,
-                spacing: $dock_spacing,
-                border_radius: $dash_border_radius,
-                side_margin: $dock_side_margin,
-                padding: $dash_padding,
-                margin: $base_margin,
-                edge_items_padding: $dock_edge_items_padding,
-                fixed_inner_margin: $dock_fixed_inner_margin,
-            );
-
-            @if ($is_shrink) {
-                $parameters: map-merge($parameters, (
-                    base_padding: shrink($base_padding),
-                    spacing: shrink($dock_spacing),
-                    border_radius: shrink_light($dash_border_radius),
-                    side_margin: /* not shrunk */ $dock_side_margin,
-                    padding: shrink($dash_padding),
-                    margin: shrink($base_margin),
-                    edge_items_padding: shrink_light($dock_edge_items_padding),
-                    fixed_inner_margin: shrink($dock_fixed_inner_margin),
-                ));
-            }
-
-            @if ($is_extended) {
-                $parameters: map-merge($parameters, (
-                    border_radius: 0,
-                    side_margin: 0,
-                    fixed_inner_margin: 0,
-                ));
-            }
-
-            @include dock-container-style($side, $style_mode, $parameters);
-        }
-
-        .dash-label.#{$side} {
-            $label_offset: if($is_shrink, shrink($dash_padding), $dash_padding);
-            $style_selector: if($is_shrink, '.shrink', null);
-
-            &#{$style_selector} {
-                @if is_horizontal($side) {
-                    margin-#{$side}: $label_offset;
-                    -x-offset: 0;
-                    -y-offset: 0;
-                } @else {
-                    margin: 0;
-                    -x-offset: $label_offset;
-                    -y-offset: 0;
-                }
-            }
+    .dash-label.#{$side} {
+        @if is_horizontal($side) {
+            margin-#{$side}: $dash_padding;
+            -x-offset: 0;
+            -y-offset: 0;
+        } @else {
+            margin: 0;
+            -x-offset: $dash_padding;
+            -y-offset: 0;
         }
     }
 
@@ -345,16 +242,6 @@ $dock_style_modes: null, shrink, extended, extended-shrink;
         @include set-internal-children-property($side, padding,
             0.5em, 0.5em, 1em);
     }
-}
-
-#dashtodockContainer.top.shrink #dash .dash-background {
-    margin-top: 4px;
-    margin-bottom: 0;
-}
-
-#dashtodockContainer.straight-corner #dash .dash-background,
-#dashtodockContainer.shrink.straight-corner #dash .dash-background {
-    border-radius: 0px;
 }
 
 /* Scrollview style */

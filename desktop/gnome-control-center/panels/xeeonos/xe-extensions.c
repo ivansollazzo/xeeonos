@@ -140,7 +140,10 @@ exts_of (JsonObject *root, const char *member, gboolean installed)
         e = g_new0 (Ext, 1);
         e->name = g_strdup (name);
         e->title = g_strdup (title && *title ? tr_manifest (title) : name);
-        e->icon = g_strdup (icon && *icon ? icon : "application-x-addon-symbolic");
+        /* An icon the theme does not have would leave the row without one,
+         * out of line with the others (ROCm's "amd-symbolic"). */
+        e->icon = g_strdup (icon && *icon && gtk_icon_theme_has_icon (gtk_icon_theme_get_for_display (gdk_display_get_default ()), icon)
+                                ? icon : "application-x-addon-symbolic");
         e->description = g_strdup (tr_manifest (xe_str (o, "description")));
         e->special = xe_bool (o, "special", FALSE);
         e->on = xe_bool (o, "on", FALSE);

@@ -2,14 +2,17 @@
 # library with the pages that our patches add to GNOME's panels, and the
 # Dock panel, a panel of its own (sidebar row "Dock").
 panels_list += 'dock'
+panels_list += 'overview'
 
 install_data(
   'gnome-dock-panel.desktop',
+  'gnome-overview-panel.desktop',
   install_dir: control_center_desktopdir
 )
 
 sources = files(
   'cc-dock-panel.c',
+  'cc-overview-panel.c',
   'xe-extensions.c',
   'xe-glass.c',
   'xe-hooks.c',

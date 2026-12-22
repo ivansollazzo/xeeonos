@@ -229,6 +229,27 @@ xe_update_summary (void)
     return g_strdup (XE_("XeeonOS is up to date"));
 }
 
+XeUpdateAction
+xe_update_action (void)
+{
+    g_autofree char *installed = NULL;
+    g_autofree char *available = NULL;
+
+    if (xe_unit_running (SERVICE) || xe_unit_running (EXT_SERVICE))
+        return XE_UPDATE_NONE;
+    installed = installed_waiting ();
+    if (installed != NULL)
+        return XE_UPDATE_RESTART;
+    available = read_trimmed (AVAILABLE);
+    return available != NULL ? XE_UPDATE_INSTALL : XE_UPDATE_NONE;
+}
+
+void
+xe_update_install (XeUnitDone done, gpointer data)
+{
+    xe_unit_start (SERVICE, done, data);
+}
+
 /* ---- the dot ---- */
 
 static void

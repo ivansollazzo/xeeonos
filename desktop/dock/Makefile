@@ -1,13 +1,12 @@
-# Basic Makefile
+# Basic Makefile (Dash to Dock's): `make _build` is what install.sh runs;
+# `make mergepo` updates the translations from the code.
 
-UUID = xeeonos-dock@xeeonos.github.io
 BASE_MODULES = extension.js \
                metadata.json \
                COPYING \
                $(NULL)
 
 EXTRA_MODULES = \
-                appSpread.js \
                 dash.js \
                 docking.js \
                 appIcons.js \
@@ -28,31 +27,12 @@ EXTRA_MODULES = \
                 desktopIconsIntegration.js \
                 $(NULL)
 
-EXTRA_MEDIA = glossy.svg \
-              highlight_stacked_bg.svg \
-              highlight_stacked_bg_h.svg \
-              $(NULL)
-
 MSGSRC = $(wildcard po/*.po)
-ifeq ($(strip $(DESTDIR)),)
-	INSTALLTYPE = local
-	INSTALLBASE = $(HOME)/.local/share/gnome-shell/extensions
-else
-	INSTALLTYPE = system
-	SHARE_PREFIX = $(DESTDIR)/usr/share
-	INSTALLBASE = $(SHARE_PREFIX)/gnome-shell/extensions
-endif
-INSTALLNAME = xeeonos-dock@xeeonos.github.io
 
-# The command line passed variable VERSION is used to set the version string
-# in the metadata and in the generated zip-file. If no VERSION is passed, the
-# current commit SHA1 is used as version number in the metadata while the
-# generated zip file has no string attached.
-ifdef VERSION
-	VSTRING = _v$(VERSION)
-else
+# install.sh passes VERSION (the version in metadata.json); without it the
+# current commit is written into the metadata.
+ifndef VERSION
 	VERSION = $(shell git rev-parse HEAD)
-	VSTRING =
 endif
 
 all: extension
@@ -94,38 +74,12 @@ else
 	sassc --omit-map-comment _stylesheet.scss stylesheet.css
 endif
 
-install: install-local
-
-install-local: _build
-	rm -rf $(INSTALLBASE)/$(INSTALLNAME)
-	mkdir -p $(INSTALLBASE)/$(INSTALLNAME)
-	cp -r ./_build/* $(INSTALLBASE)/$(INSTALLNAME)/
-ifeq ($(INSTALLTYPE),system)
-	# system-wide settings and locale files
-	rm -r $(INSTALLBASE)/$(INSTALLNAME)/schemas $(INSTALLBASE)/$(INSTALLNAME)/locale
-	mkdir -p $(SHARE_PREFIX)/glib-2.0/schemas $(SHARE_PREFIX)/locale
-	cp -r ./schemas/*.gschema.xml $(SHARE_PREFIX)/glib-2.0/schemas
-	cp -r ./_build/locale/* $(SHARE_PREFIX)/locale
-else
-	cp schemas/gschemas.compiled $(INSTALLBASE)/$(INSTALLNAME)/schemas/
-endif
-	-rm -fR _build
-	echo done
-
-zip-file: _build check
-	cd _build ; \
-	zip -qr "$(UUID)$(VSTRING).zip" .
-	mv _build/$(UUID)$(VSTRING).zip ./
-	-rm -fR _build
-
 _build: all
 	-rm -fR ./_build
 	mkdir -p _build
 	cp $(BASE_MODULES) $(EXTRA_MODULES) _build
 	cp -a dependencies _build
 	cp stylesheet.css _build
-	mkdir -p _build/media
-	cd media ; cp $(EXTRA_MEDIA) ../_build/media/
 	mkdir -p _build/schemas
 	cp schemas/*.gschema.xml _build/schemas/
 	mkdir -p _build/locale
@@ -136,14 +90,3 @@ _build: all
 		cp $$l $$lf/LC_MESSAGES/xeeonos-dock.mo; \
 	done;
 	sed -i 's/"version": -1/"version": "$(VERSION)"/'  _build/metadata.json;
-
-ifeq ($(strip $(ESLINT)),)
-    ESLINT = eslint
-endif
-
-ifneq ($(strip $(ESLINT_TAP)),)
-    ESLINT_ARGS = -f tap
-endif
-
-check:
-	ESLINT_USE_FLAT_CONFIG=false $(ESLINT) $(ESLINT_ARGS) .

@@ -177,8 +177,11 @@ the defaults are in `zz-xeeonos.gschema.override`.
     apps), and its right-click menu on the app grid button has only "Dock
     Settings…", which opens that page. A click on an icon focuses the app,
     minimizes it if it is already focused, or shows the previews of its
-    windows. The original authors are credited in `desktop/dock/README.md`
-    and the GPL licence. A floating dock at the bottom with the look of GNOME's own dash (built-in
+    windows. What XeeonOS never uses is removed from the code with its
+    settings (other indicator styles, custom colours and transparency,
+    other click actions, app spread, panel mode; list in
+    `desktop/dock/README.md`). The original authors are credited in the
+    Credits section of `desktop/dock/README.md`, under the GPL licence. A floating dock at the bottom with the look of GNOME's own dash (built-in
     theme), that moves out of the way of windows, with
     Files, Firefox, Ptyxis, Calendar, Clocks, Weather, Software and
     Settings, then the trash and mounted drives (files can be dropped on

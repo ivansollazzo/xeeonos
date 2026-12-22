@@ -35,8 +35,8 @@ What XeeonOS changed:
   theme or straight corners);
 - translations only for the languages of XeeonOS (it, de, fr, es, pt_BR).
 
-Kept on purpose: the trash and the drives in the
-dock (on by default) (`locations.js`, `fileManager1API.js`) and the space kept free for
+Kept on purpose: the trash and the drives in the dock (on by default,
+see above) (`locations.js`, `fileManager1API.js`) and the space kept free for
 desktop icons (`desktopIconsIntegration.js`), used with the desktop icons;
 the unread counts and progress bars (`launcherAPI.js`,
 `notificationsMonitor.js`); Super+1…9 for the apps of the dock.

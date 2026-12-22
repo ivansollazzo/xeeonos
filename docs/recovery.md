@@ -78,6 +78,15 @@ not safe. If no version starts at all, use the installation medium
   that asks for a factory reset at the next boot. `systemd-repart` then erases
   the partitions marked `FactoryReset=yes` in `/usr/lib/repart.d`: only the
   data partition.
+- At that boot the new data partition only gets opened once
+  `systemd-factory-reset-complete` has asked udev to announce the disks again
+  (until then udev hides it on purpose). That announcement was lost twice in
+  CI, leaving the boot in emergency mode. So the initrd's
+  `xeeonos-factory-reset-watch.service` (this boot only) waits for the opened
+  partition and, after 10 seconds without it, prints the udev state and asks
+  udev again every 10 seconds. If the boot still fails, the emergency mode of
+  this boot prints the same state and restarts: the next boot is an ordinary
+  one, with the empty data partition already there.
 - Each action can also be run without the menu, in Recovery only:
   `xctl recovery <reinstall|rollback|network|encryption|shell|install|erase|reboot> [--yes]`.
 

@@ -1,0 +1,22 @@
+#!/usr/bin/bash
+# Prints, on the console, what the initrd knows about the data partition:
+# why /dev/disk/by-designator/root (the opened data partition, which the boot
+# waits for) is missing. Called when the boot is about to fail (emergency
+# mode) and by xeeonos-factory-reset-watch.service. Read-only. (The initrd
+# has coreutils and sed, not grep.)
+echo "XeeonOS: data partition state (initrd)"
+echo "  factory reset: $(/usr/lib/systemd/systemd-factory-reset status 2>/dev/null; true)"
+echo "  links: $(cd /dev && ls -d disk/by-designator/* gpt-auto-root* mapper/* 2>/dev/null | tr '\n' ' ')"
+for dev in /sys/class/block/*; do
+    name=${dev##*/}
+    props=$(udevadm info --query=property --name="/dev/$name" 2>/dev/null |
+        sed -nE '/^(ID_FS_TYPE|ID_PART_ENTRY_NAME|ID_PART_GPT_AUTO_ROOT(_DISK)?|ID_DISSECT_IMAGE|ID_DISSECT_PART_DESIGNATOR|ID_FACTORY_RESET|DM_NAME|SYSTEMD_READY)=/p' |
+        tr '\n' ' ')
+    [ -n "$props" ] && echo "  $name: $props"
+done
+for unit in systemd-repart.service systemd-factory-reset-complete.service \
+            systemd-cryptsetup@root.service 'dev-disk-by\x2ddesignator-root\x2dluks.device' \
+            'dev-disk-by\x2ddesignator-root.device'; do
+    echo "  $unit: $(systemctl show -P ActiveState "$unit" 2>/dev/null)/$(systemctl show -P Result "$unit" 2>/dev/null)"
+done
+journalctl -b -q --no-pager -o short-monotonic -p warning 2>/dev/null | tail -n 15 | sed 's/^/  /'

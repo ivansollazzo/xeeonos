@@ -1571,7 +1571,8 @@ class WindowGlasses {
         } catch {}
         this._monitor = seen.monitor_directory(Gio.FileMonitorFlags.NONE, null);
         this._monitor.connectObject('changed', () => this._readSeen(), this);
-        global.display.connectObject('window-created', (_d, win) => this._add(win), this);
+        this._watched = new Set();
+        global.display.connectObject('window-created', (_d, win) => this._watch(win), this);
         this._readSeen();
     }
 
@@ -1588,7 +1589,25 @@ class WindowGlasses {
         if (added.length)
             console.log(`XeeonOS Shell: window glass for ${[...seen].sort().join(' ')}`);
         for (const actor of global.get_window_actors())
-            this._add(actor.meta_window);
+            this._watch(actor.meta_window);
+    }
+
+    // A new window often has no application id yet (on Wayland it comes
+    // with the client's first requests) and no actor to draw in: check it
+    // again when either arrives and when it is first shown. (Checking only
+    // at window-created left every window opened after login without glass:
+    // it appeared only when the glass was turned off and on again.)
+    _watch(win) {
+        if (!this._watched.has(win)) {
+            this._watched.add(win);
+            win.connectObject(
+                'shown', () => this._add(win),
+                'notify::gtk-application-id', () => this._add(win),
+                'notify::wm-class', () => this._add(win),
+                'unmanaged', () => this._watched.delete(win),
+                this);
+        }
+        this._add(win);
     }
 
     _wanted(win) {
@@ -1603,14 +1622,8 @@ class WindowGlasses {
         if (this._glasses.has(win) || !this._wanted(win))
             return;
         const actor = win.get_compositor_private();
-        if (!actor) {
-            // Not drawn yet: when it is shown.
-            win.connectObject('shown', () => {
-                win.disconnectObject(this);
-                this._add(win);
-            }, this);
-            return;
-        }
+        if (!actor)
+            return; // not drawn yet: again when it is shown
         const glass = new WindowGlass(this._wallpaper, win, actor);
         this._glasses.set(win, glass);
         glass.connect('destroy', () => this._glasses.delete(win));
@@ -1620,7 +1633,6 @@ class WindowGlasses {
     _remove(win) {
         const glass = this._glasses.get(win);
         this._glasses.delete(win);
-        win.disconnectObject(this);
         if (glass && !glass.gone)
             glass.destroy();
     }
@@ -1636,8 +1648,9 @@ class WindowGlasses {
         global.display.disconnectObject(this);
         for (const win of [...this._glasses.keys()])
             this._remove(win);
-        for (const actor of global.get_window_actors())
-            actor.meta_window.disconnectObject(this);
+        for (const win of this._watched)
+            win.disconnectObject(this);
+        this._watched.clear();
     }
 }
 

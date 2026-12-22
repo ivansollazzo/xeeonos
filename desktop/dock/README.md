@@ -20,7 +20,8 @@ What XeeonOS changed:
   `desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c`), and the
   menu of the app grid button opens it ("Dock Settings…");
 - the XeeonOS defaults are the defaults of the schema: bottom, hides when a
-  window touches it, 48 px icons, no trash or disks, app grid button at the
+  window touches it, 48 px icons, the trash and mounted drives (files from
+  the desktop can be dropped on them), app grid button at the
   end, unread counts on the icons, its own theme, straight to the desktop
   after login, click = focus, minimize or show the window previews;
 - a new setting `running-indicators` (the dots under running apps, on by

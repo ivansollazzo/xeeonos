@@ -622,7 +622,7 @@ TIMEOUT=2700 tools/boot-test.sh \
     --expect "ACCENT-'slate'" \
     --expect "WALLPAPER-'file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'" \
     --expect "WALLPAPER-FILE-OK" \
-    --expect "DOCK-trash-false" \
+    --expect "DOCK-trash-true" \
     --expect "FAVORITES-\['org.gnome.Nautilus.desktop', 'org.mozilla.firefox.desktop', 'org.gnome.Ptyxis.desktop'" \
     --expect "GTKCSS-copied" \
     --expect "GTKCSS-imported" \

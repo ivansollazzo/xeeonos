@@ -216,8 +216,6 @@ export const DockAbstractAppIcon = GObject.registerClass({
         this._progress = 0;
 
         [
-            'apply-custom-theme',
-            'running-indicator-style',
             'running-indicators',
             'show-icons-emblems',
             'show-icons-notifications-counter',

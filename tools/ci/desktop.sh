@@ -281,6 +281,19 @@ sed s,^,SETTINGS-LOG-, /tmp/settings.log | head -20
 pkill -u test -x gnome-control-c || true
 rm -f /var/lib/xeeonos/update-installed
 sleep 5
+# A window opened again, now that Settings is already known (seen/):
+# glass behind it at once, without turning the glass off and on (a new
+# window has no application id yet when GNOME creates it; on a real
+# login every app is already known, and its windows got no glass).
+behind() {
+    journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: window glass behind org.gnome.Settings'
+}
+before=$(behind)
+runuser -u test -- env $session_vars gnome-control-center >>/tmp/settings.log 2>&1 &
+sleep 15
+test "$(behind)" -gt "$before" && echo GLASS-REOPEN-glass
+pkill -u test -x gnome-control-c || true
+sleep 5
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|glass on|window glass)' \
     | uniq | sed s,^,LOOK-,
@@ -523,6 +536,7 @@ TIMEOUT=2700 tools/boot-test.sh \
     --expect "SETTINGS-page-background-exit-0" \
     --expect "GLASS-HC-on-Sidebars=false" \
     --expect "GLASS-HC-off-Sidebars=true" \
+    --expect "GLASS-REOPEN-glass" \
     --expect "GLASS-FLATPAK-GIO_EXTRA_MODULES=/var/lib/xeeonos/gio-modules" \
     --expect "GLASS-FLATPAK-module-copied" \
     --expect "LOOK-XeeonOS Shell: glass on: top-bar dock menus overview sidebars" \

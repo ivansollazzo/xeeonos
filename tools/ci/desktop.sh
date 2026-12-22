@@ -351,6 +351,9 @@ grep -q 'XeeonOS ist auf dem neuesten Stand' /usr/share/locale/de/LC_MESSAGES/xe
 test -f /usr/share/xeeonos-settings/icons/xeeonos-up-to-date-symbolic.svg && echo SETTINGS-icon-up-to-date
 pkaction --action-id io.github.xeeonos.xctl --verbose 2>&1 | grep -q 'implicit active: *auth_admin_keep' && echo SETTINGS-xctl-action
 test -e /usr/bin/xeeonos-control-panel || echo SETTINGS-old-app-gone
+# Settings > Applications needs the parental controls of malcontent (an error
+# page without them).
+ls /usr/share/accountsservice/interfaces/ | grep -q ParentalControls && echo SETTINGS-malcontent
 runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" \
     systemctl --user is-active xeeonos-update-notify.path | sed s,^,NOTIFY-,
 notified=/home/test/.local/share/xeeonos/update-notified
@@ -534,6 +537,7 @@ TIMEOUT=2700 tools/boot-test.sh \
     --expect "SETTINGS-IT-translated" \
     --expect "SETTINGS-xctl-action" \
     --expect "SETTINGS-old-app-gone" \
+    --expect "SETTINGS-malcontent" \
     --expect "SETTINGS-page-system-exit-0" \
     --expect "SETTINGS-page-dock-exit-0" \
     --expect "NOTIFY-active" \

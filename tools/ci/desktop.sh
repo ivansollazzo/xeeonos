@@ -71,7 +71,7 @@ pgrep -u test -l -x gnome-shell | sed s,^,DESKTOP-,
 pgrep -u test -x gnome-shell >/dev/null || diag test
 sleep 15
 uid=$(id -u test)
-# The XeeonOS look (docs/desktop.md): the four extensions are active, the
+# The XeeonOS look (docs/desktop.md): the five extensions are active, the
 # defaults are set, the colour files are in the home, the login screen theme
 # has the XeeonOS background; screenshots of the empty desktop and of a
 # maximized Ptyxis (bar solid, XeeonOS palette) for the log.
@@ -80,7 +80,7 @@ as_test() {
         XDG_RUNTIME_DIR="/run/user/$uid" "$@"
 }
 for uuid in xeeonos-shell@xeeonos.github.io xeeonos-dock@xeeonos.github.io \
-    appindicatorsupport@rgcjonas.gmail.com \
+    desktop-icons@xeeonos.github.io appindicatorsupport@rgcjonas.gmail.com \
     dynamic-calendar-and-clocks-icons-reborn@thecalamityjoe87.github.com; do
     info=$(as_test env LC_ALL=C.UTF-8 LANGUAGE=C gnome-extensions info "$uuid" 2>&1)
     echo "$info" | sed s,^,EXTENSION-INFO-,
@@ -108,6 +108,29 @@ journalctl -b --no-pager -o short-monotonic | grep -E 'XeeonOS Shell|gnome-shell
 as_test gsettings list-keys org.gnome.Ptyxis.Profile | tr '\n' ' ' | sed s,^,PTYXIS-KEYS-,; echo
 as_test gsettings get org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/ci/ palette | sed s,^,PTYXIS-PALETTE-,
 as_test gsettings get org.gnome.Ptyxis interface-style | sed s,^,PTYXIS-STYLE-,
+# XeeonOS Desktop Icons (desktop/desktop-icons): its program runs, without
+# WebKit (no desktop widgets); a few files on the desktop for the
+# screenshot; the labels follow the wallpaper (XeeonOS Shell); the switch
+# of Settings (show-icons) stops and starts the program.
+desktop_dir=$(as_test xdg-user-dir DESKTOP)
+as_test mkdir -p "$desktop_dir/Progetti"
+as_test sh -c "echo XeeonOS > '$desktop_dir/Note.txt'"
+as_test cp /usr/share/pixmaps/xeeonos-logo-light.svg "$desktop_dir/Logo.svg" 2>/dev/null || true
+icons_pid() { pgrep -u test -f 'desktop-icons@xeeonos.github.io/app/adw-ding.js' | head -1; }
+sleep 10
+pid=$(icons_pid)
+if [[ -n $pid ]]; then
+    echo ICONS-running
+    grep -q -i webkit "/proc/$pid/maps" && echo ICONS-webkit-loaded || echo ICONS-no-webkit
+    grep VmRSS "/proc/$pid/status" | tr -s ' \t' ' ' | sed s,^,ICONS-memory-,
+fi
+as_test gsettings set org.gnome.shell.extensions.xeeonos-desktop-icons show-icons false
+sleep 10
+[[ -z $(icons_pid) ]] && echo ICONS-off-stopped
+as_test gsettings set org.gnome.shell.extensions.xeeonos-desktop-icons show-icons true
+sleep 15
+[[ -n $(icons_pid) ]] && echo ICONS-on-running
+as_test gsettings get org.gnome.shell.extensions.xeeonos-desktop-icons dark-text-in-labels | sed s,^,ICONS-dark-labels-,
 echo SHOW-DESKTOP
 sleep 30
 session_vars=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user show-environment \
@@ -580,6 +603,12 @@ TIMEOUT=2700 tools/boot-test.sh \
     --expect "LOGOUT-true" \
     --expect "EXTENSION-xeeonos-shell@xeeonos.github.io-ACTIVE" \
     --expect "EXTENSION-xeeonos-dock@xeeonos.github.io-ACTIVE" \
+    --expect "EXTENSION-desktop-icons@xeeonos.github.io-ACTIVE" \
+    --expect "ICONS-running" \
+    --expect "ICONS-no-webkit" \
+    --expect "ICONS-off-stopped" \
+    --expect "ICONS-on-running" \
+    --expect "LOOK-XeeonOS Shell: icon labels (dark|light)" \
     --expect "EXTENSION-appindicatorsupport@rgcjonas.gmail.com-ACTIVE" \
     --expect "EXTENSION-dynamic-calendar-and-clocks-icons-reborn@thecalamityjoe87.github.com-ACTIVE" \
     --expect "ACCENT-'slate'" \

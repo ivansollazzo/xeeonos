@@ -374,6 +374,8 @@ class SmallWallpaper {
 // linear luminance of the (blurred) wallpaper under the bar. Above LIGHT:
 // light veil and dark text and icons; below: dark veil and white.
 const LIGHT = 0.5;
+// The settings of XeeonOS Desktop Icons (desktop/desktop-icons).
+const ICONS_SCHEMA = 'org.gnome.shell.extensions.xeeonos-desktop-icons';
 // The veils, as [r, g, b, alpha at their strongest].
 const VEIL_LIGHT = [250 / 255, 250 / 255, 250 / 255, 0.62];
 const VEIL_DARK = [0, 0, 0, 0.50];
@@ -555,6 +557,25 @@ class TopBar {
             w.get_frame_rect().y <= bottom);
     }
 
+    // XeeonOS Desktop Icons: the labels of the icons are dark on a light
+    // wallpaper and white on a dark one, with the rule of the bar but on the
+    // whole wallpaper (the icons sit everywhere on it).
+    _labels(monitor) {
+        const lum = this._wallpaper.luminance(monitor, monitor.x, monitor.y,
+            monitor.width, monitor.height);
+        const dark = lum > LIGHT;
+        if (dark === this._darkLabels)
+            return;
+        this._darkLabels = dark;
+        const source = Gio.SettingsSchemaSource.get_default();
+        if (!source.lookup(ICONS_SCHEMA, true))
+            return;
+        const settings = new Gio.Settings({schema_id: ICONS_SCHEMA});
+        if (settings.get_boolean('dark-text-in-labels') !== dark)
+            settings.set_boolean('dark-text-in-labels', dark);
+        console.log(`XeeonOS Shell: icon labels ${dark ? 'dark' : 'light'} (luminance ${lum.toFixed(3)})`);
+    }
+
     // `again`: the wallpaper, the monitors or the bar changed, draw again.
     update(again = false) {
         const monitor = Main.layoutManager.primaryMonitor;
@@ -565,6 +586,8 @@ class TopBar {
                 monitor.width, Math.max(1, Main.panel.height));
             light = lum > LIGHT;
         }
+        if (monitor)
+            this._labels(monitor);
         if (light !== this.light) {
             this.light = light;
             console.log(`XeeonOS Shell: look ${light ? 'light' : 'dark'} (luminance ${lum.toFixed(3)})`);

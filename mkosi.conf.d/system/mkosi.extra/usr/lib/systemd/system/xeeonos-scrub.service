@@ -6,6 +6,11 @@ Description=Check the data partition for damage (Btrfs scrub)
 ConditionPathIsMountPoint=/
 
 [Service]
+# Background work: CPU only when nothing else wants it, and a small share
+# of the disk where its scheduler honours it (BFQ: SATA and USB disks,
+# 60-xeeonos-io-scheduler.rules). See docs/performance.md.
+CPUWeight=idle
+IOWeight=10
 Type=oneshot
 ExecStart=/usr/bin/btrfs scrub start -B -c 3 /
 Nice=19

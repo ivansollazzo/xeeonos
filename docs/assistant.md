@@ -56,7 +56,7 @@ Only through commands, with JSON answers:
   FILE` (both files mode 0600, in `/run`);
 - Recovery: `xctl recovery --info`, then `xctl recovery reinstall|rollback`,
   `xctl snapshots restore`, `xctl encryption on|off --password-stdin`,
-  `xctl tpm on|off`, `xctl recovery erase --yes`, with `XCTL_STATUS` for the
+  `xctl encryption tpm on|off`, `xctl recovery erase --yes`, with `XCTL_STATUS` for the
   progress;
 - network: `nmcli` (Wi-Fi list, connect with a password).
 

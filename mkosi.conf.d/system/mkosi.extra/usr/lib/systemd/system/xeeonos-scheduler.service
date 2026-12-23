@@ -1,0 +1,19 @@
+# The CPU scheduler scx_lavd (sched_ext, in the kernel): made for
+# interactive use, it keeps the desktop, sound and games smooth when the
+# processor is busy (a build, an update, a game). It runs as a BPF program
+# loaded by this service; if it stops or misbehaves, the kernel goes back to
+# its own scheduler (EEVDF) by itself. docs/performance.md.
+[Unit]
+Description=XeeonOS CPU scheduler (scx_lavd)
+Documentation=https://github.com/xeeonos/core/blob/testing/docs/performance.md
+ConditionPathIsDirectory=/sys/kernel/sched_ext
+ConditionKernelCommandLine=!xeeonos.recovery
+After=local-fs.target
+
+[Service]
+ExecStart=/usr/bin/scx_lavd
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

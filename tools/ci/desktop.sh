@@ -185,6 +185,21 @@ sleep 20
 # One glass per dock, created once (PR #96 stacked ~200 over the dock):
 # counted before the scale changes below, which make the docks again.
 glasses=$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass on')
+# A user from before XeeonOS Desktop Icons (their own list of extensions,
+# without it): at the next login it is turned on once, and stays off when
+# the user turns it off (/usr/lib/xeeonos/default-extensions, run by
+# xeeonos-desktop-files.service). Tried on a copy of the state, then put back.
+# (After the glasses are counted: changing the list makes the dock again.)
+defext_saved=$(as_test gsettings get org.gnome.shell enabled-extensions)
+as_test gsettings set org.gnome.shell enabled-extensions "['xeeonos-shell@xeeonos.github.io', 'xeeonos-dock@xeeonos.github.io']"
+as_test mv /home/test/.local/state/xeeonos/default-extensions /tmp/defext-state 2>/dev/null
+as_test /usr/lib/xeeonos/default-extensions | sed s,^,DEFEXT-,
+as_test gsettings get org.gnome.shell enabled-extensions | grep -q "desktop-icons@xeeonos.github.io" && echo DEFEXT-old-user-on
+as_test gsettings set org.gnome.shell enabled-extensions "['xeeonos-shell@xeeonos.github.io', 'xeeonos-dock@xeeonos.github.io']"
+as_test /usr/lib/xeeonos/default-extensions
+as_test gsettings get org.gnome.shell enabled-extensions | grep -q "desktop-icons@xeeonos.github.io" || echo DEFEXT-turned-off-stays-off
+as_test gsettings set org.gnome.shell enabled-extensions "$defext_saved"
+sleep 10
 # The same at 125% (Ivan's ThinkPad: fractional scale, where the quick
 # settings were see-through).
 gdctl() { runuser -u test -- env $session_vars gdctl "$@"; }
@@ -593,6 +608,7 @@ TIMEOUT=2700 tools/boot-test.sh \
     --expect "LOOK-XeeonOS Shell: glass on: top-bar dock menus overview sidebars" \
     --expect "LOOK-XeeonOS Shell: glass on: none" \
     --expect "LOOK-XeeonOS Shell: window glass behind org.gnome.Settings" \
+    --expect "LOOK-XeeonOS Shell: window glass under the sidebar of org.gnome.Settings" \
     --expect "APP-gnome-software-starts" \
     --expect "APP-simple-scan-starts" \
     --expect "APP-gnome-control-center-starts" \
@@ -633,6 +649,9 @@ TIMEOUT=2700 tools/boot-test.sh \
     --expect "EXTENSION-xeeonos-shell@xeeonos.github.io-ACTIVE" \
     --expect "EXTENSION-xeeonos-dock@xeeonos.github.io-ACTIVE" \
     --expect "EXTENSION-desktop-icons@xeeonos.github.io-ACTIVE" \
+    --expect "DEFEXT-Turned on desktop-icons@xeeonos.github.io" \
+    --expect "DEFEXT-old-user-on" \
+    --expect "DEFEXT-turned-off-stays-off" \
     --expect "ICONS-running" \
     --expect "ICONS-no-webkit" \
     --expect "ICONS-off-stopped" \

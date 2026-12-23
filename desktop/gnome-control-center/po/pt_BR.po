@@ -1590,6 +1590,10 @@ msgid "Gaming"
 msgstr "Jogos"
 
 #. Extension manifest (extensions.txt)
+msgid "Gaming: GameMode, no split-lock slowdown"
+msgstr "Jogos: GameMode, sem lentidão por split-lock"
+
+#. Extension manifest (extensions.txt)
 msgid "Gaming: GameMode, the scx_lavd CPU scheduler, no split-lock slowdown"
 msgstr ""
 "Jogos: GameMode, o escalonador de CPU scx_lavd, sem lentidão por split-lock"

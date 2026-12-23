@@ -24,6 +24,13 @@
  * ~/.config/xeeonos/glass/seen/<application id> (written here): the
  * applications that showed a sidebar, listed by Settings and given the
  * blurred wallpaper behind their windows by XeeonOS Shell.
+ * ~/.config/xeeonos/glass/sidebar/<application id> (written here): where
+ * the sidebar ends, so that XeeonOS Shell draws the wallpaper only under
+ * it and not under the opaque content: one line "start|end <edge>
+ * <window width>" in logical pixels, from the window's left edge (start:
+ * the right edge of a sidebar on the left; end: the left edge of a sidebar
+ * on the right). The window's width says how to stretch it to another
+ * width: a sidebar never grows more than its window.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later */
 
@@ -45,6 +52,9 @@ static struct {
     void (*remove_class) (gpointer widget, const char *name);
     gboolean (*has_class) (gpointer widget, const char *name);
     GListModel *(*toplevels) (void);
+    gboolean (*compute_bounds) (gpointer widget, gpointer target, gpointer out_bounds);
+    int (*get_width) (gpointer widget);
+    gpointer (*get_surface) (gpointer native);
     /* libadwaita, found once the program has loaded it */
     GType (*navigation_type) (void);
     GType (*overlay_type) (void);
@@ -81,6 +91,11 @@ find_gtk (void)
     fn.remove_class = sym ("gtk_widget_remove_css_class");
     fn.has_class = sym ("gtk_widget_has_css_class");
     fn.toplevels = sym ("gtk_window_get_toplevels");
+    /* For the sidebar's place only: without them, the glass is drawn
+     * under the whole window, as before. */
+    fn.compute_bounds = sym ("gtk_widget_compute_bounds");
+    fn.get_width = sym ("gtk_widget_get_width");
+    fn.get_surface = sym ("gtk_native_get_surface");
     /* All of GTK 4, or nothing (GTK 3 has no gtk_widget_add_css_class). */
     return fn.widget_type && fn.window_type && fn.is_initialized && fn.get_root &&
            fn.get_mapped && fn.first_child && fn.next_sibling && fn.add_class &&
@@ -159,31 +174,101 @@ note_seen (void)
         g_file_set_contents (path, "", 0, NULL);
 }
 
-/* A sidebar next to the content somewhere in the window. */
-static gboolean
-has_sidebar (gpointer widget)
+/* The split view showing a sidebar next to the content somewhere in the
+ * window, or NULL. */
+static gpointer
+find_sidebar (gpointer widget)
 {
     if (!fn.get_mapped (widget))
-        return FALSE;
+        return NULL;
     if (is_split_view (widget)) {
         gboolean collapsed = TRUE;
         g_object_get (widget, "collapsed", &collapsed, NULL);
         if (!collapsed)
-            return TRUE;
+            return widget;
     }
-    for (gpointer child = fn.first_child (widget); child; child = fn.next_sibling (child))
-        if (has_sidebar (child))
-            return TRUE;
-    return FALSE;
+    for (gpointer child = fn.first_child (widget); child; child = fn.next_sibling (child)) {
+        gpointer view = find_sidebar (child);
+        if (view)
+            return view;
+    }
+    return NULL;
+}
+
+/* graphene_rect_t, as gtk_widget_compute_bounds fills it. */
+typedef struct {
+    float x, y, width, height;
+} Rect;
+
+/* Where the sidebar of `view` ends in `window` (see the top of the file),
+ * written only when it changed. */
+static void
+note_sidebar (gpointer window, gpointer view)
+{
+    static char *last;
+    const char *id = application_id ();
+    if (!id || !fn.compute_bounds || !fn.get_width)
+        return;
+    gpointer sidebar = NULL;
+    g_object_get (view, "sidebar", &sidebar, NULL);
+    if (!sidebar)
+        return;
+    int end = 0; /* GTK_PACK_START */
+    if (g_object_class_find_property (G_OBJECT_GET_CLASS (view), "sidebar-position"))
+        g_object_get (view, "sidebar-position", &end, NULL);
+    Rect r;
+    gboolean ok = fn.compute_bounds (sidebar, window, &r);
+    g_object_unref (sidebar);
+    int width = fn.get_width (window);
+    if (!ok || r.width <= 0 || width <= 0)
+        return;
+    g_autofree char *line = end ? g_strdup_printf ("end %d %d\n", (int) r.x, width)
+                                : g_strdup_printf ("start %d %d\n", (int) (r.x + r.width + 0.999f), width);
+    if (g_strcmp0 (line, last) == 0)
+        return;
+    g_free (last);
+    last = g_strdup (line);
+    g_autofree char *sidebars = g_build_filename (dir, "sidebar", NULL);
+    g_autofree char *path = g_build_filename (sidebars, id, NULL);
+    if (g_mkdir_with_parents (sidebars, 0700) == 0)
+        g_file_set_contents (path, line, -1, NULL);
+}
+
+static void queue_window (gpointer window);
+
+/* The window got a new size: the sidebar may have one too (a share of the
+ * window's width). Runs after GTK laid the window out. */
+static void
+on_layout (gpointer surface, int width, int height, gpointer window)
+{
+    queue_window (window);
+}
+
+static void
+follow_size (gpointer window)
+{
+    if (!fn.get_surface || g_object_get_data (window, CLASS "-layout"))
+        return;
+    gpointer surface = fn.get_surface (window);
+    if (!surface)
+        return;
+    g_object_set_data (window, CLASS "-layout", GINT_TO_POINTER (1));
+    g_signal_connect_object (surface, "layout", G_CALLBACK (on_layout), window,
+                             G_CONNECT_AFTER);
 }
 
 static void
 check_window (gpointer window)
 {
-    gboolean sidebar = has_sidebar (window);
+    gpointer view = find_sidebar (window);
+    gboolean sidebar = view != NULL;
     if (sidebar)
         note_seen ();
     gboolean glass = sidebar && sidebars_on && !excluded && !high_contrast;
+    if (glass) {
+        follow_size (window);
+        note_sidebar (window, view);
+    }
     if (glass && !fn.has_class (window, CLASS))
         fn.add_class (window, CLASS);
     else if (!glass && fn.has_class (window, CLASS))

@@ -1,0 +1,6 @@
+# SATA and USB disks, SD cards: the BFQ scheduler, which shares the disk by
+# the weights of the services (updates, scrub and the other background work
+# have IOWeight=10, docs/performance.md) and keeps the desktop responsive
+# while they run. NVMe disks keep "none": they are fast enough, and BFQ
+# would cost more than it gives.
+ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="sd[a-z]*|mmcblk[0-9]*", ENV{DEVTYPE}=="disk", ATTR{queue/scheduler}="bfq"

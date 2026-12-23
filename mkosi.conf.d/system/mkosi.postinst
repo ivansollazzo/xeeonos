@@ -6,3 +6,13 @@ set -euo pipefail
 
 # tmpfiles snippets from Arch packages that expect a fully populated /etc.
 rm -f "$BUILDROOT"/usr/lib/tmpfiles.d/{arch,audit,openssh}.conf
+
+# Terminal tools that ship a menu entry: htop (module tools) and lstopo
+# (hwloc, pulled in by other packages) stay commands, without an icon in the
+# app grid and on the Settings Apps page.
+for app in htop lstopo; do
+    f="$BUILDROOT/usr/share/applications/$app.desktop"
+    if test -f "$f" && ! grep -q '^NoDisplay=' "$f"; then
+        sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$f"
+    fi
+done

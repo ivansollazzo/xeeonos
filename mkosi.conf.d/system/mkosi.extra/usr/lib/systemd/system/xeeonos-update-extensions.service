@@ -10,6 +10,11 @@ After=network-online.target
 Conflicts=xeeonos-update.service
 
 [Service]
+# Background work: CPU only when nothing else wants it, and a small share
+# of the disk where its scheduler honours it (BFQ: SATA and USB disks,
+# 60-xeeonos-io-scheduler.rules). See docs/performance.md.
+CPUWeight=idle
+IOWeight=10
 Type=oneshot
 Environment=XCTL_STATUS=/run/xeeonos-update/status
 RuntimeDirectory=xeeonos-update

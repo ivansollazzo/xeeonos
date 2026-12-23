@@ -57,6 +57,15 @@ EARLY_FILES = [
     ["usr/lib/xeeonos/extensions-early"],
     ["usr/lib/systemd/system/xeeonos-extensions-early.service"],
 ]
+# The boot screen's fonts (Plymouth without fontconfig opens these names):
+# Adwaita Sans for its words, Adwaita Mono for the log shown with Esc.
+FONT_FILES = [
+    ["usr/share/fonts/Plymouth.ttf"],
+    ["usr/share/fonts/Plymouth-monospace.ttf"],
+    ["usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf"],
+    ["usr/share/fonts/Adwaita/AdwaitaMono-Regular.ttf"],
+    ["usr/lib/xeeonos/plymouth-slow"],
+]
 
 
 def section(data: bytes, wanted: str) -> bytes:
@@ -209,6 +218,10 @@ def main() -> None:
     for paths in EARLY_FILES:
         found = any(n in files for n in paths)
         print(f"INITRD-EXTENSIONS-{paths[0]} {'yes' if found else 'MISSING'}")
+        failed |= not found
+    for paths in FONT_FILES:
+        found = any(n in files for n in paths)
+        print(f"INITRD-SCREEN-{paths[0]} {'yes' if found else 'MISSING'}")
         failed |= not found
     for name in ABSENT:
         found = name in modules

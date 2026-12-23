@@ -1731,5 +1731,49 @@ msgid "thermald: keeps Intel processors cool before they slow down"
 msgstr ""
 "thermald : garde les processeurs Intel au frais avant qu’ils ralentissent"
 
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:398
+msgid "Queued"
+msgstr "En attente"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:405
+msgid "_Retry"
+msgstr "_Réessayer"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:408
+#, c-format
+msgid "Did not work: %s"
+msgstr "Échec : %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:526
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:528
+msgid "Remove from the queue"
+msgstr "Retirer de la file d’attente"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:737
+#, c-format
+msgid "%u turned on"
+msgid_plural "%u turned on"
+msgstr[0] "%u activée"
+msgstr[1] "%u activées"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:739
+#, c-format
+msgid "%u turned off"
+msgid_plural "%u turned off"
+msgstr[0] "%u désactivée"
+msgstr[1] "%u désactivées"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:741
+#, c-format
+msgid "%u did not work"
+msgid_plural "%u did not work"
+msgstr[0] "%u en échec"
+msgstr[1] "%u en échec"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-extensions.c:750
+#, c-format
+msgid "%s · %s from the next restart"
+msgstr "%s · %s au prochain redémarrage"
+
 #~ msgid "XeeonOS"
 #~ msgstr "XeeonOS"

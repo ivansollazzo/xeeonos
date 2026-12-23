@@ -49,9 +49,14 @@ pub(super) fn activate(args: &[String]) -> Result<()> {
 /// to it. Only chooses the extensions and makes their links in
 /// /run/extensions, for the version that is starting; the initrd then lays
 /// them over /sysroot/usr (systemd-sysext --root=/sysroot) and the links stay
-/// in /run for the system. Writes nothing on the disk.
+/// in /run for the system. The system units their `Disable=` lists are
+/// masked in /run too, so that the system starts without them (not started
+/// and then stopped). Writes nothing on the disk.
 fn activate_initrd() -> Result<()> {
     let (version, active, _) = choose()?;
+    for ext in &active {
+        mask_runtime(ext);
+    }
     let names: Vec<&str> = active.iter().map(|e| e.name.as_str()).collect();
     if names.is_empty() {
         println!("Extensions for XeeonOS {version}: none");
@@ -132,6 +137,32 @@ fn choose() -> Result<(String, Vec<Extension>, Vec<String>)> {
     Ok((version, active, local))
 }
 
+/// Where `systemctl mask --runtime` puts its masks.
+const RUNTIME_UNITS: &str = "/run/systemd/system";
+
+/// Mask the units of `ext`'s `Disable=` for this boot (as `systemctl mask
+/// --runtime`, without a service manager to ask: in the initrd).
+fn mask_runtime(ext: &Extension) {
+    if ext.masks.is_empty() || fs::create_dir_all(RUNTIME_UNITS).is_err() {
+        return;
+    }
+    for unit in &ext.masks {
+        let link = Path::new(RUNTIME_UNITS).join(unit);
+        let _ = fs::remove_file(&link);
+        let _ = std::os::unix::fs::symlink("/dev/null", &link);
+    }
+}
+
+/// Undo mask_runtime() for an extension that was left out after all.
+fn unmask_runtime(ext: &Extension) {
+    for unit in &ext.masks {
+        let link = Path::new(RUNTIME_UNITS).join(unit);
+        if fs::read_link(&link).is_ok_and(|t| t == Path::new("/dev/null")) {
+            let _ = fs::remove_file(&link);
+        }
+    }
+}
+
 /// Remove every link in /run/extensions: only the extensions chosen now stay.
 fn clear_links() {
     if let Ok(dir) = fs::read_dir(config::EXTENSIONS_RUN) {
@@ -192,6 +223,9 @@ fn refresh_at_boot(mut active: Vec<Extension>, local: &[String]) -> Result<Vec<E
             println!("Extension {name} (from a file): left out, the extensions did not fit.");
             unlink(name);
         }
+        for ext in active.iter().filter(|e| local.contains(&e.name)) {
+            unmask_runtime(ext);
+        }
         active.retain(|e| !local.contains(&e.name));
         if active.is_empty() {
             return Ok(active);
@@ -230,9 +264,11 @@ fn activation_key(version: &str, active: &[Extension]) -> String {
 /// after_refresh() for a boot. If the boot before laid the same extensions,
 /// systemd-sysusers has nothing to add and the settings compiled then are
 /// copied instead of compiled again. If the initrd laid them (`early`), the
-/// service manager and udev started with them already in /usr: nothing to
-/// reload. Otherwise units and device rules are loaded again, as the service
-/// manager and udev started before the extensions were there.
+/// service manager, udev and systemd-tmpfiles started with them already in
+/// /usr: nothing to do again. Otherwise (laid only now, after them): their
+/// files in /etc and /var (tmpfiles), units, and device rules, applied
+/// again to the devices already there (drivers already loaded stay so until
+/// the next start).
 fn after_boot_refresh(same: bool, early: bool) -> Result<()> {
     if same {
         println!("Extensions: the same as at the last boot");
@@ -240,7 +276,9 @@ fn after_boot_refresh(same: bool, early: bool) -> Result<()> {
         run_program("systemd-sysusers", &[])?;
     }
     if !early {
+        let _ = run_program("systemd-tmpfiles", &["--create", "--boot"]);
         let _ = run_program("udevadm", &["control", "--reload"]);
+        let _ = run_program("udevadm", &["trigger", "--action=change"]);
     }
     let cached = Path::new(config::EXTENSIONS_SCHEMAS_CACHE).join("gschemas.compiled");
     let copied = same
@@ -266,52 +304,126 @@ fn after_boot_refresh(same: bool, early: bool) -> Result<()> {
 /// Turn `ext` on in the running system: lay it over /usr with the others
 /// already there, then do what a boot does for it.
 pub(super) fn apply_on(ext: &Extension, version: &str) -> Result<()> {
-    let image = ext.image(version).ok_or_else(|| {
-        err(format!(
-            "the extension {} is not on this computer for XeeonOS {version}",
-            ext.name
-        ))
-    })?;
-    link(&ext.name, &image)?;
-    if run_program("systemd-sysext", &["refresh"]).is_err() {
-        // Back to how it was.
-        unlink(&ext.name);
-        let _ = run_program("systemd-sysext", &["refresh"]);
-        return Err(err(format!(
-            "the extension {} does not fit this system (made for another version of XeeonOS?)",
-            ext.name
-        )));
+    let failed = apply_on_all(std::slice::from_ref(ext), version)?;
+    match failed.into_iter().next() {
+        Some((name, why)) => Err(err(format!("the extension {name}: {why}"))),
+        None => Ok(()),
     }
-    after_refresh()?;
-    bring_in(std::slice::from_ref(ext))
+}
+
+/// Turn these extensions on in the running system, laying them over /usr
+/// together (one systemd-sysext refresh for all of them), then do what a
+/// boot does for them. If they do not fit together, they are laid one by
+/// one, in this order, to leave out only the ones that do not fit (and
+/// those that need them). The ones left out, with why.
+pub(super) fn apply_on_all(exts: &[Extension], version: &str) -> Result<Vec<(String, String)>> {
+    let mut failed: Vec<(String, String)> = Vec::new();
+    let mut laid: Vec<(&Extension, PathBuf)> = Vec::new();
+    for ext in exts {
+        match ext.image(version) {
+            Some(image) => laid.push((ext, image)),
+            None => failed.push((
+                ext.name.clone(),
+                format!("it is not on this computer for XeeonOS {version}"),
+            )),
+        }
+    }
+    if laid.is_empty() {
+        return Ok(failed);
+    }
+    for (ext, image) in &laid {
+        link(&ext.name, image)?;
+    }
+    let mut fit: Vec<&Extension> = laid.iter().map(|(ext, _)| *ext).collect();
+    if run_program("systemd-sysext", &["refresh"]).is_err() {
+        // Back to how it was, then one at a time.
+        for (ext, _) in &laid {
+            unlink(&ext.name);
+        }
+        let _ = run_program("systemd-sysext", &["refresh"]);
+        fit.clear();
+        for (ext, image) in &laid {
+            if let Some(dep) = ext
+                .requires
+                .iter()
+                .find(|r| failed.iter().any(|(f, _)| f == *r))
+            {
+                failed.push((
+                    ext.name.clone(),
+                    format!("it needs {dep}, which could not be turned on"),
+                ));
+                continue;
+            }
+            link(&ext.name, image)?;
+            if run_program("systemd-sysext", &["refresh"]).is_err() {
+                unlink(&ext.name);
+                let _ = run_program("systemd-sysext", &["refresh"]);
+                failed.push((
+                    ext.name.clone(),
+                    "it does not fit this system (made for another version of XeeonOS?)"
+                        .to_string(),
+                ));
+            } else {
+                fit.push(ext);
+            }
+        }
+    }
+    if !fit.is_empty() {
+        after_refresh()?;
+        let fit: Vec<Extension> = fit.into_iter().cloned().collect();
+        bring_in(&fit)?;
+    }
+    Ok(failed)
 }
 
 /// Turn `ext` off in the running system: stop its services, give back the
 /// units it masked, run its Cleanup, and take it away from /usr.
 pub(super) fn apply_off(ext: &Extension) {
-    if !ext.units.is_empty() {
+    apply_off_all(std::slice::from_ref(ext));
+}
+
+/// Turn these extensions off in the running system together: stop their
+/// services, run their Cleanup, take them away from /usr (one
+/// systemd-sysext refresh for all of them) and give back the units they
+/// masked.
+pub(super) fn apply_off_all(exts: &[Extension]) {
+    if exts.is_empty() {
+        return;
+    }
+    let units: Vec<&str> = exts
+        .iter()
+        .flat_map(|e| e.units.iter().map(String::as_str))
+        .collect();
+    if !units.is_empty() {
         let mut args = vec!["stop"];
-        args.extend(ext.units.iter().map(String::as_str));
+        args.extend(units.iter());
         let _ = run_program("systemctl", &args);
     }
-    clean_up(ext);
-    unlink(&ext.name);
+    for ext in exts {
+        clean_up(ext);
+        unlink(&ext.name);
+    }
     if run_program("systemd-sysext", &["refresh"]).is_err() {
-        println!(
-            "Extension {}: could not be taken away now; gone after the next restart",
-            ext.name
-        );
+        for ext in exts {
+            println!(
+                "Extension {}: could not be taken away now; gone after the next restart",
+                ext.name
+            );
+        }
     }
     let _ = after_refresh();
-    if !ext.masks.is_empty() {
+    let masks: Vec<&str> = exts
+        .iter()
+        .flat_map(|e| e.masks.iter().map(String::as_str))
+        .collect();
+    if !masks.is_empty() {
         let mut args = vec!["unmask", "--runtime"];
-        args.extend(ext.masks.iter().map(String::as_str));
+        args.extend(masks.iter());
         let _ = run_program("systemctl", &args);
         // What was masked and normally runs starts again.
-        let again: Vec<&str> = ext
-            .masks
+        let again: Vec<&str> = masks
             .iter()
-            .map(String::as_str)
+            .copied()
             .filter(|unit| {
                 output("systemctl", &["is-enabled", unit])
                     .is_ok_and(|state| matches!(state.trim(), "enabled" | "static"))

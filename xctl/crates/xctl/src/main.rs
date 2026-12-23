@@ -66,19 +66,21 @@ Commands:
   extensions search <text>
                          The installed and available extensions whose name
                          or description contains <text>.
-  extensions enable <name>
-                         Turn an extension on (an optional one is downloaded
-                         first), at once (one with kernel modules: from the
-                         next restart). Offers to turn on the extensions it
-                         needs, and to turn off those it cannot be on with.
+  extensions enable <name>...
+                         Turn one or more extensions on (an optional one is
+                         downloaded first), at once (one with kernel
+                         modules: from the next restart). Offers to turn on
+                         the extensions they need, and to turn off those
+                         they cannot be on with. One that cannot be turned
+                         on is left out, the others go on.
       --from <source>    Download it from <source> instead of the registry
                          (a directory, an http(s) URL, or oci://...).
       --keyring <file>   Also accept the keys in <file>.
       --yes              Do not ask (turn on what it needs, off what it
                          cannot be on with).
       --no-apply         Only from the next restart.
-  extensions disable <name> [--yes] [--no-apply]
-                         Turn an extension off, at once (with --no-apply, or
+  extensions disable <name>... [--yes] [--no-apply]
+                         Turn one or more extensions off, at once (with --no-apply, or
                          one with kernel modules: from the next restart). A
                          special one asks first; so does one that others
                          need (they are turned off too).

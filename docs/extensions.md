@@ -136,10 +136,43 @@ without them GNOME Software or Document Scanner would not start). A boot that
 lays the same extensions as the boot before (same version, same images:
 `/var/lib/xeeonos/extensions-activated`) skips `systemd-sysusers` and copies
 the settings compiled then (`/var/cache/xctl/gsettings`) instead of compiling
-them again; units and device rules are always loaded. Their icons
+them again. Their icons
 are found because the system has no index of the hicolor icon theme
 (`icon-theme.cache`): GTK and GNOME Shell read its folders, where the
 extensions' icons are, instead of an index made without them.
+
+### When they are laid over `/usr`
+
+Right after the disk is opened, still in the initrd, before the switch to
+the system (`xeeonos-extensions-early.service` of the initrd,
+`/usr/lib/xeeonos/extensions-early`). The system's own `xctl` chooses them
+(`chroot /sysroot xctl extensions activate --initrd`: the extensions that
+are on, for the version that is starting, their links made in
+`/run/extensions`) and `systemd-sysext --root=/sysroot` lays them over
+`/sysroot/usr`. Nothing is put into the initrd: only `/usr` changes, as
+always. So the service manager, its generators, udev, `systemd-sysusers`,
+`systemd-tmpfiles` and every unit start with the extensions already in
+`/usr`, as if they were part of it: their units, device rules, kernel
+modules (`modprobe.d`, `modules-load.d`), `sysctl.d` and `binfmt.d` files
+count from the start, with nothing loaded again later.
+
+A mark (`/run/xeeonos/extensions-early`) tells `xctl extensions activate`
+(`xeeonos-extensions.service`, early in the system's boot) that they are in
+place: it checks that the extensions over `/usr` are the ones it wants, then
+does only the rest (users, settings, `Setup=`, `Boot=`, `Enable=`,
+`Disable=`). If the initrd could not lay them (a broken image, a missing
+module: the reason is in the journal), or laid others, `xctl` lays them
+itself, as before, and loads units and device rules again; an extension
+from a file that does not fit is left out. Never a failed or delayed boot.
+Not in Recovery (no extensions there). Turning one on or off later works in
+the running system, as before.
+
+`xeeonos-extensions.service` is not ordered after `local-fs.target`: since
+systemd 262.3, `local-fs.target` waits for the TPM (measuring the file
+systems into it), the TPM device for udev, and udev for this service, which
+runs before udev goes through the devices: a 90 s wait at every boot on PCs
+with a TPM. It waits only for the file systems it reads
+(`RequiresMountsFor=`).
 
 An extension from outside: any `systemd-sysext` image whose
 `usr/lib/extension-release.d/extension-release.<name>` says `ID=xeeonos` and

@@ -14,6 +14,10 @@
 #      installed again from its file (not verified: with a warning) with
 #      --no-apply, so only from the next restart
 #   3. the extension from the file works, and its Setup ran again
+#   (2 and 3: the initrd laid them over /usr before the switch to the
+#   system, so the system did not lay them again)
+#   4. the file is broken on purpose: the initrd cannot lay the extensions,
+#      the system does, without the broken one; the boot is not delayed
 # (The real optional extensions are built and checked in the repository
 # xeeonos/extensions.)
 source "$(dirname "$0")/common.sh"
@@ -81,6 +85,9 @@ command -v flatpak >/dev/null || echo FLATPAK-gone
 
 step 2 "
 xeeonos-hello | sed s,^,HELLO-,
+test -e /run/xeeonos/extensions-early && echo EARLY-mark
+journalctl -b --no-pager -u xeeonos-extensions-early.service | sed s,^,EARLY-,
+journalctl -b --no-pager -u xeeonos-extensions.service | sed s,^,LATE-,
 ext=\$(systemctl show -P ActiveEnterTimestampMonotonic xeeonos-extensions.service)
 udev=\$(systemctl show -P InactiveExitTimestampMonotonic systemd-udev-trigger.service)
 echo \"ORDER extensions \$ext udev-trigger \$udev\"
@@ -106,6 +113,9 @@ command -v xeeonos-hello >/dev/null || echo HELLO-not-yet
 xctl extensions list --offline
 " \
     --expect "HELLO-Hello from the ci-hello extension" \
+    --expect "EARLY-mark" \
+    --expect "EARLY-.*Extensions for XeeonOS .*ci-hello" \
+    --expect "LATE-.*Extensions: laid over /usr by the initrd" \
     --expect "SETUP-TIMES-1" \
     --expect "ORDER-extensions-before-udev" \
     --expect "CYCLE-none" \
@@ -134,10 +144,26 @@ xeeonos-hello | sed s,^,HELLO-,
 cat /var/lib/ci-hello/setup | sed s,^,SETUP-AGAIN-,
 xctl extensions list --offline
 xctl status --check
+journalctl -b --no-pager -u xeeonos-extensions.service | sed s,^,LATE-,
+truncate -s 8192 /var/lib/xeeonos/extensions-local/ci-hello.xext
 " \
     --expect "HELLO-Hello from the ci-hello extension" \
+    --expect "LATE-.*Extensions: laid over /usr by the initrd" \
     --expect "SETUP-AGAIN-set up" \
     --expect "ci-hello +on +.*\(installed from a file, not verified\)" \
     --expect "flatpak +off " \
     --expect "Extensions: +ci-hello, printing" \
     --expect "check: sealed system OK"
+
+step 4 "
+journalctl -b --no-pager -u xeeonos-extensions-early.service | sed s,^,EARLY-,
+test -e /run/xeeonos/extensions-early || echo EARLY-no-mark
+command -v lpstat >/dev/null && echo PRINTING-there
+command -v xeeonos-hello >/dev/null || echo HELLO-left-out
+journalctl -b --no-pager -u xeeonos-extensions.service | sed s,^,LATE-,
+" \
+    --expect "EARLY-.*extensions not laid over /usr in the initrd" \
+    --expect "EARLY-no-mark" \
+    --expect "LATE-.*Extension ci-hello \(from a file\): left out" \
+    --expect "PRINTING-there" \
+    --expect "HELLO-left-out"

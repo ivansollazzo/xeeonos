@@ -50,6 +50,9 @@ pub const EXTENSIONS_LOCAL: &str = "/var/lib/xeeonos/extensions-local";
 pub const EXTENSIONS_CHOICES: &str = "/etc/xeeonos/extensions";
 /// Where systemd-sysext looks for the extensions to lay over /usr.
 pub const EXTENSIONS_RUN: &str = "/run/extensions";
+/// Left by the initrd when it laid the extensions over /usr itself
+/// (xeeonos-extensions-early.service of the initrd).
+pub const EXTENSIONS_EARLY: &str = "/run/xeeonos/extensions-early";
 pub const EXTENSIONS_CACHE: &str = "/var/cache/xctl/ext";
 /// The GSettings schemas of the system and of the extensions on,
 /// compiled together (GSETTINGS_SCHEMA_DIR, usr/lib/environment.d).

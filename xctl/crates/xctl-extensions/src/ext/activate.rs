@@ -5,9 +5,68 @@ use super::*;
 /// `xctl extensions activate`: run once at every boot (xeeonos-extensions.service),
 /// before the services start. Lays the extensions that are on over /usr and
 /// brings in what they add: users, device rules, units.
-pub(super) fn activate() -> Result<()> {
+///
+/// Normally the initrd has already laid them over /usr, right after the disk
+/// was opened and before the system started (`activate --initrd`,
+/// xeeonos-extensions-early.service of the initrd, docs/extensions.md): the
+/// service manager and udev then started with them in place, and only what
+/// the system itself must do is left (users, settings, hooks, units). If the
+/// initrd did not lay them (or not the same ones), this lays them as before.
+pub(super) fn activate(args: &[String]) -> Result<()> {
+    if args.first().map(String::as_str) == Some("--initrd") {
+        return activate_initrd();
+    }
     need_root("extensions activate")?;
+    let (version, mut active, local) = choose()?;
+    if active.is_empty() {
+        return Ok(());
+    }
+    let early = laid_by_initrd(&active);
+    if early {
+        println!("Extensions: laid over /usr by the initrd");
+    } else {
+        active = refresh_at_boot(active, &local)?;
+        if active.is_empty() {
+            return Ok(());
+        }
+    }
+    // The same extensions as at the last boot: what it did for them
+    // (users and groups in /etc, compiled settings) is still there.
+    let key = activation_key(&version, &active);
+    let same = fs::read_to_string(config::EXTENSIONS_ACTIVATED).is_ok_and(|k| k == key);
+    after_boot_refresh(same, early)?;
+    if !same {
+        let _ = fs::write(config::EXTENSIONS_ACTIVATED, &key);
+    }
+    bring_in(&active)?;
+    let names: Vec<&str> = active.iter().map(|e| e.name.as_str()).collect();
+    println!("Extensions: {}", names.join(", "));
+    Ok(())
+}
+
+/// `xctl extensions activate --initrd`: run by the initrd inside the system
+/// (chroot /sysroot, with the initrd's /run bound on /run), before the switch
+/// to it. Only chooses the extensions and makes their links in
+/// /run/extensions, for the version that is starting; the initrd then lays
+/// them over /sysroot/usr (systemd-sysext --root=/sysroot) and the links stay
+/// in /run for the system. Writes nothing on the disk.
+fn activate_initrd() -> Result<()> {
+    let (version, active, _) = choose()?;
+    let names: Vec<&str> = active.iter().map(|e| e.name.as_str()).collect();
+    if names.is_empty() {
+        println!("Extensions for XeeonOS {version}: none");
+    } else {
+        println!("Extensions for XeeonOS {version}: {}", names.join(", "));
+    }
+    Ok(())
+}
+
+/// The extensions that are on and can be laid over /usr on this version,
+/// their links made in /run/extensions (and no others): the running
+/// version, the extensions, and those of them that come from a file.
+fn choose() -> Result<(String, Vec<Extension>, Vec<String>)> {
     let version = running_version()?;
+    clear_links();
     let choices = choices();
     let mut active = Vec::new();
     let mut local = Vec::new();
@@ -70,37 +129,76 @@ pub(super) fn activate() -> Result<()> {
         local.retain(|n| n != name);
     }
     active.retain(|e| !out.contains(&e.name));
-    if active.is_empty() {
-        return Ok(());
+    Ok((version, active, local))
+}
+
+/// Remove every link in /run/extensions: only the extensions chosen now stay.
+fn clear_links() {
+    if let Ok(dir) = fs::read_dir(config::EXTENSIONS_RUN) {
+        for entry in dir.flatten() {
+            if entry.file_name().to_string_lossy().ends_with(".raw") {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
     }
+}
+
+/// Did the initrd lay exactly `active` over /usr? It leaves a mark in /run
+/// when it did; each extension laid over /usr shows its release file in
+/// /usr/lib/extension-release.d (and only those).
+fn laid_by_initrd(active: &[Extension]) -> bool {
+    if !Path::new(config::EXTENSIONS_EARLY).exists() {
+        return false;
+    }
+    let mut laid: Vec<String> = fs::read_dir("/usr/lib/extension-release.d")
+        .map(|dir| {
+            dir.flatten()
+                .filter_map(|e| {
+                    e.file_name()
+                        .to_string_lossy()
+                        .strip_prefix("extension-release.")
+                        .map(str::to_string)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    laid.sort();
+    let mut wanted: Vec<String> = active.iter().map(|e| e.name.clone()).collect();
+    wanted.sort();
+    if laid != wanted {
+        println!(
+            "Extensions: the initrd laid {}, the system wants {}: laying them again",
+            if laid.is_empty() {
+                "none".to_string()
+            } else {
+                laid.join(", ")
+            },
+            wanted.join(", ")
+        );
+        return false;
+    }
+    true
+}
+
+/// Lay the chosen extensions over /usr from the running system (when the
+/// initrd did not). An extension from a file made for another version of
+/// XeeonOS is refused: go on with XeeonOS's own. Returns those laid.
+fn refresh_at_boot(mut active: Vec<Extension>, local: &[String]) -> Result<Vec<Extension>> {
     if run_program("systemd-sysext", &["refresh"]).is_err() {
-        // An extension from a file made for another version of XeeonOS is
-        // refused: go on with XeeonOS's own.
         if local.is_empty() {
             return Err(err("systemd-sysext could not lay the extensions over /usr"));
         }
-        for name in &local {
+        for name in local {
             println!("Extension {name} (from a file): left out, the extensions did not fit.");
             unlink(name);
         }
         active.retain(|e| !local.contains(&e.name));
         if active.is_empty() {
-            return Ok(());
+            return Ok(active);
         }
         run_program("systemd-sysext", &["refresh"])?;
     }
-    // The same extensions as at the last boot: what it did for them
-    // (users and groups in /etc, compiled settings) is still there.
-    let key = activation_key(&version, &active);
-    let same = fs::read_to_string(config::EXTENSIONS_ACTIVATED).is_ok_and(|k| k == key);
-    after_boot_refresh(same)?;
-    if !same {
-        let _ = fs::write(config::EXTENSIONS_ACTIVATED, &key);
-    }
-    bring_in(&active)?;
-    let names: Vec<&str> = active.iter().map(|e| e.name.as_str()).collect();
-    println!("Extensions: {}", names.join(", "));
-    Ok(())
+    Ok(active)
 }
 
 /// What a boot lays over /usr: the version, and each extension's image (path,
@@ -131,16 +229,19 @@ fn activation_key(version: &str, active: &[Extension]) -> String {
 
 /// after_refresh() for a boot. If the boot before laid the same extensions,
 /// systemd-sysusers has nothing to add and the settings compiled then are
-/// copied instead of compiled again. Units and device rules are always
-/// loaded: the service manager and udev started before the extensions were
-/// there.
-fn after_boot_refresh(same: bool) -> Result<()> {
+/// copied instead of compiled again. If the initrd laid them (`early`), the
+/// service manager and udev started with them already in /usr: nothing to
+/// reload. Otherwise units and device rules are loaded again, as the service
+/// manager and udev started before the extensions were there.
+fn after_boot_refresh(same: bool, early: bool) -> Result<()> {
     if same {
         println!("Extensions: the same as at the last boot");
     } else {
         run_program("systemd-sysusers", &[])?;
     }
-    let _ = run_program("udevadm", &["control", "--reload"]);
+    if !early {
+        let _ = run_program("udevadm", &["control", "--reload"]);
+    }
     let cached = Path::new(config::EXTENSIONS_SCHEMAS_CACHE).join("gschemas.compiled");
     let copied = same
         && fs::create_dir_all(config::SCHEMAS_RUN).is_ok()
@@ -155,6 +256,9 @@ fn after_boot_refresh(same: bool) -> Result<()> {
         if made.exists() && fs::create_dir_all(config::EXTENSIONS_SCHEMAS_CACHE).is_ok() {
             let _ = fs::copy(&made, &cached);
         }
+    }
+    if early {
+        return Ok(());
     }
     run_program("systemctl", &["daemon-reload"])
 }

@@ -1,0 +1,45 @@
+#!/usr/bin/bash
+# Run by xeeonos-extensions-early.service in the initrd: the data partition
+# is mounted on /sysroot and the system's /usr on /sysroot/usr.
+#
+# 1. The system's own xctl chooses the extensions, for the version that is
+#    starting: `chroot /sysroot xctl extensions activate --initrd` makes their
+#    links in /run/extensions. The initrd's /run is bound on /sysroot/run for
+#    it, so the links stay there for the system (the initrd's /run becomes
+#    the system's /run at the switch).
+# 2. systemd-sysext lays them over /sysroot/usr (--root=/sysroot reads
+#    /sysroot/run/extensions and follows the links inside /sysroot).
+# 3. A mark in /run tells the system (`xctl extensions activate` at boot)
+#    that they are in place: it does not lay them again, nor reload the
+#    service manager and udev.
+#
+# Whatever goes wrong: undo, say why in the journal, exit 0. The system then
+# lays them itself, as it did before this existed.
+root=/sysroot
+mark=/run/xeeonos/extensions-early
+
+fail() {
+    echo "XeeonOS: extensions not laid over /usr in the initrd ($1); the system will lay them."
+    systemd-sysext --root="$root" --no-reload unmerge >/dev/null 2>&1
+    rm -f "$mark"
+    finish
+    exit 0
+}
+finish() {
+    mountpoint -q "$root/run" && umount "$root/run"
+}
+
+[ -x "$root/usr/bin/xctl" ] || exit 0
+mkdir -p "$root/run" /run/xeeonos || fail "no /run in the system"
+mount --bind /run "$root/run" || fail "cannot bind /run"
+timeout 20 chroot "$root" /usr/bin/xctl extensions activate --initrd || fail "xctl could not choose them"
+if ! ls /run/extensions/*.raw >/dev/null 2>&1; then
+    # None on: nothing to lay, but the system knows the initrd looked.
+    touch "$mark"
+    finish
+    exit 0
+fi
+timeout 30 systemd-sysext --root="$root" --no-reload refresh || fail "systemd-sysext refused them"
+touch "$mark"
+finish
+exit 0

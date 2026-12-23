@@ -304,6 +304,14 @@ grep '^Sidebars=' "$glassdir/glass.conf" | sed s,^,GLASS-HC-on-,
 as_test gsettings set org.gnome.desktop.a11y.interface high-contrast false
 sleep 5
 grep '^Sidebars=' "$glassdir/glass.conf" | sed s,^,GLASS-HC-off-,
+# For the log: what GNOME Shell and the extensions did around High Contrast
+# (state of XeeonOS Shell, shell processes, the journal of the last minutes).
+for uuid in xeeonos-shell@xeeonos.github.io desktop-icons@xeeonos.github.io; do
+    as_test env LC_ALL=C.UTF-8 LANGUAGE=C gnome-extensions info "$uuid" | sed -n "s/^ *State: */HCDIAG-$uuid-/p"
+done
+pgrep -u test -l -x gnome-shell | sed s,^,HCDIAG-shell-,
+journalctl -b --no-pager -o short-monotonic --since=-4min | grep -E 'gnome-shell|XeeonOS|JS |adw-ding|DesktopIcons|systemd-coredump' \
+    | tail -80 | cut -c1-300 | sed s,^,HCDIAG-,
 # Flatpak apps load the same module (global override, a copy in /var).
 if test -x /usr/bin/flatpak; then
     flatpak override --system --show | grep -E '^GIO_EXTRA_MODULES=|xeeonos' | sed s,^,GLASS-FLATPAK-,

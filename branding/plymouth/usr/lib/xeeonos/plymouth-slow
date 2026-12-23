@@ -19,9 +19,9 @@ if [ -e /etc/initrd-release ]; then
     var=/sys/firmware/efi/efivars/XeeonOSLanguage-583aeff8-76a3-40b0-9a0f-ec4a26907dfb
     { data=$(< "$var"); } 2>/dev/null && lang=${data:1}
 else
-    while IFS= read -r l; do
+    [ -r /etc/locale.conf ] && while IFS= read -r l; do
         case $l in LANG=*) lang=${l#LANG=}; lang=${lang%%[_.@]*} ;; esac
-    done < /etc/locale.conf 2>/dev/null
+    done < /etc/locale.conf
 fi
 
 case $lang in
@@ -91,10 +91,13 @@ job= since=0 shown=
 while plymouth --ping 2>/dev/null; do
     read -r now _ < /proc/uptime
     now=${now%.*}
-    # The oldest running job (lowest id), not this service's own.
+    # The oldest running job (lowest id): not this service's own, nor a
+    # command given on the kernel command line (systemd.run=, which runs as
+    # long as it wants: not a step of the start).
     id= unit= type=
     while read -r j u t state _; do
-        [ "$state" = running ] && [ "$u" != xeeonos-plymouth-slow.service ] || continue
+        [ "$state" = running ] || continue
+        case $u in xeeonos-plymouth-slow.service | kernel-command-line.service) continue ;; esac
         if [ -z "$id" ] || [ "$j" -lt "$id" ]; then id=$j unit=$u type=$t; fi
     done < <(systemctl list-jobs --no-legend --no-pager 2>/dev/null)
     if [ "$id" != "$job" ]; then

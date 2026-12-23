@@ -162,13 +162,12 @@ geom() {
 # glass past the rounded top-left corner). GLASSWIN- lines: where XeeonOS
 # Shell put the glass.
 glass_window() { # <name>
-    # Behind it the maximized terminal (dark: glass that spills out shows
-    # light on it), again when the one of the shots before has ended
-    # (closed with the others after the last scale).
-    if ! pgrep -u test -x ptyxis >/dev/null; then
-        runuser -u test -- env $session_vars ptyxis --maximize -- sleep 600 >>/tmp/ptyxis.log 2>&1 &
-        sleep 15
-    fi
+    # Behind it a maximized terminal window of its own (dark: glass that
+    # spills out shows light on it), which closes by itself when its
+    # command ends, after the shot (Ptyxis stays running without windows,
+    # so a running ptyxis does not mean a window).
+    runuser -u test -- env $session_vars ptyxis --new-window --maximize -- sleep 90 >>/tmp/ptyxis.log 2>&1 &
+    sleep 15
     runuser -u test -- env $session_vars gnome-control-center system >>/tmp/settings-glass.log 2>&1 &
     sleep 25
     echo "SHOW-GLASSWIN-$1"
@@ -256,6 +255,10 @@ scale() { # <scale>
     sleep 15
     gdctl show 2>&1 | grep -i scale | sed s,^,SCALE-,
 }
+# Settings fits unmaximized at 125% only on the larger mode (1536x960
+# logical pixels; at 200% it never does: it opens maximized, square).
+scale 1.25
+glass_window 125
 scale 1.5
 echo SHOW-QS-window150
 sleep 45
@@ -271,10 +274,6 @@ geom qs-window200 quick-settings
 echo SHOW-CAL-window200
 sleep 45
 geom cal-window200 datemenu
-# Settings fits unmaximized at 125% only on the larger mode (1536x960
-# logical pixels; at 200% it never does: it opens maximized, square).
-scale 1.25
-glass_window 125
 gdctl set --logical-monitor --primary --monitor "$connector" --scale 1 2>&1 | sed s,^,SCALE-,
 sleep 10
 gdctl show 2>&1 | grep -iE 'scale|current' | sed s,^,SCALE-back-,
@@ -389,40 +388,22 @@ test "$(behind)" -gt "$before" && echo GLASS-REOPEN-glass
 pkill -u test -x gnome-control-c || true
 sleep 5
 # A sidebar that can hide without collapsing (AdwOverlaySplitView, as in
-# Text Editor and Image Viewer, which open with it hidden): glass while it
-# is shown, none once it is hidden (those apps got glass across the title
-# bar and around the edges), and the module tells XeeonOS Shell "none".
-cat > /tmp/glass-hidden.js <<'JS'
-imports.gi.versions.Gtk = '4.0';
-imports.gi.versions.Adw = '1';
-const {Adw, Gtk, GLib} = imports.gi;
-const app = new Adw.Application({application_id: 'io.github.xeeonos.GlassTest'});
-app.connect('activate', () => {
-    const split = new Adw.OverlaySplitView({
-        sidebar: new Gtk.Label({label: 'Sidebar'}),
-        content: new Gtk.Label({label: 'Content'}),
-        show_sidebar: true,
-    });
-    const view = new Adw.ToolbarView({content: split});
-    view.add_top_bar(new Adw.HeaderBar());
-    const win = new Adw.ApplicationWindow({application: app, content: view, default_width: 800, default_height: 500});
-    win.present();
-    GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 10, () => {
-        print(`GLASSTEST-shown-${win.has_css_class('xeeonos-glass')}`);
-        split.show_sidebar = false;
-        return GLib.SOURCE_REMOVE;
-    });
-    GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 15, () => {
-        print(`GLASSTEST-hidden-${win.has_css_class('xeeonos-glass')}`);
-        app.quit();
-        return GLib.SOURCE_REMOVE;
-    });
-});
-app.run([]);
-JS
-chmod 644 /tmp/glass-hidden.js
-timeout 60 runuser -u test -- env $session_vars gjs /tmp/glass-hidden.js 2>&1 | grep -a GLASSTEST- || echo GLASSTEST-no-output
-grep -qx none "$glassdir/sidebar/io.github.xeeonos.GlassTest" 2>/dev/null && echo GLASSTEST-file-none
+# Text Editor and Image Viewer, which open with it hidden, and Files): glass
+# while it is shown; hidden (F9 in Files, pressed from outside on the SHOW-
+# line), the module tells XeeonOS Shell "none" and the window is opaque
+# (Text Editor and Image Viewer got glass across the title bar and around
+# the edges). (A gjs window cannot be the test: the module finds GTK by
+# name, and gjs loads it privately.)
+runuser -u test -- env $session_vars nautilus --new-window /home/test >/tmp/nautilus.log 2>&1 &
+sleep 25
+sed 's,^,GLASSTEST-shown-,' "$glassdir/sidebar/org.gnome.Nautilus" 2>/dev/null || echo GLASSTEST-shown-no-file
+echo SHOW-GLASSTEST-hide
+sleep 20
+sed 's,^,GLASSTEST-hidden-,' "$glassdir/sidebar/org.gnome.Nautilus" 2>/dev/null || echo GLASSTEST-hidden-no-file
+journalctl -b --no-pager -o cat _UID="$uid" | grep -q 'window glass under the nothing of org.gnome.Nautilus' \
+    && echo GLASSTEST-shell-nothing
+pkill -u test -x nautilus || true
+sleep 5
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|glass on|window glass|icon labels)' \
     | uniq | sed s,^,LOOK-,
@@ -610,6 +591,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-QS-window125" out/screen-qs-window125.ppm --keys "SHOW-QS-window125" "esc" \
     --keys "SHOW-CAL-window125" "meta_l-v" --wait "SHOW-CAL-window125" 8 \
     --shot "SHOW-CAL-window125" out/screen-cal-window125.ppm --keys "SHOW-CAL-window125" "esc" \
+    --wait "SHOW-GLASSWIN-125" 12 --shot "SHOW-GLASSWIN-125" out/screen-glasswin-125.ppm \
     --keys "SHOW-QS-window150" "meta_l-s" --wait "SHOW-QS-window150" 12 \
     --shot "SHOW-QS-window150" out/screen-qs-window150.ppm --keys "SHOW-QS-window150" "esc" \
     --keys "SHOW-CAL-window150" "meta_l-v" --wait "SHOW-CAL-window150" 12 \
@@ -619,7 +601,6 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-QS-window200" out/screen-qs-window200.ppm --keys "SHOW-QS-window200" "esc" \
     --keys "SHOW-CAL-window200" "meta_l-v" --wait "SHOW-CAL-window200" 12 \
     --shot "SHOW-CAL-window200" out/screen-cal-window200.ppm --keys "SHOW-CAL-window200" "esc" \
-    --wait "SHOW-GLASSWIN-125" 12 --shot "SHOW-GLASSWIN-125" out/screen-glasswin-125.ppm \
     --keys "SHOW-QS-light" "meta_l-s" --wait "SHOW-QS-light" 8 \
     --shot "SHOW-QS-light" out/screen-qs-light.ppm --keys "SHOW-QS-light" "esc" \
     --keys "SHOW-CAL-light" "meta_l-v" --wait "SHOW-CAL-light" 8 \
@@ -654,6 +635,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-nodock" out/screen-settings-nodock.ppm \
     --wait "SHOW-SETTINGS-glass" 12 \
     --shot "SHOW-SETTINGS-glass" out/screen-settings-glass.ppm \
+    --keys "SHOW-GLASSTEST-hide" "f9" \
     --credential desktop-test=out/desktop-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \
@@ -676,9 +658,9 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "GLASS-HC-off-Sidebars=true" \
     --expect "GLASS-REOPEN-glass" \
     --expect "WSPOPUP-default-false" \
-    --expect "GLASSTEST-shown-true" \
-    --expect "GLASSTEST-hidden-false" \
-    --expect "GLASSTEST-file-none" \
+    --expect "GLASSTEST-shown-start [0-9]+ [0-9]+" \
+    --expect "GLASSTEST-hidden-none" \
+    --expect "GLASSTEST-shell-nothing" \
     --expect "GLASS-FLATPAK-GIO_EXTRA_MODULES=/var/lib/xeeonos/gio-modules" \
     --expect "GLASS-FLATPAK-module-copied" \
     --expect "LOOK-XeeonOS Shell: glass on: top-bar dock menus overview sidebars" \
@@ -772,7 +754,7 @@ TIMEOUT=3000 tools/boot-test.sh \
 for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 \
     qs-window150 cal-window150 qs-window200 cal-window200 \
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
-    glasswin-100 glasswin-150 glasswin-125 \
+    glasswin-100 glasswin-125 glasswin-150 \
     settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-multitasking \
     settings-nodock settings-glass; do
     if [[ -e out/screen-$shot.ppm ]]; then

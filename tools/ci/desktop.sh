@@ -79,6 +79,12 @@ as_test() {
     runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
         XDG_RUNTIME_DIR="/run/user/$uid" "$@"
 }
+# No screen lock during the test: GNOME locks after 5 minutes without
+# input, and the steps below send none for longer than that (the lock
+# screen turns off the extensions that do not run on it, XeeonOS Shell
+# among them, and the later checks then fail).
+as_test gsettings set org.gnome.desktop.session idle-delay 0
+as_test gsettings set org.gnome.desktop.screensaver lock-enabled false
 for uuid in xeeonos-shell@xeeonos.github.io xeeonos-dock@xeeonos.github.io \
     desktop-icons@xeeonos.github.io appindicatorsupport@rgcjonas.gmail.com \
     dynamic-calendar-and-clocks-icons-reborn@thecalamityjoe87.github.com; do

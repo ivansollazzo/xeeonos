@@ -529,7 +529,11 @@ class ShortcutManager {
             (_app, name, _enabled) => this._setAccel(name)
         );
         this._migrateGlobalShortcutOverrides();
-        this._startPortalShortcuts();
+        // XeeonOS: no global shortcuts through the portal. Registering them
+        // opened GNOME's "Add Keyboard Shortcuts" dialog at the first start
+        // (for "show or hide the desktop icons" and the removed widgets);
+        // the icons are turned off in Settings > Desktop instead.
+        this.portal = null;
         if (this.portal)
             this._mainApp.connect('shutdown', () => this.portal.stop());
     }
@@ -653,6 +657,8 @@ class ShortcutManager {
     }
 
     async configurePortalShortcuts() {
+        if (!this.portal)
+            return;
         if (this.portal.canConfigure) {
             if (!await this.portal.configure()) {
                 this._shortCutsWindow?.add_toast(new Adw.Toast({
@@ -888,8 +894,8 @@ class ShortcutManager {
         const systemShortcutGroup = new ShortcutViewer({manager: this});
         shortcutsFrame.add(systemShortcutGroup);
 
-        this._portalShortcutGroup = new PortalShortcutEditor(this);
-        shortcutsFrame.add(this._portalShortcutGroup);
+        // XeeonOS: no portal shortcuts (see _initShortcuts), so no editor.
+        this._portalShortcutGroup = null;
 
         this.localShortcutGroup = new LocalShortcutEditor({manager: this});
         shortcutsFrame.add(this.localShortcutGroup);

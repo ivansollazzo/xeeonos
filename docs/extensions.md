@@ -5,8 +5,8 @@ extension adds software to it anyway, without breaking the seal: it is a
 small read-only image of its own (a `.xext` file: a
 [systemd extension image](https://uapi-group.org/specifications/specs/extension_image/)
 with a XeeonOS manifest inside), laid over `/usr` at every boot
-(`systemd-sysext`, started by `xeeonos-extensions.service`). That happens
-early, before udev goes through the devices, so the kernel modules, module
+(`systemd-sysext`, from the initrd: see "When they are laid over `/usr`").
+That happens before the system starts, so the kernel modules, module
 options and device rules of an extension are already there when the
 drivers load: a driver replaced by an extension is never loaded in its
 stock version first.
@@ -19,6 +19,7 @@ xctl extensions search docker             # find by name or description
 sudo xctl update --extensions             # bring downloaded extensions up to date (--check: only look)
 sudo xctl extensions enable docker        # download (signed) and turn on
 sudo xctl extensions disable docker       # turn off
+sudo xctl extensions enable docker gaming # several at once (disable too)
 sudo xctl extensions remove docker        # turn off and delete
 sudo xctl extensions install my.xext      # from a file: not verified, asks first
 ```
@@ -30,6 +31,19 @@ exceptions wait for the next restart: an extension with `Live=no` (one that
 brings kernel modules, which cannot be swapped in a running system) and any
 change made with `--no-apply` (enable, disable, install). Programs already
 running from an extension that is turned off keep running until they exit.
+
+**Several at once** (`enable a b c`, `disable a b c`): every name is checked
+first, and a name that is neither on this computer nor published changes
+nothing (a typing mistake). Then one question covers them all: the
+extensions they need, those turned off because they cannot be on together,
+special ones being turned off, and those that start only at the next
+restart. Two names that cannot be on together stop the command before
+anything changes. The downloads come one after another, and the extensions
+are laid over (or taken away from) `/usr` with a single refresh; if they do
+not fit together, they are laid one by one to leave out only the one that
+does not fit. One that cannot be downloaded or laid is left out, with the
+extensions that need it, and the others go on: a summary at the end says
+how each one ended, and the command fails if any did.
 
 `xctl extensions list` shows two sections: **Installed** (included,
 downloaded, from a file) and **Available for XeeonOS <version>** (the
@@ -156,23 +170,55 @@ always. So the service manager, its generators, udev, `systemd-sysusers`,
 modules (`modprobe.d`, `modules-load.d`), `sysctl.d` and `binfmt.d` files
 count from the start, with nothing loaded again later.
 
-A mark (`/run/xeeonos/extensions-early`) tells `xctl extensions activate`
-(`xeeonos-extensions.service`, early in the system's boot) that they are in
-place: it checks that the extensions over `/usr` are the ones it wants, then
-does only the rest (users, settings, `Setup=`, `Boot=`, `Enable=`,
-`Disable=`). If the initrd could not lay them (a broken image, a missing
-module: the reason is in the journal), or laid others, `xctl` lays them
-itself, as before, and loads units and device rules again; an extension
-from a file that does not fit is left out. Never a failed or delayed boot.
-Not in Recovery (no extensions there). Turning one on or off later works in
-the running system, as before.
+The same step masks, in `/run`, the system units that their `Disable=`
+lists (the initrd's `/run` becomes the system's): the system starts
+without them, they are never started and then stopped.
 
-`xeeonos-extensions.service` is not ordered after `local-fs.target`: since
-systemd 262.3, `local-fs.target` waits for the TPM (measuring the file
-systems into it), the TPM device for udev, and udev for this service, which
-runs before udev goes through the devices: a 90 s wait at every boot on PCs
-with a TPM. It waits only for the file systems it reads
-(`RequiresMountsFor=`).
+A mark (`/run/xeeonos/extensions-early`) tells `xctl extensions activate`
+that they are in place. It runs as `xeeonos-extensions.service`, at the end
+of the system's own setup: after the file systems, udev's pass over the
+devices, users and tmpfiles, and before `sysinit.target`, so before every
+ordinary service, the login screen and the first-boot setup. Nothing it
+waits for waits for it: it cannot hold udev or the devices (a 90 s wait for
+the TPM once came from an extensions service ordered before udev). It checks that
+the extensions over `/usr` are the ones it wants, then does the rest:
+users (if they changed), settings (GSettings), `Setup=`, `Boot=`,
+`Enable=`. If the initrd could not lay them (a broken image, a missing
+module: the reason is in the journal), or laid others, `xctl` lays them
+itself and applies what the system's setup did without them: their files
+in `/etc` and `/var` (tmpfiles), units, device rules (applied again to the
+devices already there); drivers already loaded stay so until the next
+start. An extension from a file that does not fit is left out. Never a
+failed or delayed boot. Not in Recovery (no extensions there). Turning one
+on or off later works in the running system.
+
+### Rules for every extension
+
+What the system does and when:
+
+1. In the initrd, before anything starts: the extensions that are on are
+   laid over `/usr`; the units of their `Disable=` are masked for the boot.
+2. From then on an extension is part of `/usr`: its units and their
+   `.wants` links, device rules, kernel modules with `modprobe.d` and
+   `modules-load.d`, `sysctl.d`, `sysusers.d`, `tmpfiles.d` and `binfmt.d`
+   count from the first moment, as the system's own files.
+3. At the end of the system's setup (after udev, before `sysinit.target`):
+   `Enable=` units started,
+   `Setup=` (once) and `Boot=` (every boot) run, settings prepared.
+4. If the initrd could not: as in 3, after laying them and applying their
+   files, units and device rules; drivers already loaded stay until the
+   next start.
+
+What an extension does: only files in `/usr`; static files rather than
+scripts (`sysctl.d` rather than a `Boot=` script, `.wants` links or
+`Enable=` to start units, `Disable=` to turn system units off); `Setup=`
+and `Boot=` only for what a file cannot do (a firewall port). `Live=no`
+when it needs its drivers at boot.
+
+What an extension must not do: unload or reload kernel modules, restart
+udev, order itself before udev or count on an order relative to
+`xeeonos-extensions.service`, ship services that repair a boot where it
+came late.
 
 An extension from outside: any `systemd-sysext` image whose
 `usr/lib/extension-release.d/extension-release.<name>` says `ID=xeeonos` and

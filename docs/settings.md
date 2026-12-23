@@ -105,7 +105,15 @@ stays on, the row stays).
   a special extension (Flatpak, Printing: what stops working), extensions
   that need the one turned off. Then the switch moves at once, with the
   progress on its row ("Turning on…", "Downloading 42%", "Turning off…").
-  One change at a time.
+- Several at once: a change asked while another runs waits in a queue
+  (*Queued*, with a button that takes it out). Its questions come at the
+  click, against the state the queue will leave, so the queue then goes on
+  by itself, one extension after another (each its own
+  `xeeonos-extension-*@<name>.service`). One that fails says why on its row
+  (**Retry**) and the others go on; at the end a toast sums up ("2 turned
+  on, 1 did not work · ROCm from the next restart"). If the password is
+  not given, the queue stops. polkit remembers the password for a few
+  minutes: a very long queue may ask again.
 - A search box filters by name and description.
 
 The list comes from `xctl extensions list --json`: first with `--offline`

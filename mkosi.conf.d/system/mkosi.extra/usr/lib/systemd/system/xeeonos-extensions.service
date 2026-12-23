@@ -1,35 +1,25 @@
-# System extensions (`xctl extensions`, docs/extensions.md): at every boot, before
-# the services start, lay the extensions that are turned on over /usr
-# (systemd-sysext) and bring in their users, device rules and units.
-# Normally the initrd has already laid them over /usr before the switch to the
-# system (xeeonos-extensions-early.service of the initrd): then only users,
-# settings and units are left to do here. The ordering below is for when it
-# could not, and the extensions are laid here, as before.
-# After systemd-sysusers (the system's own users first, with the passwords
-# given at the first boot), before systemd-tmpfiles (the extensions' files in
-# /etc and /var), and before udev goes through the devices
-# (systemd-udev-trigger): the drivers, module options and device rules of the
-# extensions must be there when udev loads the drivers. Otherwise a stock
-# driver can win the race (the patched psmouse of thinkpad-t14-amd-touchpad
-# lost it once amdgpu moved into the initrd and udev got there sooner).
-# Not After=local-fs.target: with a TPM, local-fs.target waits for the TPM
-# measurement of / and /usr (systemd-pcrfs-root, systemd-pcrfs@usr), which
-# wait for tpm2.target, i.e. for udev to announce /dev/tpm0 and /dev/tpmrm0;
-# udev only does that after systemd-udev-trigger, which waits for this unit.
-# Since systemd 262.3 that tpm2.target wait happens at every boot, and the
-# loop ended only when the device wait timed out (90 s, ThinkPad T495). The
-# root file system is already mounted by the initrd: only what this unit
-# reads and writes is needed (RequiresMountsFor).
+# System extensions (`xctl extensions`, docs/extensions.md). The initrd has
+# already laid the extensions that are on over /usr, before the system
+# started (xeeonos-extensions-early.service of the initrd), and masked the
+# units their Disable= lists: units, device rules, drivers, users and files
+# of the extensions counted from the start, as the system's own. What is
+# left is done here, in the ordinary place of the start: after the system's
+# own setup (sysinit.target: file systems, udev, users, tmpfiles) and before
+# the services (basic.target), so the login screen and the first-boot setup
+# come after it too. Nothing in sysinit waits for it, so it can never hold
+# the start of devices or the TPM. Here: the units of Enable=,
+# the hooks Setup= and Boot=, the settings (GSettings) of their
+# applications. If the initrd could not lay them, they are laid here, and
+# their files, units and device rules applied (drivers already loaded stay
+# so until the next start).
 [Unit]
 Description=XeeonOS system extensions
 Documentation=https://github.com/xeeonos/core/blob/testing/docs/extensions.md
-DefaultDependencies=no
 ConditionDirectoryNotEmpty=/usr/lib/xeeonos/extensions
-# Recovery stays the plain system: an extension can never get in its way.
 ConditionKernelCommandLine=!xeeonos.recovery
-After=systemd-remount-fs.service systemd-sysusers.service
-RequiresMountsFor=/usr/lib/xeeonos/extensions /var/lib/xeeonos /var/cache/xctl /etc/xeeonos
-Before=sysinit.target systemd-tmpfiles-setup.service systemd-udev-trigger.service shutdown.target
+DefaultDependencies=no
+After=sysinit.target
+Before=basic.target shutdown.target
 Conflicts=shutdown.target
 
 [Service]

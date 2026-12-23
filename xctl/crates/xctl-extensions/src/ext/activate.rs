@@ -49,9 +49,14 @@ pub(super) fn activate(args: &[String]) -> Result<()> {
 /// to it. Only chooses the extensions and makes their links in
 /// /run/extensions, for the version that is starting; the initrd then lays
 /// them over /sysroot/usr (systemd-sysext --root=/sysroot) and the links stay
-/// in /run for the system. Writes nothing on the disk.
+/// in /run for the system. The system units their `Disable=` lists are
+/// masked in /run too, so that the system starts without them (not started
+/// and then stopped). Writes nothing on the disk.
 fn activate_initrd() -> Result<()> {
     let (version, active, _) = choose()?;
+    for ext in &active {
+        mask_runtime(ext);
+    }
     let names: Vec<&str> = active.iter().map(|e| e.name.as_str()).collect();
     if names.is_empty() {
         println!("Extensions for XeeonOS {version}: none");
@@ -132,6 +137,32 @@ fn choose() -> Result<(String, Vec<Extension>, Vec<String>)> {
     Ok((version, active, local))
 }
 
+/// Where `systemctl mask --runtime` puts its masks.
+const RUNTIME_UNITS: &str = "/run/systemd/system";
+
+/// Mask the units of `ext`'s `Disable=` for this boot (as `systemctl mask
+/// --runtime`, without a service manager to ask: in the initrd).
+fn mask_runtime(ext: &Extension) {
+    if ext.masks.is_empty() || fs::create_dir_all(RUNTIME_UNITS).is_err() {
+        return;
+    }
+    for unit in &ext.masks {
+        let link = Path::new(RUNTIME_UNITS).join(unit);
+        let _ = fs::remove_file(&link);
+        let _ = std::os::unix::fs::symlink("/dev/null", &link);
+    }
+}
+
+/// Undo mask_runtime() for an extension that was left out after all.
+fn unmask_runtime(ext: &Extension) {
+    for unit in &ext.masks {
+        let link = Path::new(RUNTIME_UNITS).join(unit);
+        if fs::read_link(&link).is_ok_and(|t| t == Path::new("/dev/null")) {
+            let _ = fs::remove_file(&link);
+        }
+    }
+}
+
 /// Remove every link in /run/extensions: only the extensions chosen now stay.
 fn clear_links() {
     if let Ok(dir) = fs::read_dir(config::EXTENSIONS_RUN) {
@@ -192,6 +223,9 @@ fn refresh_at_boot(mut active: Vec<Extension>, local: &[String]) -> Result<Vec<E
             println!("Extension {name} (from a file): left out, the extensions did not fit.");
             unlink(name);
         }
+        for ext in active.iter().filter(|e| local.contains(&e.name)) {
+            unmask_runtime(ext);
+        }
         active.retain(|e| !local.contains(&e.name));
         if active.is_empty() {
             return Ok(active);
@@ -230,9 +264,11 @@ fn activation_key(version: &str, active: &[Extension]) -> String {
 /// after_refresh() for a boot. If the boot before laid the same extensions,
 /// systemd-sysusers has nothing to add and the settings compiled then are
 /// copied instead of compiled again. If the initrd laid them (`early`), the
-/// service manager and udev started with them already in /usr: nothing to
-/// reload. Otherwise units and device rules are loaded again, as the service
-/// manager and udev started before the extensions were there.
+/// service manager, udev and systemd-tmpfiles started with them already in
+/// /usr: nothing to do again. Otherwise (laid only now, after them): their
+/// files in /etc and /var (tmpfiles), units, and device rules, applied
+/// again to the devices already there (drivers already loaded stay so until
+/// the next start).
 fn after_boot_refresh(same: bool, early: bool) -> Result<()> {
     if same {
         println!("Extensions: the same as at the last boot");
@@ -240,7 +276,9 @@ fn after_boot_refresh(same: bool, early: bool) -> Result<()> {
         run_program("systemd-sysusers", &[])?;
     }
     if !early {
+        let _ = run_program("systemd-tmpfiles", &["--create", "--boot"]);
         let _ = run_program("udevadm", &["control", "--reload"]);
+        let _ = run_program("udevadm", &["trigger", "--action=change"]);
     }
     let cached = Path::new(config::EXTENSIONS_SCHEMAS_CACHE).join("gschemas.compiled");
     let copied = same

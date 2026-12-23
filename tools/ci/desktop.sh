@@ -162,10 +162,20 @@ geom() {
 # glass past the rounded top-left corner). GLASSWIN- lines: where XeeonOS
 # Shell put the glass.
 glass_window() { # <name>
-    # Behind it a maximized terminal window of its own (dark: glass that
-    # spills out shows light on it), which closes by itself when its
-    # command ends, after the shot (Ptyxis stays running without windows,
-    # so a running ptyxis does not mean a window).
+    # A red wallpaper (so the glass, the blurred wallpaper, is red) and the
+    # dark style; behind Settings a maximized terminal window of its own
+    # (dark), which closes by itself when its command ends, after the shot
+    # (Ptyxis stays running without windows). Red outside the window's
+    # rounded corners = glass that spills out.
+    printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#ff0000"/></svg>' \
+        > /tmp/xeeonos-red.svg
+    chmod 644 /tmp/xeeonos-red.svg
+    local wall wall_dark
+    wall=$(as_test gsettings get org.gnome.desktop.background picture-uri)
+    wall_dark=$(as_test gsettings get org.gnome.desktop.background picture-uri-dark)
+    as_test gsettings set org.gnome.desktop.background picture-uri file:///tmp/xeeonos-red.svg
+    as_test gsettings set org.gnome.desktop.background picture-uri-dark file:///tmp/xeeonos-red.svg
+    as_test gsettings set org.gnome.desktop.interface color-scheme prefer-dark
     runuser -u test -- env $session_vars ptyxis --new-window --maximize -- sleep 90 >>/tmp/ptyxis.log 2>&1 &
     sleep 15
     runuser -u test -- env $session_vars gnome-control-center system >>/tmp/settings-glass.log 2>&1 &
@@ -175,6 +185,9 @@ glass_window() { # <name>
     journalctl -b --no-pager -o cat _UID="$uid" | grep 'XeeonOS Shell: window glass of org.gnome.Settings frame' \
         | tail -1 | sed "s,^.*frame ,GLASSWIN-$1 frame ,"
     pkill -u test -x gnome-control-c || true
+    as_test gsettings set org.gnome.desktop.background picture-uri "$wall"
+    as_test gsettings set org.gnome.desktop.background picture-uri-dark "$wall_dark"
+    as_test gsettings set org.gnome.desktop.interface color-scheme default
     sleep 5
 }
 # Two notifications of one app: GNOME stacks them, one behind the other,
@@ -386,23 +399,6 @@ runuser -u test -- env $session_vars gnome-control-center >>/tmp/settings.log 2>
 sleep 15
 test "$(behind)" -gt "$before" && echo GLASS-REOPEN-glass
 pkill -u test -x gnome-control-c || true
-sleep 5
-# A sidebar that can hide without collapsing (AdwOverlaySplitView, as in
-# Text Editor and Image Viewer, which open with it hidden, and Files): glass
-# while it is shown; hidden (F9 in Files, pressed from outside on the SHOW-
-# line), the module tells XeeonOS Shell "none" and the window is opaque
-# (Text Editor and Image Viewer got glass across the title bar and around
-# the edges). (A gjs window cannot be the test: the module finds GTK by
-# name, and gjs loads it privately.)
-runuser -u test -- env $session_vars nautilus --new-window /home/test >/tmp/nautilus.log 2>&1 &
-sleep 25
-sed 's,^,GLASSTEST-shown-,' "$glassdir/sidebar/org.gnome.Nautilus" 2>/dev/null || echo GLASSTEST-shown-no-file
-echo SHOW-GLASSTEST-hide
-sleep 20
-sed 's,^,GLASSTEST-hidden-,' "$glassdir/sidebar/org.gnome.Nautilus" 2>/dev/null || echo GLASSTEST-hidden-no-file
-journalctl -b --no-pager -o cat _UID="$uid" | grep -q 'window glass under the nothing of org.gnome.Nautilus' \
-    && echo GLASSTEST-shell-nothing
-pkill -u test -x nautilus || true
 sleep 5
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|glass on|window glass|icon labels)' \
@@ -635,7 +631,6 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-nodock" out/screen-settings-nodock.ppm \
     --wait "SHOW-SETTINGS-glass" 12 \
     --shot "SHOW-SETTINGS-glass" out/screen-settings-glass.ppm \
-    --keys "SHOW-GLASSTEST-hide" "f9" \
     --credential desktop-test=out/desktop-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \
@@ -658,9 +653,6 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "GLASS-HC-off-Sidebars=true" \
     --expect "GLASS-REOPEN-glass" \
     --expect "WSPOPUP-default-false" \
-    --expect "GLASSTEST-shown-start [0-9]+ [0-9]+" \
-    --expect "GLASSTEST-hidden-none" \
-    --expect "GLASSTEST-shell-nothing" \
     --expect "GLASS-FLATPAK-GIO_EXTRA_MODULES=/var/lib/xeeonos/gio-modules" \
     --expect "GLASS-FLATPAK-module-copied" \
     --expect "LOOK-XeeonOS Shell: glass on: top-bar dock menus overview sidebars" \

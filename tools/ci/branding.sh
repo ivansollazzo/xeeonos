@@ -30,6 +30,39 @@ source "$(dirname "$0")/common.sh"
 fresh_disk
 rm -f out/efivars-branding.fd out/screen-*.ppm
 
+# The first start's script: passed as a credential, not on the kernel
+# command line (the firmware's EFI stub cuts a command line past ~800 bytes).
+cat > out/branding-1.sh <<'EOF'
+exec > /dev/ttyS0 2>&1
+grep -q quiet.splash.loglevel=3 /proc/cmdline && echo CMDLINE-SILENT
+sed s,^,PRINTK-, /proc/sys/kernel/printk
+plymouth --ping && echo PLYMOUTH-RUNNING
+plymouth-set-default-theme | sed s,^,THEME-,
+echo SHOW-BOOT-SCREEN; sleep 15
+localectl set-locale LANG=it_IT.UTF-8; localectl set-keymap it
+/usr/lib/xeeonos/boot-language | sed s,^,LANG-,
+printf test-disk-pw | xctl encryption on --password-stdin > /dev/null && echo PASSWORD-ON
+# A step that takes long (25 s), with the watcher started again in Italian.
+systemctl restart xeeonos-plymouth-slow.service
+systemd-run --no-block --unit=ci-slow-step --description=CI-slow-step -p Type=oneshot sleep 25; sleep 9
+echo SHOW-SLOW-BOOT; sleep 5; systemctl kill -s KILL ci-slow-step
+journalctl -b --no-pager -o cat -u xeeonos-plymouth-slow.service | sed s,^,SLOW-,
+systemctl start xeeonos-boot-done.service; sleep 2
+echo SHOW-BAR-FULL; sleep 15
+bootpid=$(cat /run/plymouth/pid)
+systemctl start plymouth-reboot.service && echo REBOOT-SPLASH-STARTED
+newpid=$(pidof plymouthd)
+[ -n "$newpid" ] && [ "$newpid" != "$bootpid" ] && grep -a -q mode=reboot /proc/$newpid/cmdline && echo REBOOT-MODE-PLYMOUTH
+journalctl -b --no-pager -o cat -u plymouth-reboot.service | sed s,^,REBOOT-UNIT-,; sleep 5
+echo SHOW-SHUTDOWN-SCREEN; sleep 10
+# A stop that does not end (SIGCONT does not stop sleep): the shutdown text.
+systemctl is-active xeeonos-plymouth-slow.service | sed s,^,SLOW-WATCH-,
+systemd-run --unit=ci-slow-stop --description=CI-slow-stop -p KillSignal=SIGCONT -p TimeoutStopSec=90 sleep infinity
+systemctl stop --no-block ci-slow-stop; sleep 9
+echo SHOW-SLOW-SHUTDOWN; sleep 5; systemctl kill -s KILL ci-slow-stop
+plymouth quit; echo SCREENS-DONE
+EOF
+
 tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
     --cmdline "plymouth.ignore-serial-consoles" \
     --screenshot "SHOW-BOOT-SCREEN" out/screen-boot.ppm \
@@ -37,32 +70,8 @@ tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
     --screenshot "SHOW-BAR-FULL" out/screen-bar-full.ppm \
     --screenshot "SHOW-SHUTDOWN-SCREEN" out/screen-shutdown.ppm \
     --screenshot "SHOW-SLOW-SHUTDOWN" out/screen-slow-shutdown.ppm \
-    --run "/bin/sh -c 'exec > /dev/ttyS0 2>&1; \
-grep -q quiet.splash.loglevel=3 /proc/cmdline && echo CMDLINE-SILENT; \
-sed s,^,PRINTK-, /proc/sys/kernel/printk; \
-plymouth --ping && echo PLYMOUTH-RUNNING; \
-plymouth-set-default-theme | sed s,^,THEME-,; \
-echo SHOW-BOOT-SCREEN; sleep 15; \
-localectl set-locale LANG=it_IT.UTF-8; localectl set-keymap it; \
-/usr/lib/xeeonos/boot-language | sed s,^,LANG-,; \
-printf test-disk-pw | xctl encryption on --password-stdin > /dev/null && echo PASSWORD-ON; \
-systemctl restart xeeonos-plymouth-slow.service; \
-systemd-run --no-block --unit=ci-slow-step --description=CI-slow-step -p Type=oneshot sleep 25; sleep 9; \
-echo SHOW-SLOW-BOOT; sleep 5; systemctl kill -s KILL ci-slow-step; \
-journalctl -b --no-pager -o cat -u xeeonos-plymouth-slow.service | sed s,^,SLOW-,; \
-systemctl start xeeonos-boot-done.service; sleep 2; \
-echo SHOW-BAR-FULL; sleep 15; \
-bootpid=\$(cat /run/plymouth/pid); \
-systemctl start plymouth-reboot.service && echo REBOOT-SPLASH-STARTED; \
-newpid=\$(pidof plymouthd); \
-[ -n \$newpid ] && [ \$newpid != \$bootpid ] && grep -a -q mode=reboot /proc/\$newpid/cmdline && echo REBOOT-MODE-PLYMOUTH; \
-journalctl -b --no-pager -o cat -u plymouth-reboot.service | sed s,^,REBOOT-UNIT-,; sleep 5; \
-echo SHOW-SHUTDOWN-SCREEN; sleep 10; \
-systemctl is-active xeeonos-plymouth-slow.service | sed s,^,SLOW-WATCH-,; \
-systemd-run --unit=ci-slow-stop --description=CI-slow-stop -p KillSignal=SIGCONT -p TimeoutStopSec=90 sleep infinity; \
-systemctl stop --no-block ci-slow-stop; sleep 9; \
-echo SHOW-SLOW-SHUTDOWN; sleep 5; systemctl kill -s KILL ci-slow-stop; \
-plymouth quit; echo SCREENS-DONE'" \
+    --credential "branding-1=out/branding-1.sh" \
+    --run "/bin/sh /run/credentials/@system/branding-1" \
     --expect "CMDLINE-SILENT" \
     --expect "PRINTK-3\\s" \
     --expect "PLYMOUTH-RUNNING" \

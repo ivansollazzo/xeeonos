@@ -379,6 +379,41 @@ sleep 15
 test "$(behind)" -gt "$before" && echo GLASS-REOPEN-glass
 pkill -u test -x gnome-control-c || true
 sleep 5
+# A sidebar that can hide without collapsing (AdwOverlaySplitView, as in
+# Text Editor and Image Viewer, which open with it hidden): glass while it
+# is shown, none once it is hidden (those apps got glass across the title
+# bar and around the edges), and the module tells XeeonOS Shell "none".
+cat > /tmp/glass-hidden.js <<'JS'
+imports.gi.versions.Gtk = '4.0';
+imports.gi.versions.Adw = '1';
+const {Adw, Gtk, GLib} = imports.gi;
+const app = new Adw.Application({application_id: 'io.github.xeeonos.GlassTest'});
+app.connect('activate', () => {
+    const split = new Adw.OverlaySplitView({
+        sidebar: new Gtk.Label({label: 'Sidebar'}),
+        content: new Gtk.Label({label: 'Content'}),
+        show_sidebar: true,
+    });
+    const view = new Adw.ToolbarView({content: split});
+    view.add_top_bar(new Adw.HeaderBar());
+    const win = new Adw.ApplicationWindow({application: app, content: view, default_width: 800, default_height: 500});
+    win.present();
+    GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 10, () => {
+        print(`GLASSTEST-shown-${win.has_css_class('xeeonos-glass')}`);
+        split.show_sidebar = false;
+        return GLib.SOURCE_REMOVE;
+    });
+    GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 15, () => {
+        print(`GLASSTEST-hidden-${win.has_css_class('xeeonos-glass')}`);
+        app.quit();
+        return GLib.SOURCE_REMOVE;
+    });
+});
+app.run([]);
+JS
+chmod 644 /tmp/glass-hidden.js
+timeout 60 runuser -u test -- env $session_vars gjs /tmp/glass-hidden.js 2>&1 | grep -a GLASSTEST- || echo GLASSTEST-no-output
+grep -qx none "$glassdir/sidebar/io.github.xeeonos.GlassTest" 2>/dev/null && echo GLASSTEST-file-none
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|glass on|window glass|icon labels)' \
     | uniq | sed s,^,LOOK-,
@@ -633,6 +668,9 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "GLASS-HC-off-Sidebars=true" \
     --expect "GLASS-REOPEN-glass" \
     --expect "WSPOPUP-default-false" \
+    --expect "GLASSTEST-shown-true" \
+    --expect "GLASSTEST-hidden-false" \
+    --expect "GLASSTEST-file-none" \
     --expect "GLASS-FLATPAK-GIO_EXTRA_MODULES=/var/lib/xeeonos/gio-modules" \
     --expect "GLASS-FLATPAK-module-copied" \
     --expect "LOOK-XeeonOS Shell: glass on: top-bar dock menus overview sidebars" \

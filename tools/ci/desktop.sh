@@ -162,6 +162,13 @@ geom() {
 # glass past the rounded top-left corner). GLASSWIN- lines: where XeeonOS
 # Shell put the glass.
 glass_window() { # <name>
+    # Behind it the maximized terminal (dark: glass that spills out shows
+    # light on it), again when the one of the shots before has ended
+    # (closed with the others after the last scale).
+    if ! pgrep -u test -x ptyxis >/dev/null; then
+        runuser -u test -- env $session_vars ptyxis --maximize -- sleep 600 >>/tmp/ptyxis.log 2>&1 &
+        sleep 15
+    fi
     runuser -u test -- env $session_vars gnome-control-center system >>/tmp/settings-glass.log 2>&1 &
     sleep 25
     echo "SHOW-GLASSWIN-$1"
@@ -232,7 +239,6 @@ geom qs-window125 quick-settings
 echo SHOW-CAL-window125
 sleep 35
 geom cal-window125 datemenu
-glass_window 125
 # And at 150% and 200% (Ivan: the corners at every scale), on a larger
 # mode: 1280x800 has no 150% (GNOME wants whole logical pixels), and 200%
 # needs at least 1600x960 (800x480 logical pixels). 1920x1200 has both
@@ -265,7 +271,10 @@ geom qs-window200 quick-settings
 echo SHOW-CAL-window200
 sleep 45
 geom cal-window200 datemenu
-glass_window 200
+# Settings fits unmaximized at 125% only on the larger mode (1536x960
+# logical pixels; at 200% it never does: it opens maximized, square).
+scale 1.25
+glass_window 125
 gdctl set --logical-monitor --primary --monitor "$connector" --scale 1 2>&1 | sed s,^,SCALE-,
 sleep 10
 gdctl show 2>&1 | grep -iE 'scale|current' | sed s,^,SCALE-back-,
@@ -601,7 +610,6 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-QS-window125" out/screen-qs-window125.ppm --keys "SHOW-QS-window125" "esc" \
     --keys "SHOW-CAL-window125" "meta_l-v" --wait "SHOW-CAL-window125" 8 \
     --shot "SHOW-CAL-window125" out/screen-cal-window125.ppm --keys "SHOW-CAL-window125" "esc" \
-    --wait "SHOW-GLASSWIN-125" 12 --shot "SHOW-GLASSWIN-125" out/screen-glasswin-125.ppm \
     --keys "SHOW-QS-window150" "meta_l-s" --wait "SHOW-QS-window150" 12 \
     --shot "SHOW-QS-window150" out/screen-qs-window150.ppm --keys "SHOW-QS-window150" "esc" \
     --keys "SHOW-CAL-window150" "meta_l-v" --wait "SHOW-CAL-window150" 12 \
@@ -611,7 +619,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-QS-window200" out/screen-qs-window200.ppm --keys "SHOW-QS-window200" "esc" \
     --keys "SHOW-CAL-window200" "meta_l-v" --wait "SHOW-CAL-window200" 12 \
     --shot "SHOW-CAL-window200" out/screen-cal-window200.ppm --keys "SHOW-CAL-window200" "esc" \
-    --wait "SHOW-GLASSWIN-200" 12 --shot "SHOW-GLASSWIN-200" out/screen-glasswin-200.ppm \
+    --wait "SHOW-GLASSWIN-125" 12 --shot "SHOW-GLASSWIN-125" out/screen-glasswin-125.ppm \
     --keys "SHOW-QS-light" "meta_l-s" --wait "SHOW-QS-light" 8 \
     --shot "SHOW-QS-light" out/screen-qs-light.ppm --keys "SHOW-QS-light" "esc" \
     --keys "SHOW-CAL-light" "meta_l-v" --wait "SHOW-CAL-light" 8 \
@@ -764,7 +772,7 @@ TIMEOUT=3000 tools/boot-test.sh \
 for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 \
     qs-window150 cal-window150 qs-window200 cal-window200 \
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
-    glasswin-100 glasswin-125 glasswin-150 glasswin-200 \
+    glasswin-100 glasswin-150 glasswin-125 \
     settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-multitasking \
     settings-nodock settings-glass; do
     if [[ -e out/screen-$shot.ppm ]]; then

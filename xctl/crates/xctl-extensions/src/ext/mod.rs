@@ -87,7 +87,7 @@ pub use refresh::{prune, refresh, set_update_note};
 use remove::*;
 
 /// One extension, as described by its `.conf` file.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Extension {
     pub name: String,
     /// The name people read (Title=, "Virtual Machines"); empty: the name.
@@ -328,8 +328,8 @@ pub fn run(args: &[String]) -> Result<()> {
         Some("remove") => remove(&args[1..]),
         Some("activate") => activate(&args[1..]),
         Some(other) => Err(err(format!(
-            "unknown extensions command '{other}' (expected list, search <text>, enable <name>, \
-             disable <name>, install <file> or remove <name>)"
+            "unknown extensions command '{other}' (expected list, search <text>, enable <name>..., \
+             disable <name>..., install <file> or remove <name>)"
         ))),
     }
 }

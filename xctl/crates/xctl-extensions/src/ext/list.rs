@@ -200,7 +200,7 @@ pub(super) fn show(args: &[String], opts: &ListOptions) -> Result<()> {
         }
     }
     println!();
-    println!("Turn on or off with: sudo xctl extensions enable|disable <name>");
+    println!("Turn on or off with: sudo xctl extensions enable|disable <name>...");
     Ok(())
 }
 

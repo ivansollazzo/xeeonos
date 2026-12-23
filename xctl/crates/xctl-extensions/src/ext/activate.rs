@@ -304,52 +304,126 @@ fn after_boot_refresh(same: bool, early: bool) -> Result<()> {
 /// Turn `ext` on in the running system: lay it over /usr with the others
 /// already there, then do what a boot does for it.
 pub(super) fn apply_on(ext: &Extension, version: &str) -> Result<()> {
-    let image = ext.image(version).ok_or_else(|| {
-        err(format!(
-            "the extension {} is not on this computer for XeeonOS {version}",
-            ext.name
-        ))
-    })?;
-    link(&ext.name, &image)?;
-    if run_program("systemd-sysext", &["refresh"]).is_err() {
-        // Back to how it was.
-        unlink(&ext.name);
-        let _ = run_program("systemd-sysext", &["refresh"]);
-        return Err(err(format!(
-            "the extension {} does not fit this system (made for another version of XeeonOS?)",
-            ext.name
-        )));
+    let failed = apply_on_all(std::slice::from_ref(ext), version)?;
+    match failed.into_iter().next() {
+        Some((name, why)) => Err(err(format!("the extension {name}: {why}"))),
+        None => Ok(()),
     }
-    after_refresh()?;
-    bring_in(std::slice::from_ref(ext))
+}
+
+/// Turn these extensions on in the running system, laying them over /usr
+/// together (one systemd-sysext refresh for all of them), then do what a
+/// boot does for them. If they do not fit together, they are laid one by
+/// one, in this order, to leave out only the ones that do not fit (and
+/// those that need them). The ones left out, with why.
+pub(super) fn apply_on_all(exts: &[Extension], version: &str) -> Result<Vec<(String, String)>> {
+    let mut failed: Vec<(String, String)> = Vec::new();
+    let mut laid: Vec<(&Extension, PathBuf)> = Vec::new();
+    for ext in exts {
+        match ext.image(version) {
+            Some(image) => laid.push((ext, image)),
+            None => failed.push((
+                ext.name.clone(),
+                format!("it is not on this computer for XeeonOS {version}"),
+            )),
+        }
+    }
+    if laid.is_empty() {
+        return Ok(failed);
+    }
+    for (ext, image) in &laid {
+        link(&ext.name, image)?;
+    }
+    let mut fit: Vec<&Extension> = laid.iter().map(|(ext, _)| *ext).collect();
+    if run_program("systemd-sysext", &["refresh"]).is_err() {
+        // Back to how it was, then one at a time.
+        for (ext, _) in &laid {
+            unlink(&ext.name);
+        }
+        let _ = run_program("systemd-sysext", &["refresh"]);
+        fit.clear();
+        for (ext, image) in &laid {
+            if let Some(dep) = ext
+                .requires
+                .iter()
+                .find(|r| failed.iter().any(|(f, _)| f == *r))
+            {
+                failed.push((
+                    ext.name.clone(),
+                    format!("it needs {dep}, which could not be turned on"),
+                ));
+                continue;
+            }
+            link(&ext.name, image)?;
+            if run_program("systemd-sysext", &["refresh"]).is_err() {
+                unlink(&ext.name);
+                let _ = run_program("systemd-sysext", &["refresh"]);
+                failed.push((
+                    ext.name.clone(),
+                    "it does not fit this system (made for another version of XeeonOS?)"
+                        .to_string(),
+                ));
+            } else {
+                fit.push(ext);
+            }
+        }
+    }
+    if !fit.is_empty() {
+        after_refresh()?;
+        let fit: Vec<Extension> = fit.into_iter().cloned().collect();
+        bring_in(&fit)?;
+    }
+    Ok(failed)
 }
 
 /// Turn `ext` off in the running system: stop its services, give back the
 /// units it masked, run its Cleanup, and take it away from /usr.
 pub(super) fn apply_off(ext: &Extension) {
-    if !ext.units.is_empty() {
+    apply_off_all(std::slice::from_ref(ext));
+}
+
+/// Turn these extensions off in the running system together: stop their
+/// services, run their Cleanup, take them away from /usr (one
+/// systemd-sysext refresh for all of them) and give back the units they
+/// masked.
+pub(super) fn apply_off_all(exts: &[Extension]) {
+    if exts.is_empty() {
+        return;
+    }
+    let units: Vec<&str> = exts
+        .iter()
+        .flat_map(|e| e.units.iter().map(String::as_str))
+        .collect();
+    if !units.is_empty() {
         let mut args = vec!["stop"];
-        args.extend(ext.units.iter().map(String::as_str));
+        args.extend(units.iter());
         let _ = run_program("systemctl", &args);
     }
-    clean_up(ext);
-    unlink(&ext.name);
+    for ext in exts {
+        clean_up(ext);
+        unlink(&ext.name);
+    }
     if run_program("systemd-sysext", &["refresh"]).is_err() {
-        println!(
-            "Extension {}: could not be taken away now; gone after the next restart",
-            ext.name
-        );
+        for ext in exts {
+            println!(
+                "Extension {}: could not be taken away now; gone after the next restart",
+                ext.name
+            );
+        }
     }
     let _ = after_refresh();
-    if !ext.masks.is_empty() {
+    let masks: Vec<&str> = exts
+        .iter()
+        .flat_map(|e| e.masks.iter().map(String::as_str))
+        .collect();
+    if !masks.is_empty() {
         let mut args = vec!["unmask", "--runtime"];
-        args.extend(ext.masks.iter().map(String::as_str));
+        args.extend(masks.iter());
         let _ = run_program("systemctl", &args);
         // What was masked and normally runs starts again.
-        let again: Vec<&str> = ext
-            .masks
+        let again: Vec<&str> = masks
             .iter()
-            .map(String::as_str)
+            .copied()
             .filter(|unit| {
                 output("systemctl", &["is-enabled", unit])
                     .is_ok_and(|state| matches!(state.trim(), "enabled" | "static"))

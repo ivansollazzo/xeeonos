@@ -19,6 +19,7 @@ xctl extensions search docker             # find by name or description
 sudo xctl update --extensions             # bring downloaded extensions up to date (--check: only look)
 sudo xctl extensions enable docker        # download (signed) and turn on
 sudo xctl extensions disable docker       # turn off
+sudo xctl extensions enable docker gaming # several at once (disable too)
 sudo xctl extensions remove docker        # turn off and delete
 sudo xctl extensions install my.xext      # from a file: not verified, asks first
 ```
@@ -30,6 +31,19 @@ exceptions wait for the next restart: an extension with `Live=no` (one that
 brings kernel modules, which cannot be swapped in a running system) and any
 change made with `--no-apply` (enable, disable, install). Programs already
 running from an extension that is turned off keep running until they exit.
+
+**Several at once** (`enable a b c`, `disable a b c`): every name is checked
+first, and a name that is neither on this computer nor published changes
+nothing (a typing mistake). Then one question covers them all: the
+extensions they need, those turned off because they cannot be on together,
+special ones being turned off, and those that start only at the next
+restart. Two names that cannot be on together stop the command before
+anything changes. The downloads come one after another, and the extensions
+are laid over (or taken away from) `/usr` with a single refresh; if they do
+not fit together, they are laid one by one to leave out only the one that
+does not fit. One that cannot be downloaded or laid is left out, with the
+extensions that need it, and the others go on: a summary at the end says
+how each one ended, and the command fails if any did.
 
 `xctl extensions list` shows two sections: **Installed** (included,
 downloaded, from a file) and **Available for XeeonOS <version>** (the

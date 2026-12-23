@@ -93,20 +93,6 @@ for uuid in xeeonos-shell@xeeonos.github.io xeeonos-dock@xeeonos.github.io \
     state=$(echo "$info" | sed -n 's/^ *State: *//p')
     echo "EXTENSION-$uuid-${state:-missing}"
 done
-# A user from before XeeonOS Desktop Icons (their own list of extensions,
-# without it): at the next login it is turned on once, and stays off when
-# the user turns it off (/usr/lib/xeeonos/default-extensions, run by
-# xeeonos-desktop-files.service). Tried on a copy of the state, then put back.
-defext_saved=$(as_test gsettings get org.gnome.shell enabled-extensions)
-as_test gsettings set org.gnome.shell enabled-extensions "['xeeonos-shell@xeeonos.github.io', 'xeeonos-dock@xeeonos.github.io']"
-as_test mv /home/test/.local/state/xeeonos/default-extensions /tmp/defext-state 2>/dev/null
-as_test /usr/lib/xeeonos/default-extensions | sed s,^,DEFEXT-,
-as_test gsettings get org.gnome.shell enabled-extensions | grep -q "desktop-icons@xeeonos.github.io" && echo DEFEXT-old-user-on
-as_test gsettings set org.gnome.shell enabled-extensions "['xeeonos-shell@xeeonos.github.io', 'xeeonos-dock@xeeonos.github.io']"
-as_test /usr/lib/xeeonos/default-extensions
-as_test gsettings get org.gnome.shell enabled-extensions | grep -q "desktop-icons@xeeonos.github.io" || echo DEFEXT-turned-off-stays-off
-as_test gsettings set org.gnome.shell enabled-extensions "$defext_saved"
-sleep 10
 as_test gsettings get org.gnome.desktop.interface accent-color | sed s,^,ACCENT-,
 as_test gsettings get org.gnome.desktop.background picture-uri-dark | sed s,^,WALLPAPER-,
 test -s /usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl && echo WALLPAPER-FILE-OK
@@ -199,6 +185,21 @@ sleep 20
 # One glass per dock, created once (PR #96 stacked ~200 over the dock):
 # counted before the scale changes below, which make the docks again.
 glasses=$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass on')
+# A user from before XeeonOS Desktop Icons (their own list of extensions,
+# without it): at the next login it is turned on once, and stays off when
+# the user turns it off (/usr/lib/xeeonos/default-extensions, run by
+# xeeonos-desktop-files.service). Tried on a copy of the state, then put back.
+# (After the glasses are counted: changing the list makes the dock again.)
+defext_saved=$(as_test gsettings get org.gnome.shell enabled-extensions)
+as_test gsettings set org.gnome.shell enabled-extensions "['xeeonos-shell@xeeonos.github.io', 'xeeonos-dock@xeeonos.github.io']"
+as_test mv /home/test/.local/state/xeeonos/default-extensions /tmp/defext-state 2>/dev/null
+as_test /usr/lib/xeeonos/default-extensions | sed s,^,DEFEXT-,
+as_test gsettings get org.gnome.shell enabled-extensions | grep -q "desktop-icons@xeeonos.github.io" && echo DEFEXT-old-user-on
+as_test gsettings set org.gnome.shell enabled-extensions "['xeeonos-shell@xeeonos.github.io', 'xeeonos-dock@xeeonos.github.io']"
+as_test /usr/lib/xeeonos/default-extensions
+as_test gsettings get org.gnome.shell enabled-extensions | grep -q "desktop-icons@xeeonos.github.io" || echo DEFEXT-turned-off-stays-off
+as_test gsettings set org.gnome.shell enabled-extensions "$defext_saved"
+sleep 10
 # The same at 125% (Ivan's ThinkPad: fractional scale, where the quick
 # settings were see-through).
 gdctl() { runuser -u test -- env $session_vars gdctl "$@"; }

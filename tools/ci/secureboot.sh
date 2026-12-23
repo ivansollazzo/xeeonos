@@ -6,6 +6,11 @@
 #      password goes on, then the TPM unlock.
 #   2. The next start needs no password: the TPM opens the disk. The keys
 #      and the enroll line are gone from the boot partition (boot menu).
+#      The start does not wait for the TPM device: xeeonos-extensions.service
+#      (before udev's coldplug) must not be ordered after tpm2.target, even
+#      indirectly through local-fs.target (a 90 s loop on a ThinkPad T495),
+#      and no device timed out (only the service manager's own lines: the
+#      kernel command line, in the journal too, holds this very test).
 #   3. An update to the next version (signed with the same key) still starts
 #      with Secure Boot, and the TPM still opens the disk.
 #   4. Another TPM (the disk moved to another computer): the password is asked.
@@ -39,12 +44,14 @@ echo "::endgroup::"
 
 echo "::group::2. The TPM opens the disk: no password asked"
 tools/boot-test.sh "${sb[@]}" \
-    --run "/bin/sh -c 'xctl status; xctl status --check; systemctl start xeeonos-boot-menu.service; test -e \$(bootctl -p)/loader/keys/auto || echo KEYS-REMOVED; grep -q enroll \$(bootctl -p)/loader/loader.conf || echo NO-ENROLL-LINE'" \
+    --run "/bin/sh -c 'xctl status; xctl status --check; systemctl start xeeonos-boot-menu.service; test -e \$(bootctl -p)/loader/keys/auto || echo KEYS-REMOVED; grep -q enroll \$(bootctl -p)/loader/loader.conf || echo NO-ENROLL-LINE; systemctl is-active tpm2.target | sed s,^,TPM2-TARGET-,; systemctl list-dependencies --after --all --plain xeeonos-extensions.service | grep -q -e tpm2.target -e local-fs.target || echo EXTENSIONS-NOT-AFTER-TPM; journalctl -b _PID=1 -o cat | grep -q ^Timed.out.waiting.for.device || echo NO-DEVICE-TIMEOUT'" \
     --expect "Encrypted: +yes, password on, opened by the TPM" \
     --expect "Secure Boot: on" \
     --expect "check: sealed system OK" \
     --expect "KEYS-REMOVED" \
     --expect "NO-ENROLL-LINE" \
+    --expect "EXTENSIONS-NOT-AFTER-TPM" \
+    --expect "NO-DEVICE-TIMEOUT" \
     out/disk.raw out/serial-secureboot-2-tpm.log
 echo "::endgroup::"
 

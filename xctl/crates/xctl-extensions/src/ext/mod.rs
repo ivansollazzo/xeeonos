@@ -326,7 +326,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Some("disable") => reported(disable(&args[1..])),
         Some("install") => install(&args[1..]),
         Some("remove") => remove(&args[1..]),
-        Some("activate") => activate(),
+        Some("activate") => activate(&args[1..]),
         Some(other) => Err(err(format!(
             "unknown extensions command '{other}' (expected list, search <text>, enable <name>, \
              disable <name>, install <file> or remove <name>)"

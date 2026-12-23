@@ -1,0 +1,26 @@
+# Lay the system extensions that are on over /usr right after the disk is
+# open, before the switch to the system: the service manager, udev and every
+# unit then start with them already in /usr, as if they were part of it, and
+# nothing has to be loaded again later. Only /usr changes, as always (no
+# extension is put into the initrd). See /usr/lib/xeeonos/extensions-early
+# and docs/extensions.md.
+#
+# Skipped in Recovery (no extensions there) and where the system has no
+# extensions directory (the live ISO). If it fails, the system lays them
+# itself, as before (xeeonos-extensions.service): never a failed boot.
+[Unit]
+Description=Lay the system extensions over /usr
+DefaultDependencies=no
+ConditionKernelCommandLine=!xeeonos.recovery
+ConditionKernelCommandLine=!systemd.sysext=0
+ConditionDirectoryNotEmpty=/sysroot/usr/lib/xeeonos/extensions
+Wants=modprobe@loop.service modprobe@dm_mod.service modprobe@overlay.service modprobe@erofs.service
+After=modprobe@loop.service modprobe@dm_mod.service modprobe@overlay.service modprobe@erofs.service
+After=sysroot.mount sysroot-usr.mount
+Before=initrd-fs.target initrd-switch-root.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/xeeonos/extensions-early

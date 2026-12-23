@@ -45,6 +45,18 @@ LAYOUT_FILES = [
     ["usr/share/kbd/keymaps/"],
     ["usr/share/xkeyboard-config-2/symbols/it", "usr/share/X11/xkb/symbols/it"],
 ]
+# To lay the system extensions over /usr before the switch to the system
+# (xeeonos-extensions-early.service): the modules an extension image needs
+# (loop device, erofs, overlay over /usr) and the programs of the script.
+EARLY_MODULES = ["loop", "dm_mod", "overlay", "erofs"]
+EARLY_FILES = [
+    ["usr/bin/systemd-sysext"],
+    ["usr/bin/chroot"],
+    ["usr/bin/timeout"],
+    ["usr/bin/mountpoint"],
+    ["usr/lib/xeeonos/extensions-early"],
+    ["usr/lib/systemd/system/xeeonos-extensions-early.service"],
+]
 
 
 def section(data: bytes, wanted: str) -> bytes:
@@ -190,6 +202,14 @@ def main() -> None:
         if not count:
             print("  xkb files:", sorted(n for n in files if "xkb" in n)[:10])
         failed |= count == 0
+    for name in EARLY_MODULES:
+        where = "module" if name in modules else "built-in" if name in builtin else "MISSING"
+        print(f"INITRD-EXTENSIONS-{name} {where}")
+        failed |= where == "MISSING"
+    for paths in EARLY_FILES:
+        found = any(n in files for n in paths)
+        print(f"INITRD-EXTENSIONS-{paths[0]} {'yes' if found else 'MISSING'}")
+        failed |= not found
     for name in ABSENT:
         found = name in modules
         print(f"INITRD-ABSENT-{name} {'NO, it is there' if found else 'yes'}")

@@ -750,6 +750,10 @@ class DockMask extends Clutter.ShaderEffect {
 // later; and as everything is drawn by the GPU, a new size costs nothing
 // (26.12 testing: drawn by the CPU a frame after the dock, its glass ended
 // in a straight cut while the dock grew or shrank).
+// How long the dock glass follows every frame after the dock last moved
+// (longer than the dock's slide and zoom animations).
+const AWAKE_MS = 1000;
+
 const DockGlass = GObject.registerClass(
 class DockGlass extends Clutter.Actor {
     constructor(wallpaper, container) {
@@ -774,17 +778,32 @@ class DockGlass extends Clutter.Actor {
         this._chain = [];
         this._watch();
         this._background.connectObject('destroy', () => this.destroy(), this);
-        // Checked after every frame drawn: the glass and the dock in the
-        // same place (journal lines for CI, the first few only).
-        // And placed again right before every frame is drawn, after the
-        // shell has laid it out: a dock turned back on behind a window
-        // slid out of the screen in a layout that told the glass nothing,
-        // and the glass was drawn where the dock had been for one frame
-        // (#115 CI).
-        global.stage.connectObject(
-            'before-paint', () => this._sync(),
-            'after-paint', () => this._check(),
-            this);
+        // While the dock moves, and for a second after: placed again right
+        // before every frame is drawn, after the shell has laid it out (a
+        // dock turned back on behind a window slid out of the screen in a
+        // layout that told the glass nothing, and the glass was drawn where
+        // the dock had been for one frame, #115 CI), and checked after it
+        // (journal lines for CI, the first few only). Not while nothing
+        // moves: work on every frame of the whole screen (a video, a
+        // terminal, scrolling) made the desktop slow on integrated GPUs.
+        this._awake = false;
+        this._sleepId = 0;
+        for (const [object, signals] of [
+            [container, ['showing', 'hiding']],
+            [global.display, ['restacked', 'window-created']],
+            [global.window_manager, ['switch-workspace']],
+            [Main.overview, ['showing', 'hiding']],
+            [Main.layoutManager, ['monitors-changed']],
+        ]) {
+            for (const signal of signals) {
+                try {
+                    object.connectObject(signal, () => this._wake(), this);
+                } catch (e) {
+                    console.warn(`XeeonOS Shell: dock glass: no signal ${signal}: ${e.message}`);
+                }
+            }
+        }
+        this._wake();
         this._sync();
         console.log('XeeonOS Shell: dock glass on');
     }
@@ -800,21 +819,48 @@ class DockGlass extends Clutter.Actor {
         for (let a = this._background; a && a !== Main.uiGroup; a = a.get_parent()) {
             this._chain.push(a);
             a.connectObject(
-                'notify::allocation', () => this._sync(),
-                'notify::translation-x', () => this._sync(),
-                'notify::translation-y', () => this._sync(),
+                'notify::allocation', () => this._moved(),
+                'notify::translation-x', () => this._moved(),
+                'notify::translation-y', () => this._moved(),
                 // Zoom animations (the dock grew from 64 to 80 pixels
                 // under a glass still 64 high for two frames in CI, #110).
-                'notify::scale-x', () => this._sync(),
-                'notify::scale-y', () => this._sync(),
-                'notify::mapped', () => this._sync(),
-                'notify::opacity', () => this._sync(),
+                'notify::scale-x', () => this._moved(),
+                'notify::scale-y', () => this._moved(),
+                'notify::mapped', () => this._moved(),
+                'notify::opacity', () => this._moved(),
                 'parent-set', () => {
                     this._watch();
-                    this._sync();
+                    this._moved();
                 },
                 this);
         }
+    }
+
+    // Something that carries the dock moved: in place now, and on every
+    // frame for a second.
+    _moved() {
+        this._sync();
+        this._wake();
+    }
+
+    // Follow every frame (before-paint and after-paint of the stage) until
+    // nothing has moved for AWAKE_MS.
+    _wake() {
+        if (!this._awake) {
+            this._awake = true;
+            global.stage.connectObject(
+                'before-paint', () => this._sync(),
+                'after-paint', () => this._check(),
+                this);
+        }
+        if (this._sleepId)
+            GLib.source_remove(this._sleepId);
+        this._sleepId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, AWAKE_MS, () => {
+            this._sleepId = 0;
+            this._awake = false;
+            global.stage.disconnectObject(this);
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     // One journal line each time the glass changes state (CI reads them):
@@ -965,7 +1011,13 @@ class DockGlass extends Clutter.Actor {
     }
 
     destroy() {
+        if (this._sleepId)
+            GLib.source_remove(this._sleepId);
+        this._sleepId = 0;
         global.stage.disconnectObject(this);
+        for (const [object] of [[this._container], [global.display], [global.window_manager],
+            [Main.overview], [Main.layoutManager]])
+            object.disconnectObject(this);
         for (const a of this._chain)
             a.disconnectObject(this);
         this._chain = [];
@@ -1254,7 +1306,11 @@ class MenuGlass {
         // where they are): the copy is as big as the stage, at scale 1.
         live.copy.set_position(-(sx - MENU_BLUR), -(sy - MENU_BLUR));
         live.copy.set_size(global.stage.width, global.stage.height);
-        live.glass.show();
+        if (!live.glass.visible) {
+            live.glass.show();
+            // The static glass under it is no longer needed.
+            menu._boxPointer?._border?.queue_repaint();
+        }
         live.glass.allocate(Clutter.ActorBox.new(x, y, x + gw, y + gh));
         if (!menu._xeeonosLiveLogged) {
             menu._xeeonosLiveLogged = true;
@@ -1342,14 +1398,20 @@ class MenuGlass {
                 sx + w / 2 >= m.x && sx + w / 2 < m.x + m.width &&
                 sy + h / 2 >= m.y && sy + h / 2 < m.y + m.height) ??
                 Main.layoutManager.primaryMonitor;
-            if (menu._xeeonosBare === null)
+            // With the live blur in place, nothing under it: it covers the
+            // menu whole (before 27.1 the static glass was drawn under it
+            // anyway, on every repaint of the menu).
+            const live = Boolean(menu._xeeonosLive?.glass.visible);
+            if (menu._xeeonosBare === null && !live)
                 menu._xeeonosBare = this._bare(sx, sy, w, h);
-            const surface = menu._xeeonosBare && monitor ? this._glassFor(monitor) : null;
+            const surface = !live && menu._xeeonosBare && monitor ? this._glassFor(monitor) : null;
             cr.save();
             roundedPath(cr, x, y, w, h, r);
             cr.clip();
-            const glass = Boolean(surface);
-            if (glass) {
+            const glass = live || Boolean(surface);
+            if (live) {
+                // The live blur, drawn above this area, is the glass.
+            } else if (glass) {
                 // The border area's origin is at stage (sx - x, sy - y).
                 cr.translate(monitor.x - (sx - x), monitor.y - (sy - y));
                 cr.scale(2, 2);
@@ -1476,7 +1538,12 @@ class OverviewGlass {
 // behind every window of those applications, inside the window's frame
 // and its rounded corners, the 64-pixel copy of the wallpaper stretched
 // (the same blur as the dock), placed where the window is on its monitor.
-// Opaque windows hide it. It is a child of the window's own actor, below
+// Only under the sidebar: the module writes where it ends
+// (~/.config/xeeonos/glass/sidebar/<app id>), and the opaque content has
+// nothing drawn behind it (before 27.1 the glass filled the whole window,
+// work for the GPU on every frame the window changed). Until the module
+// has said it, the whole window. Opaque windows hide it. It is a child of
+// the window's own actor, below
 // the window, so it moves with it and is part of every copy GNOME makes
 // of the window (overview, switching workspace) without anything to do.
 //
@@ -1486,14 +1553,18 @@ class OverviewGlass {
 const GLASS_DIR = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'xeeonos', 'glass']);
 const WINDOW_RADIUS = 15; // libadwaita's --window-radius
 
+// `size`: the glass; `origin` and `box`: the window's frame in the glass's
+// pixels (the glass covers only the sidebar's strip of it).
 const WINDOW_DECLARATIONS = `
 uniform vec2 size;
+uniform vec2 origin;
+uniform vec2 box;
 uniform float radius;
 ${GLASS_GLSL}
 `;
 const WINDOW_CODE = `
 vec2 p = cogl_tex_coord_in[0].xy * size;
-float inside = clamp(0.5 - xeeonos_box(p, vec2(0.0), size, radius), 0.0, 1.0);
+float inside = clamp(0.5 - xeeonos_box(p, origin, box, radius), 0.0, 1.0);
 cogl_color_out *= inside;
 `;
 
@@ -1503,11 +1574,30 @@ class WindowMask extends Clutter.ShaderEffect {
         return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, WINDOW_DECLARATIONS, WINDOW_CODE);
     }
 
-    shape(width, height, radius) {
+    shape(width, height, originX, boxWidth, radius) {
         this.set_uniform_float('size', 2, [width, height]);
+        this.set_uniform_float('origin', 2, [originX, 0]);
+        this.set_uniform_float('box', 2, [boxWidth, height]);
         this.set_uniform_float('radius', 1, [radius]);
     }
 });
+
+// The strip of a window `width` pixels wide (its frame) that its sidebar
+// covers, from what the module wrote: [x, width]. The module measured one
+// window of the application, maybe at another size; in a wider window the
+// sidebar may have grown, never by more than the window (glass under a
+// piece of the content costs a little, a missing piece would show
+// through).
+function sidebarStrip(sidebar, width) {
+    if (!sidebar || sidebar.edge <= 0)
+        return [0, width];
+    const grown = Math.max(0, width - sidebar.width);
+    if (sidebar.end) {
+        const x = Math.max(0, Math.floor(width - (sidebar.width - sidebar.edge) - grown));
+        return [x, width - x];
+    }
+    return [0, Math.min(width, Math.ceil(sidebar.edge + grown))];
+}
 
 // The application id of a window, as the module writes it: the Flatpak id
 // or the GApplication id (Wayland's app id).
@@ -1517,10 +1607,11 @@ function windowAppId(win) {
 
 const WindowGlass = GObject.registerClass(
 class WindowGlass extends Clutter.Actor {
-    constructor(wallpaper, win, actor) {
+    constructor(wallpaper, win, actor, sidebars) {
         super({name: 'xeeonosWindowGlass', reactive: false, clip_to_allocation: true});
         this._wallpaper = wallpaper;
         this._win = win;
+        this._sidebars = sidebars;
         this._mask = new WindowMask();
         this.add_effect(this._mask);
         this._wall = new St.Widget({reactive: false});
@@ -1552,12 +1643,19 @@ class WindowGlass extends Clutter.Actor {
         const area = win.get_work_area_current_monitor();
         const square = win.fullscreen || frame.height >= area.height;
         const radius = square ? 0 : WINDOW_RADIUS * f;
-        this.set_position(frame.x - buffer.x, frame.y - buffer.y);
-        this.set_size(frame.width, frame.height);
-        const shape = `${frame.width}x${frame.height} ${radius}`;
+        // The frame is in the stage's logical pixels, as GTK's sizes.
+        const [sx, sw] = sidebarStrip(this._sidebars.get(windowAppId(win)), frame.width);
+        this.set_position(frame.x - buffer.x + sx, frame.y - buffer.y);
+        this.set_size(sw, frame.height);
+        const shape = `${sx} ${sw} ${frame.width}x${frame.height} ${radius}`;
         if (shape !== this._shape) {
             this._shape = shape;
-            this._mask.shape(frame.width, frame.height, radius);
+            this._mask.shape(sw, frame.height, -sx, frame.width, radius);
+            const kind = sw < frame.width ? 'sidebar' : 'whole window';
+            if (kind !== this._kind) {
+                this._kind = kind;
+                console.log(`XeeonOS Shell: window glass under the ${kind} of ${windowAppId(win)}`);
+            }
         }
         const monitor = Main.layoutManager.monitors[win.get_monitor()] ?? Main.layoutManager.primaryMonitor;
         const at = this._wallpaper.placement(monitor);
@@ -1581,7 +1679,12 @@ class WindowGlass extends Clutter.Actor {
             this._wall.set_style(`background-image: url("${file}"); background-size: cover;`);
             this._wall.set_size(ww, wh);
         }
-        this._wall.set_position(at.left - frame.x, at.top - frame.y);
+        this._wall.set_position(at.left - frame.x - sx, at.top - frame.y);
+    }
+
+    sync() {
+        if (!this.gone)
+            this._sync();
     }
 
     wallpaperChanged() {
@@ -1602,6 +1705,15 @@ class WindowGlasses {
         } catch {}
         this._monitor = seen.monitor_directory(Gio.FileMonitorFlags.NONE, null);
         this._monitor.connectObject('changed', () => this._readSeen(), this);
+        // Where each application's sidebar ends (the module writes it).
+        this._sidebars = new Map(); // app id -> {end, edge, width}
+        const sidebars = Gio.File.new_for_path(GLib.build_filenamev([GLASS_DIR, 'sidebar']));
+        try {
+            sidebars.make_directory_with_parents(null);
+        } catch {}
+        this._sidebarMonitor = sidebars.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
+        this._sidebarMonitor.set_rate_limit(100);
+        this._sidebarMonitor.connectObject('changed', (_m, file) => this._readSidebar(file.get_basename()), this);
         this._watched = new Set();
         global.display.connectObject('window-created', (_d, win) => this._watch(win), this);
         this._readSeen();
@@ -1621,6 +1733,19 @@ class WindowGlasses {
             console.log(`XeeonOS Shell: window glass for ${[...seen].sort().join(' ')}`);
         for (const actor of global.get_window_actors())
             this._watch(actor.meta_window);
+    }
+
+    _readSidebar(id) {
+        const text = readText(GLib.build_filenamev([GLASS_DIR, 'sidebar', id])) ?? '';
+        const m = text.match(/^(start|end) (-?\d+) (\d+)/);
+        if (m)
+            this._sidebars.set(id, {end: m[1] === 'end', edge: Number(m[2]), width: Number(m[3])});
+        else
+            this._sidebars.delete(id);
+        for (const [win, glass] of this._glasses) {
+            if (windowAppId(win) === id)
+                glass.sync();
+        }
     }
 
     // A new window often has no application id yet (on Wayland it comes
@@ -1655,7 +1780,10 @@ class WindowGlasses {
         const actor = win.get_compositor_private();
         if (!actor)
             return; // not drawn yet: again when it is shown
-        const glass = new WindowGlass(this._wallpaper, win, actor);
+        const id = windowAppId(win);
+        if (!this._sidebars.has(id))
+            this._readSidebar(id);
+        const glass = new WindowGlass(this._wallpaper, win, actor, this._sidebars);
         this._glasses.set(win, glass);
         glass.connect('destroy', () => this._glasses.delete(win));
         console.log(`XeeonOS Shell: window glass behind ${windowAppId(win)} (${this._glasses.size} windows)`);
@@ -1676,6 +1804,8 @@ class WindowGlasses {
     destroy() {
         this._monitor.disconnectObject(this);
         this._monitor.cancel();
+        this._sidebarMonitor.disconnectObject(this);
+        this._sidebarMonitor.cancel();
         global.display.disconnectObject(this);
         for (const win of [...this._glasses.keys()])
             this._remove(win);

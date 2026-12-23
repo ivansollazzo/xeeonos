@@ -6,6 +6,11 @@ Documentation=https://github.com/xeeonos/core/blob/testing/docs/maintenance.md
 ConditionPathIsMountPoint=/
 
 [Service]
+# Background work: CPU only when nothing else wants it, and a small share
+# of the disk where its scheduler honours it (BFQ: SATA and USB disks,
+# 60-xeeonos-io-scheduler.rules). See docs/performance.md.
+CPUWeight=idle
+IOWeight=10
 Type=oneshot
 ExecStart=/usr/bin/xctl health
 Nice=19

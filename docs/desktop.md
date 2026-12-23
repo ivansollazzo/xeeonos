@@ -96,7 +96,10 @@ the defaults are in `zz-xeeonos.gschema.override`.
       rectangle even under rounded corners). It is moved and sized in the
       same frame as the dock, also while the dock grows or shrinks (drawn
       by the CPU a frame later, it ended in a straight cut during those
-      animations), and a new size costs nothing;
+      animations), and a new size costs nothing. It follows every frame
+      only while the dock moves and for a second after (and when windows,
+      workspaces or the overview change); while nothing moves it does no
+      work at all, also when a video plays or a terminal scrolls;
     - the **menus as dark glass** (quick settings, calendar, the menus of
       the bar and of the dock, the desktop's right-click menu): what is
       under the menu, windows or wallpaper, blurred live (GNOME's own
@@ -106,9 +109,10 @@ the defaults are in `zz-xeeonos.gschema.override`.
       (`0 2px 4px` at 20%) around that very shape: St's own, for a box made
       clear, showed squarer corners than the glass at 125%. It lives in the menu's own BoxPointer
       border area, so it follows the menu's animations, and it is drawn
-      only while the menu is open. Under it, as a fallback and for the
-      first frame, the static glass (the blurred wallpaper, or GNOME's own
-      colour over a window), drawn once per opening. The
+      only while the menu is open. Until the live blur is in place (the
+      first frame of a menu, or if it cannot be made) the static glass is
+      drawn instead (the blurred wallpaper, or GNOME's own colour over a
+      window); once it is, nothing is drawn under it. The
       menu's cards and buttons, opaque in GNOME's theme, are the same
       amount of white made translucent: over GNOME's grey they look as
       before. Notifications stay opaque: GNOME stacks the notifications of
@@ -137,7 +141,12 @@ the defaults are in `zz-xeeonos.gschema.override`.
       to `/var/lib/xeeonos/gio-modules`, since Flatpak keeps `/usr` out).
       The module records each app that showed a sidebar in
       `~/.config/xeeonos/glass/seen/<app id>`, and XeeonOS Shell draws the
-      blurred wallpaper only behind the windows of those apps.
+      blurred wallpaper only behind the windows of those apps; it also
+      writes where the sidebar ends (`~/.config/xeeonos/glass/sidebar/<app
+      id>`, again when the window changes size), and the wallpaper is drawn
+      only under the sidebar, not under the opaque content (in a window of
+      another size, wider by the difference: a sidebar never grows more
+      than its window).
 
     Every part can be turned off in Settings > Appearance > Glass Effect
     (GSettings `io.github.xeeonos.desktop`: `glass`, `glass-top-bar`,
@@ -150,9 +159,9 @@ the defaults are in `zz-xeeonos.gschema.override`.
     dock, menus and overview, opaque sidebars).
 
     Performance: the live blur of a menu costs GPU only while the menu is
-    open; the static glass under it (stretched wallpaper and veil) is made
-    once per wallpaper, at half size, and a menu only copies its piece of
-    it; the journal gets a line only when something changes.
+    open; the static glass (stretched wallpaper and veil, only until the
+    live blur is in place) is made once per wallpaper, at half size, and a
+    menu only copies its piece of it; the journal gets a line only when something changes.
 
     Light on the CPU: what moves is checked once per frame (not once per
     signal), the wallpaper's brightness is read once per wallpaper, the

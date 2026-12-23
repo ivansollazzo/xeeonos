@@ -10,6 +10,11 @@ Wants=network-online.target
 After=network-online.target NetworkManager.service
 
 [Service]
+# Background work: CPU only when nothing else wants it, and a small share
+# of the disk where its scheduler honours it (BFQ: SATA and USB disks,
+# 60-xeeonos-io-scheduler.rules). See docs/performance.md.
+CPUWeight=idle
+IOWeight=10
 Nice=10
 IOSchedulingClass=idle
 Type=oneshot

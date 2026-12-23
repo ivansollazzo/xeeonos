@@ -11,6 +11,7 @@ Distrobox: other distributions in a container, with podman
 Docker: the Docker engine, Compose and Buildx
 Flatpak
 Gaming
+Gaming: GameMode, no split-lock slowdown
 Gaming: GameMode, the scx_lavd CPU scheduler, no split-lock slowdown
 Intel Thermal Daemon
 Libvirt and QEMU/KVM host for virt-manager Flatpak

@@ -22,3 +22,5 @@ enable xeeonos-boot-done.service
 enable xeeonos-boot-language.service
 # Whether the disk password is on, for GNOME Settings (docs/encryption.md).
 enable xeeonos-encryption-state.service
+# The CPU scheduler scx_lavd (docs/performance.md).
+enable xeeonos-scheduler.service

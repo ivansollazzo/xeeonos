@@ -3,8 +3,10 @@
 # replaced by the copies in /usr, so a new XeeonOS brings them; gtk.css,
 # which imports xeeonos.css, is copied only if missing (it is the user's).
 # Plain copies owned by the user: Flatpak applications read them too.
+# Also: extensions that became XeeonOS defaults after the user made their
+# own list are turned on once (/usr/lib/xeeonos/default-extensions).
 [Unit]
-Description=XeeonOS colours for applications and terminal
+Description=XeeonOS colours for applications and terminal, default extensions
 Before=graphical-session-pre.target
 
 [Service]
@@ -12,6 +14,7 @@ Type=oneshot
 ExecStart=/usr/bin/install -D -m 0644 /usr/share/xeeonos/gtk-4.0/xeeonos.css %h/.config/gtk-4.0/xeeonos.css
 ExecStart=/usr/bin/install -D -m 0644 /usr/share/xeeonos/ptyxis/xeeonos.palette %h/.local/share/org.gnome.Ptyxis/palettes/xeeonos.palette
 ExecStart=/bin/sh -c 'test -e "$HOME/.config/gtk-4.0/gtk.css" || install -m 0644 /usr/share/xeeonos/gtk-4.0/gtk.css "$HOME/.config/gtk-4.0/gtk.css"'
+ExecStart=/usr/lib/xeeonos/default-extensions
 
 [Install]
 WantedBy=graphical-session-pre.target

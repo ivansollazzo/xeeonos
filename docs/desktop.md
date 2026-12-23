@@ -222,6 +222,16 @@ XeeonOS Dock and XeeonOS Desktop Icons are ours: a new GNOME version is
 supported by changing their code (and `shell-version` in their
 `metadata.json`).
 
+The default extensions are in `enabled-extensions` of
+`zz-xeeonos.gschema.override`. A user who has ever turned an extension on
+or off has a list of their own, which hides later changes to that
+default: at login `/usr/lib/xeeonos/default-extensions`
+(`xeeonos-desktop-files.service`) adds each extension that became a
+default afterwards (listed in the script, today XeeonOS Desktop Icons)
+to that user's list once, and remembers it in
+`~/.local/state/xeeonos/default-extensions`, so turning it off later
+sticks.
+
 Turning XeeonOS Dock off (Extensions app or `gnome-extensions disable`)
 gives GNOME's own behaviour: the dash in the overview, the overview open
 after login, and the Dock row gone from Settings.

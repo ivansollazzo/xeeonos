@@ -16,7 +16,9 @@
 #   3. the extension from the file works, and its Setup ran again
 #   (2 and 3: the initrd laid them over /usr before the switch to the
 #   system, so the system did not lay them again)
-#   4. the file is broken on purpose: the initrd cannot lay the extensions,
+#   4. the file is broken on purpose (its file system header wiped; a cut
+#      erofs image still mounts, it is read lazily): the initrd cannot lay
+#      the extensions,
 #      the system does, without the broken one; the boot is not delayed
 # (The real optional extensions are built and checked in the repository
 # xeeonos/extensions.)
@@ -145,7 +147,7 @@ cat /var/lib/ci-hello/setup | sed s,^,SETUP-AGAIN-,
 xctl extensions list --offline
 xctl status --check
 journalctl -b --no-pager -u xeeonos-extensions.service | sed s,^,LATE-,
-truncate -s 8192 /var/lib/xeeonos/extensions-local/ci-hello.xext
+dd if=/dev/zero of=/var/lib/xeeonos/extensions-local/ci-hello.xext bs=4096 count=1 conv=notrunc
 " \
     --expect "HELLO-Hello from the ci-hello extension" \
     --expect "LATE-.*Extensions: laid over /usr by the initrd" \

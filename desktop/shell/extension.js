@@ -1556,17 +1556,19 @@ class OverviewGlass {
 const GLASS_DIR = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'xeeonos', 'glass']);
 const WINDOW_RADIUS = 15; // libadwaita's --window-radius
 
-// `size`: the glass; `origin` and `box`: the window's frame in the glass's
+// `start` and `span`: where the texture lies in the glass's pixels (see
+// offscreenSpan); `origin` and `box`: the window's frame in the glass's
 // pixels (the glass covers only the sidebar's strip of it).
 const WINDOW_DECLARATIONS = `
-uniform vec2 size;
+uniform vec2 start;
+uniform vec2 span;
 uniform vec2 origin;
 uniform vec2 box;
 uniform float radius;
 ${GLASS_GLSL}
 `;
 const WINDOW_CODE = `
-vec2 p = cogl_tex_coord_in[0].xy * size;
+vec2 p = start + cogl_tex_coord_in[0].xy * span;
 float inside = clamp(0.5 - xeeonos_box(p, origin, box, radius), 0.0, 1.0);
 cogl_color_out *= inside;
 `;
@@ -1577,13 +1579,30 @@ class WindowMask extends Clutter.ShaderEffect {
         return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, WINDOW_DECLARATIONS, WINDOW_CODE);
     }
 
-    shape(width, height, originX, boxWidth, radius) {
-        this.set_uniform_float('size', 2, [width, height]);
-        this.set_uniform_float('origin', 2, [originX, 0]);
-        this.set_uniform_float('box', 2, [boxWidth, height]);
+    shape(width, height, origin, box, radius) {
+        const [startX, spanX] = offscreenSpan(width);
+        const [startY, spanY] = offscreenSpan(height);
+        this.set_uniform_float('start', 2, [startX, startY]);
+        this.set_uniform_float('span', 2, [spanX, spanY]);
+        this.set_uniform_float('origin', 2, origin);
+        this.set_uniform_float('box', 2, box);
         this.set_uniform_float('radius', 1, [radius]);
     }
 });
+
+// Where the texture of a Clutter offscreen effect (the shader's 0..1
+// coordinates) lies along one side of an actor `length` pixels long, in
+// the actor's pixels: [start, span]. Mutter pads the actor's box before it
+// draws it into the texture (_clutter_actor_box_enlarge_for_effects: end
+// at ceil(length + 0.75), start 3 pixels before the rounded length), so the
+// texture is not the actor: taken as the actor, the window's rounded
+// corners came out 2 pixels up and left of the window's (26.12.6: a
+// crescent of clear glass past the top-left and bottom-left corners).
+function offscreenSpan(length) {
+    const end = Math.ceil(length + 0.75);
+    const start = end - Math.round(length) - 3;
+    return [start, end - start];
+}
 
 // The strip of a window `width` pixels wide (its frame) that its sidebar
 // covers, from what the module wrote: [x, width] ([0, 0]: no window of
@@ -1649,6 +1668,11 @@ class WindowGlass extends Clutter.Actor {
         const area = win.get_work_area_current_monitor();
         const square = win.fullscreen || frame.height >= area.height;
         const radius = square ? 0 : WINDOW_RADIUS * f;
+        // At a fractional scale GTK's outermost device pixel is only partly
+        // drawn (the window's edge falls inside it): the glass stays one
+        // device pixel inside the frame there, its corners concentric.
+        const scale = global.display.get_monitor_scale(win.get_monitor());
+        const inset = scale % 1 ? 1 / scale : 0;
         // The frame is in the stage's logical pixels, as GTK's sizes.
         const [sx, sw] = sidebarStrip(this._sidebars.get(windowAppId(win)), frame.width);
         // No sidebar shown (Image Viewer with its properties hidden): the
@@ -1660,14 +1684,15 @@ class WindowGlass extends Clutter.Actor {
         }
         this.set_position(frame.x - buffer.x + sx, frame.y - buffer.y);
         this.set_size(sw, frame.height);
-        const shape = `${sx} ${sw} ${frame.width}x${frame.height} ${radius}`;
+        const shape = `${sx} ${sw} ${frame.width}x${frame.height} ${radius} ${inset}`;
         if (shape !== this._shape) {
             this._shape = shape;
-            this._mask.shape(sw, frame.height, -sx, frame.width, radius);
+            this._mask.shape(sw, frame.height, [inset - sx, inset],
+                [frame.width - 2 * inset, frame.height - 2 * inset], Math.max(0, radius - inset));
             this._kindLog(sw < frame.width ? 'sidebar' : 'whole window');
             // For Test desktop (the corners at every scale): where the glass
             // is, in stage pixels, and the scale the shell uses for it.
-            console.log(`XeeonOS Shell: window glass of ${windowAppId(win)} frame ${frame.x},${frame.y} ${frame.width}x${frame.height} buffer ${buffer.x},${buffer.y} strip ${sx} ${sw} radius ${radius} scale ${f}`);
+            console.log(`XeeonOS Shell: window glass of ${windowAppId(win)} frame ${frame.x},${frame.y} ${frame.width}x${frame.height} buffer ${buffer.x},${buffer.y} strip ${sx} ${sw} radius ${radius} inset ${inset} scale ${f}`);
         }
         const monitor = Main.layoutManager.monitors[win.get_monitor()] ?? Main.layoutManager.primaryMonitor;
         const at = this._wallpaper.placement(monitor);

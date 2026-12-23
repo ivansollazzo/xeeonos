@@ -1,0 +1,56 @@
+#!/bin/bash
+# The extensions XeeonOS turns on by default, also for users who existed
+# before one of them was added (docs/desktop.md). Run at every login by
+# xeeonos-desktop-files.service, before GNOME Shell starts.
+#
+# A new user has no enabled-extensions of their own: GNOME uses XeeonOS's
+# default (zz-xeeonos.gschema.override) and nothing is to be done. A user
+# who ever turned an extension on or off has their own list, which hides
+# every later change to the default: each extension of the default that
+# this user has not met yet is added to their list once (and taken out of
+# disabled-extensions), then remembered in
+# ~/.local/state/xeeonos/default-extensions, so an extension the user
+# turns off later stays off.
+set -u
+state=${XDG_STATE_HOME:-$HOME/.local/state}/xeeonos/default-extensions
+
+# Defaults added after this script came (December 2026): only these are
+# turned on for users who already had their own list then; the others
+# that such a user does not have were turned off by them.
+added_later='desktop-icons@xeeonos.github.io'
+
+# A GVariant string array ['a', 'b'] -> one item per line.
+items() { tr -d "[]' " | tr ',' '\n' | sed '/^@as$/d; /^$/d'; }
+
+# The default of the system, without the user's own values.
+defaults=$(GSETTINGS_BACKEND=memory gsettings get org.gnome.shell enabled-extensions | items)
+user_list=$(gsettings get org.gnome.shell enabled-extensions | items)
+disabled=$(gsettings get org.gnome.shell disabled-extensions | items)
+own=no
+[ -n "$(dconf read /org/gnome/shell/enabled-extensions 2>/dev/null)" ] && own=yes
+
+if [ ! -e "$state" ]; then
+    mkdir -p "${state%/*}"
+    for uuid in $defaults; do
+        case " $added_later " in *" $uuid "*) ;; *) echo "$uuid" ;; esac
+    done > "$state"
+fi
+
+changed=no
+for uuid in $defaults; do
+    grep -qxF "$uuid" "$state" && continue
+    if [ "$own" = yes ] && ! printf '%s\n' "$user_list" | grep -qxF "$uuid"; then
+        user_list=$(printf '%s\n%s\n' "$user_list" "$uuid" | sed '/^$/d')
+        disabled=$(printf '%s\n' "$disabled" | grep -vxF "$uuid")
+        changed=yes
+        echo "Turned on $uuid (new default of XeeonOS)"
+    fi
+    echo "$uuid" >> "$state"
+done
+
+# Back to GVariant: ['a', 'b'].
+array() { sed '/^$/d' | awk 'BEGIN { printf "[" } { printf "%s\x27%s\x27", (NR > 1 ? ", " : ""), $0 } END { printf "]" }'; }
+if [ "$changed" = yes ]; then
+    gsettings set org.gnome.shell enabled-extensions "$(printf '%s\n' "$user_list" | array)"
+    gsettings set org.gnome.shell disabled-extensions "$(printf '%s\n' "$disabled" | array)"
+fi

@@ -1,0 +1,127 @@
+#!/bin/bash
+# When a step of the start or of a shutdown takes long, say so on the boot
+# screen (docs/branding.md): a short line, and under it what is awaited and
+# for how long ("Waiting for /dev/tpm0 · 12 s of 1 min 30 s"), in the
+# language of the system. Nothing at all while every step is quick.
+#
+# Plymouth only hears from systemd which services start, never that a job
+# is waiting (a device, a stop that does not end), so this watches the jobs
+# itself: once a second, the oldest running job; after 5 s on the same one,
+# the text (status "xeeonos-slow:<line>|<detail>" for xeeonos.script);
+# when it is done, the text goes. Never while the disk password is asked.
+# Ends with Plymouth. Only bash and systemctl: it runs in the initrd too.
+threshold=5
+
+# The language: the system's (/etc/locale.conf), or in the initrd, where
+# the disk is still closed, the UEFI variable the system keeps up to date.
+lang=
+if [ -e /etc/initrd-release ]; then
+    var=/sys/firmware/efi/efivars/XeeonOSLanguage-583aeff8-76a3-40b0-9a0f-ec4a26907dfb
+    { data=$(< "$var"); } 2>/dev/null && lang=${data:1}
+else
+    [ -r /etc/locale.conf ] && while IFS= read -r l; do
+        case $l in LANG=*) lang=${l#LANG=}; lang=${lang%%[_.@]*} ;; esac
+    done < /etc/locale.conf
+fi
+
+case $lang in
+    it) boot="L'avvio richiede più tempo del solito"; shutdown="Spegnimento in corso"
+        reboot="Riavvio in corso"; waiting="In attesa di %s"; of="%s su %s" ;;
+    de) boot="Der Start dauert länger als üblich"; shutdown="Wird heruntergefahren"
+        reboot="Wird neu gestartet"; waiting="Warten auf %s"; of="%s von %s" ;;
+    fr) boot="Le démarrage prend plus de temps que d'habitude"; shutdown="Arrêt en cours"
+        reboot="Redémarrage en cours"; waiting="En attente de %s"; of="%s sur %s" ;;
+    es) boot="El inicio está tardando más de lo habitual"; shutdown="Apagando"
+        reboot="Reiniciando"; waiting="Esperando a %s"; of="%s de %s" ;;
+    pt) boot="A inicialização está demorando mais que o normal"; shutdown="Desligando"
+        reboot="Reiniciando"; waiting="Aguardando %s"; of="%s de %s" ;;
+    *) boot="Startup is taking longer than usual"; shutdown="Shutting down"
+        reboot="Restarting"; waiting="Waiting for %s"; of="%s of %s" ;;
+esac
+# Boot, shutdown or restart: the mode of the Plymouth running now (at a
+# shutdown, the boot's one may still have been running when this started).
+title() {
+    local pid= mode= arg args=()
+    read -r pid < /run/plymouth/pid 2>/dev/null
+    [ -n "$pid" ] && mapfile -d '' args < "/proc/$pid/cmdline" 2>/dev/null
+    for arg in "${args[@]}"; do
+        case $arg in --mode=*) mode=${arg#--mode=} ;; esac
+    done
+    case $mode in
+        shutdown) echo "$shutdown" ;;
+        reboot) echo "$reboot" ;;
+        *) echo "$boot" ;;
+    esac
+}
+
+# Seconds as the screen says them: "12 s", "1 min 30 s".
+say() {
+    local m=$(($1 / 60)) s=$(($1 % 60))
+    if [ "$m" -gt 0 ] && [ "$s" -gt 0 ]; then echo "$m min $s s"
+    elif [ "$m" -gt 0 ]; then echo "$m min"
+    else echo "$s s"; fi
+}
+# systemd's time spans ("1min 30s", "90s", "infinity") in seconds; empty
+# when there is no limit.
+seconds() {
+    local total=0 part
+    [ -z "$1" ] || [ "$1" = infinity ] && return
+    for part in $1; do
+        case $part in
+            *ms) ;;
+            *min) total=$((total + ${part%min} * 60)) ;;
+            *h) total=$((total + ${part%h} * 3600)) ;;
+            *s) total=$((total + ${part%s})) ;;
+        esac
+    done
+    [ "$total" -gt 0 ] && echo "$total"
+}
+# How long systemd lets the job run: a device's wait, a service's start or
+# stop timeout.
+limit() { # <unit> <job type>
+    local p
+    case $1 in
+        *.device) p=JobRunningTimeoutUSec ;;
+        *) if [ "$2" = stop ]; then p=TimeoutStopUSec; else p=TimeoutStartUSec; fi ;;
+    esac
+    seconds "$(systemctl show -P "$p" "$1" 2>/dev/null)"
+}
+
+job= since=0 shown=
+while plymouth --ping 2>/dev/null; do
+    read -r now _ < /proc/uptime
+    now=${now%.*}
+    # The oldest running job (lowest id): not this service's own, nor a
+    # command given on the kernel command line (systemd.run=, which runs as
+    # long as it wants: not a step of the start).
+    id= unit= type=
+    while read -r j u t state _; do
+        [ "$state" = running ] || continue
+        case $u in xeeonos-plymouth-slow.service | kernel-command-line.service) continue ;; esac
+        if [ -z "$id" ] || [ "$j" -lt "$id" ]; then id=$j unit=$u type=$t; fi
+    done < <(systemctl list-jobs --no-legend --no-pager 2>/dev/null)
+    if [ "$id" != "$job" ]; then
+        job=$id since=$now
+    fi
+    text=
+    if [ -n "$job" ] && [ $((now - since)) -ge "$threshold" ] &&
+        ! compgen -G '/run/systemd/ask-password/ask.*' >/dev/null; then
+        what=$(systemctl show -P Description "$unit" 2>/dev/null)
+        [ -n "$what" ] || what=$unit
+        detail=$(printf "$waiting" "$what")
+        max=$(limit "$unit" "$type")
+        if [ -n "$max" ]; then
+            detail="$detail · $(printf "$of" "$(say $((now - since)))" "$(say "$max")")"
+        else
+            detail="$detail · $(say $((now - since)))"
+        fi
+        text="$(title)|$detail"
+    fi
+    if [ "$text" != "$shown" ]; then
+        plymouth update --status="xeeonos-slow:$text" 2>/dev/null
+        [ -n "$text" ] && [ -z "$shown" ] && echo "Slow: $unit ($type)"
+        shown=$text
+    fi
+    sleep 1
+done
+exit 0

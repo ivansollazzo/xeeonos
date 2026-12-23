@@ -8,6 +8,13 @@
   check-screen.py <file> password  the password field, no text under it
   check-screen.py <file> wrong     red text under the field (wrong password)
   check-screen.py <file> caps      grey text under the field (Caps Lock)
+  check-screen.py <file> slow-boot the logo, and text under the bar (a step
+                                   that takes long)
+  check-screen.py <file> slow-shutdown
+                                   no logo, text in the middle (a shutdown
+                                   step that takes long)
+  check-screen.py <file> text      a text console (the log shown with Esc);
+                                   also printed (PNG64) to look at
   check-screen.py <file> gdm-logo  the login screen: a logo 20-44 pixels high
                                    in the bottom fifth (GDM, scale 1)
   check-screen.py <file> window    a light window over most of the screen
@@ -97,6 +104,34 @@ def check_bar(path, width, height, pixels, u):
     print(f"{path}: progress bar {widest} of {bar_w} pixels filled")
     if widest < bar_w * 0.97:
         sys.exit("FAIL: the progress bar is not full")
+    print("PASS")
+
+
+def lit_rows(width, pixels, top, bottom):
+    count = 0
+    for y in range(max(int(top), 0), int(bottom)):
+        row = y * width * 3
+        for x in range(0, width, 2):
+            if sum(pixels[row + 3 * x : row + 3 * x + 3]) > 200:
+                count += 1
+    return count
+
+
+def check_slow(path, want, width, height, pixels, u):
+    # xeeonos.script: the logo 48u high just above the middle; the slow
+    # text two lines from height/2 + 82u (boot) or height/2 (shutdown).
+    logo = lit_rows(width, pixels, height / 2 - 46 * u, height / 2 - 20 * u)
+    if want == "slow-boot":
+        text = lit_rows(width, pixels, height / 2 + 68 * u, height / 2 + 122 * u)
+    else:
+        text = lit_rows(width, pixels, height / 2 - 14 * u, height / 2 + 40 * u)
+    print(f"{path}: logo pixels {logo}, text pixels {text}")
+    if text < 100:
+        sys.exit("FAIL: no text about the slow step")
+    if want == "slow-boot" and logo < 100:
+        sys.exit("FAIL: no logo")
+    if want == "slow-shutdown" and logo > 0:
+        sys.exit("FAIL: something above the text (the logo?) at shutdown")
     print("PASS")
 
 
@@ -299,6 +334,16 @@ def main():
         return check_dialog(path, want, width, height, pixels, u)
     if want == "window":
         return window(path, width, height, pixels)
+    if want in ("slow-boot", "slow-shutdown"):
+        return check_slow(path, want, width, height, pixels, u)
+    if want == "text":
+        show(path, width, height, pixels)
+        lit = lit_rows(width, pixels, 0, height)
+        print(f"{path}: {lit} lit pixels")
+        if lit < 2000:
+            sys.exit("FAIL: no text on the screen")
+        print("PASS")
+        return
     if want == "corners":
         return corners(path, width, height, pixels, sys.argv[3:])
     if want in ("show", "show-full"):

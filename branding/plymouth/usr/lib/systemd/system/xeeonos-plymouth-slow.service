@@ -1,0 +1,17 @@
+# Say on the boot screen when a step of the start or of a shutdown takes
+# long (/usr/lib/xeeonos/plymouth-slow, docs/branding.md). Runs while
+# Plymouth runs: in the initrd, in the system until the login screen, and
+# again at shutdown and restart (started by plymouth-poweroff, -reboot,
+# -halt and -kexec.service). Kept running across a shutdown's isolate:
+# that is when it is needed.
+[Unit]
+Description=Boot screen: say when a step takes long
+DefaultDependencies=no
+ConditionPathExists=/run/plymouth/pid
+After=plymouth-start.service plymouth-switch-root.service plymouth-reboot.service plymouth-poweroff.service plymouth-halt.service plymouth-kexec.service
+IgnoreOnIsolate=yes
+Conflicts=initrd-switch-root.target
+Before=initrd-switch-root.target
+
+[Service]
+ExecStart=/usr/lib/xeeonos/plymouth-slow

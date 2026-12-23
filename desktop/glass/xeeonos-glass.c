@@ -6,7 +6,9 @@
  * (global override, from /var/lib/xeeonos/gio-modules). In a libadwaita
  * application it marks each window that shows a sidebar next to its
  * content (AdwNavigationSplitView or AdwOverlaySplitView, not collapsed)
- * with the style class `xeeonos-glass`; xeeonos.css then makes the
+ * with the style class `xeeonos-glass` (an overlay split view only while
+ * its sidebar is shown: a hidden one, as the properties of Image Viewer,
+ * is no sidebar); xeeonos.css then makes the
  * window's background clear, the content opaque and the sidebar a veil
  * over what XeeonOS Shell draws behind the window (the wallpaper,
  * blurred). Everywhere else it does nothing.
@@ -30,7 +32,8 @@
  * <window width>" in logical pixels, from the window's left edge (start:
  * the right edge of a sidebar on the left; end: the left edge of a sidebar
  * on the right). The window's width says how to stretch it to another
- * width: a sidebar never grows more than its window.
+ * width: a sidebar never grows more than its window. "none" while no
+ * window of the application shows a sidebar: no glass behind them.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later */
 
@@ -156,6 +159,17 @@ read_conf (void)
     excluded = id && list && g_strv_contains ((const char *const *) list, id);
 }
 
+/* The application is in seen/ (XeeonOS Shell draws behind its windows). */
+static gboolean
+is_seen (void)
+{
+    const char *id = application_id ();
+    if (!id)
+        return FALSE;
+    g_autofree char *path = g_build_filename (dir, "seen", id, NULL);
+    return g_file_test (path, G_FILE_TEST_EXISTS);
+}
+
 /* Once per application: tell Settings and XeeonOS Shell that it has a
  * sidebar. */
 static void
@@ -182,9 +196,13 @@ find_sidebar (gpointer widget)
     if (!fn.get_mapped (widget))
         return NULL;
     if (is_split_view (widget)) {
-        gboolean collapsed = TRUE;
+        gboolean collapsed = TRUE, shown = TRUE;
         g_object_get (widget, "collapsed", &collapsed, NULL);
-        if (!collapsed)
+        /* An overlay split view can hide its sidebar without collapsing
+         * (Image Viewer opens with its properties hidden). */
+        if (G_TYPE_CHECK_INSTANCE_TYPE (widget, fn.overlay_type ()))
+            g_object_get (widget, "show-sidebar", &shown, NULL);
+        if (!collapsed && shown)
             return widget;
     }
     for (gpointer child = fn.first_child (widget); child; child = fn.next_sibling (child)) {
@@ -200,12 +218,27 @@ typedef struct {
     float x, y, width, height;
 } Rect;
 
-/* Where the sidebar of `view` ends in `window` (see the top of the file),
- * written only when it changed. */
+static char *last_sidebar; /* the line last written */
+
+/* ~/.config/xeeonos/glass/sidebar/<application id>, only when it changes. */
+static void
+write_sidebar (const char *line)
+{
+    const char *id = application_id ();
+    if (!id || g_strcmp0 (line, last_sidebar) == 0)
+        return;
+    g_free (last_sidebar);
+    last_sidebar = g_strdup (line);
+    g_autofree char *sidebars = g_build_filename (dir, "sidebar", NULL);
+    g_autofree char *path = g_build_filename (sidebars, id, NULL);
+    if (g_mkdir_with_parents (sidebars, 0700) == 0)
+        g_file_set_contents (path, line, -1, NULL);
+}
+
+/* Where the sidebar of `view` ends in `window` (see the top of the file). */
 static void
 note_sidebar (gpointer window, gpointer view)
 {
-    static char *last;
     const char *id = application_id ();
     if (!id || !fn.compute_bounds || !fn.get_width)
         return;
@@ -224,14 +257,7 @@ note_sidebar (gpointer window, gpointer view)
         return;
     g_autofree char *line = end ? g_strdup_printf ("end %d %d\n", (int) r.x, width)
                                 : g_strdup_printf ("start %d %d\n", (int) (r.x + r.width + 0.999f), width);
-    if (g_strcmp0 (line, last) == 0)
-        return;
-    g_free (last);
-    last = g_strdup (line);
-    g_autofree char *sidebars = g_build_filename (dir, "sidebar", NULL);
-    g_autofree char *path = g_build_filename (sidebars, id, NULL);
-    if (g_mkdir_with_parents (sidebars, 0700) == 0)
-        g_file_set_contents (path, line, -1, NULL);
+    write_sidebar (line);
 }
 
 static void queue_window (gpointer window);
@@ -285,6 +311,20 @@ check_pending (gpointer data)
     while (g_hash_table_iter_next (&iter, &window, NULL))
         check_window (window);
     g_hash_table_remove_all (pending);
+    /* No window shows a sidebar any more (or never did, as Image Viewer
+     * with its properties hidden): XeeonOS Shell draws nothing behind
+     * them. Only for an application that showed one (seen/). */
+    if (g_strcmp0 (last_sidebar, "none\n") != 0 && is_seen ()) {
+        GListModel *list = fn.toplevels ();
+        guint n = g_list_model_get_n_items (list);
+        gboolean any = FALSE;
+        for (guint i = 0; i < n && !any; i++) {
+            g_autoptr (GObject) toplevel = g_list_model_get_item (list, i);
+            any = fn.has_class (toplevel, CLASS);
+        }
+        if (!any)
+            write_sidebar ("none\n");
+    }
     return G_SOURCE_REMOVE;
 }
 
@@ -347,6 +387,8 @@ on_map (GSignalInvocationHint *hint, guint n, const GValue *values, gpointer dat
     if (!g_object_get_data (widget, CLASS)) {
         g_object_set_data (widget, CLASS, GINT_TO_POINTER (1));
         g_signal_connect (widget, "notify::collapsed", G_CALLBACK (on_view_changed), NULL);
+        if (G_TYPE_CHECK_INSTANCE_TYPE (widget, fn.overlay_type ()))
+            g_signal_connect (widget, "notify::show-sidebar", G_CALLBACK (on_view_changed), NULL);
         g_signal_connect (widget, "unmap", G_CALLBACK (on_view_unmap), NULL);
     }
     queue_window (fn.get_root (widget));

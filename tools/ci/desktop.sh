@@ -156,6 +156,21 @@ geom() {
     journalctl -b --no-pager -o cat _UID="$uid" | grep 'XeeonOS Shell: menu at ' | grep -- "$2" \
         | tail -1 | sed "s,^.*menu at ,GEOM-$1 ,"
 }
+# Settings (a sidebar: glass behind it) over the maximized terminal (dark,
+# where glass that spills out of the window's corners shows), for the
+# corners of the window glass at every scale (Ivan's 4K at 150% showed the
+# glass past the rounded top-left corner). GLASSWIN- lines: where XeeonOS
+# Shell put the glass.
+glass_window() { # <name>
+    runuser -u test -- env $session_vars gnome-control-center system >>/tmp/settings-glass.log 2>&1 &
+    sleep 25
+    echo "SHOW-GLASSWIN-$1"
+    sleep 25
+    journalctl -b --no-pager -o cat _UID="$uid" | grep 'XeeonOS Shell: window glass of org.gnome.Settings frame' \
+        | tail -1 | sed "s,^.*frame ,GLASSWIN-$1 frame ,"
+    pkill -u test -x gnome-control-c || true
+    sleep 5
+}
 # Two notifications of one app: GNOME stacks them, one behind the other,
 # in the calendar's list (the one behind showed through on 26.12 testing).
 # Sent as Settings, which is not running (as Ptyxis, the window in front,
@@ -178,6 +193,7 @@ geom qs-window quick-settings
 echo SHOW-CAL-window
 sleep 35
 geom cal-window datemenu
+glass_window 100
 # Switching workspace (to the empty one and back): the bar's veil slides
 # with its workspace (journal line checked below).
 echo SHOW-SWITCH
@@ -216,6 +232,7 @@ geom qs-window125 quick-settings
 echo SHOW-CAL-window125
 sleep 35
 geom cal-window125 datemenu
+glass_window 125
 # And at 150% and 200% (Ivan: the corners at every scale), on a larger
 # mode: 1280x800 has no 150% (GNOME wants whole logical pixels), and 200%
 # needs at least 1600x960 (800x480 logical pixels). 1920x1200 has both
@@ -240,6 +257,7 @@ geom qs-window150 quick-settings
 echo SHOW-CAL-window150
 sleep 45
 geom cal-window150 datemenu
+glass_window 150
 scale 2
 echo SHOW-QS-window200
 sleep 45
@@ -247,6 +265,7 @@ geom qs-window200 quick-settings
 echo SHOW-CAL-window200
 sleep 45
 geom cal-window200 datemenu
+glass_window 200
 gdctl set --logical-monitor --primary --monitor "$connector" --scale 1 2>&1 | sed s,^,SCALE-,
 sleep 10
 gdctl show 2>&1 | grep -iE 'scale|current' | sed s,^,SCALE-back-,
@@ -299,6 +318,10 @@ sleep 25
 settings_page desktop-icons
 echo SHOW-SETTINGS-desktop
 sleep 25
+settings_page multitasking
+echo SHOW-SETTINGS-multitasking
+sleep 25
+as_test gsettings get io.github.xeeonos.desktop workspace-popup | sed s,^,WSPOPUP-default-,
 settings_page dock
 echo SHOW-SETTINGS-dock
 sleep 25
@@ -524,7 +547,7 @@ runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
 SCRIPT
 rm -f out/screen-*.ppm
 rc=0
-TIMEOUT=2700 tools/boot-test.sh \
+TIMEOUT=3000 tools/boot-test.sh \
     --setup out/setup.txt \
     --wait "SHOW-GREETER" 20 \
     --shot "SHOW-GREETER" out/screen-greeter.ppm \
@@ -536,20 +559,24 @@ TIMEOUT=2700 tools/boot-test.sh \
     --shot "SHOW-QS-window" out/screen-qs-window.ppm --keys "SHOW-QS-window" "esc" \
     --keys "SHOW-CAL-window" "meta_l-v" --wait "SHOW-CAL-window" 8 \
     --shot "SHOW-CAL-window" out/screen-cal-window.ppm --keys "SHOW-CAL-window" "esc" \
+    --wait "SHOW-GLASSWIN-100" 12 --shot "SHOW-GLASSWIN-100" out/screen-glasswin-100.ppm \
     --keys "SHOW-SWITCH" "meta_l-pgdn" --wait "SHOW-SWITCH" 5 \
     --keys "SHOW-SWITCH" "meta_l-pgup" \
     --keys "SHOW-QS-window125" "meta_l-s" --wait "SHOW-QS-window125" 8 \
     --shot "SHOW-QS-window125" out/screen-qs-window125.ppm --keys "SHOW-QS-window125" "esc" \
     --keys "SHOW-CAL-window125" "meta_l-v" --wait "SHOW-CAL-window125" 8 \
     --shot "SHOW-CAL-window125" out/screen-cal-window125.ppm --keys "SHOW-CAL-window125" "esc" \
+    --wait "SHOW-GLASSWIN-125" 12 --shot "SHOW-GLASSWIN-125" out/screen-glasswin-125.ppm \
     --keys "SHOW-QS-window150" "meta_l-s" --wait "SHOW-QS-window150" 12 \
     --shot "SHOW-QS-window150" out/screen-qs-window150.ppm --keys "SHOW-QS-window150" "esc" \
     --keys "SHOW-CAL-window150" "meta_l-v" --wait "SHOW-CAL-window150" 12 \
     --shot "SHOW-CAL-window150" out/screen-cal-window150.ppm --keys "SHOW-CAL-window150" "esc" \
+    --wait "SHOW-GLASSWIN-150" 12 --shot "SHOW-GLASSWIN-150" out/screen-glasswin-150.ppm \
     --keys "SHOW-QS-window200" "meta_l-s" --wait "SHOW-QS-window200" 12 \
     --shot "SHOW-QS-window200" out/screen-qs-window200.ppm --keys "SHOW-QS-window200" "esc" \
     --keys "SHOW-CAL-window200" "meta_l-v" --wait "SHOW-CAL-window200" 12 \
     --shot "SHOW-CAL-window200" out/screen-cal-window200.ppm --keys "SHOW-CAL-window200" "esc" \
+    --wait "SHOW-GLASSWIN-200" 12 --shot "SHOW-GLASSWIN-200" out/screen-glasswin-200.ppm \
     --keys "SHOW-QS-light" "meta_l-s" --wait "SHOW-QS-light" 8 \
     --shot "SHOW-QS-light" out/screen-qs-light.ppm --keys "SHOW-QS-light" "esc" \
     --keys "SHOW-CAL-light" "meta_l-v" --wait "SHOW-CAL-light" 8 \
@@ -578,6 +605,8 @@ TIMEOUT=2700 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-desktop" out/screen-settings-desktop.ppm \
     --wait "SHOW-SETTINGS-dock" 12 \
     --shot "SHOW-SETTINGS-dock" out/screen-settings-dock.ppm \
+    --wait "SHOW-SETTINGS-multitasking" 12 \
+    --shot "SHOW-SETTINGS-multitasking" out/screen-settings-multitasking.ppm \
     --wait "SHOW-SETTINGS-nodock" 12 \
     --shot "SHOW-SETTINGS-nodock" out/screen-settings-nodock.ppm \
     --wait "SHOW-SETTINGS-glass" 12 \
@@ -603,6 +632,7 @@ TIMEOUT=2700 tools/boot-test.sh \
     --expect "GLASS-HC-on-Sidebars=false" \
     --expect "GLASS-HC-off-Sidebars=true" \
     --expect "GLASS-REOPEN-glass" \
+    --expect "WSPOPUP-default-false" \
     --expect "GLASS-FLATPAK-GIO_EXTRA_MODULES=/var/lib/xeeonos/gio-modules" \
     --expect "GLASS-FLATPAK-module-copied" \
     --expect "LOOK-XeeonOS Shell: glass on: top-bar dock menus overview sidebars" \
@@ -696,7 +726,9 @@ TIMEOUT=2700 tools/boot-test.sh \
 for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 \
     qs-window150 cal-window150 qs-window200 cal-window200 \
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
-    settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-nodock settings-glass; do
+    glasswin-100 glasswin-125 glasswin-150 glasswin-200 \
+    settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-multitasking \
+    settings-nodock settings-glass; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi

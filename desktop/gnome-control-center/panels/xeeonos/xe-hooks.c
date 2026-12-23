@@ -4,6 +4,7 @@
  *   Startup & Recovery after GNOME's rows; About alone at the end;
  * - Privacy & Security: Disk Encryption and Firewall;
  * - Power: the Hibernation group;
+ * - Multitasking: the workspace indicator switch (XeeonOS Shell);
  * - About: channel, sealed system, Arch snapshot, packages;
  * - Secure Shell: `xctl ssh-server on|off`.
  *
@@ -595,4 +596,56 @@ xeeonos_secure_shell_set (AdwSwitchRow *row)
 
     gtk_widget_set_sensitive (GTK_WIDGET (row), FALSE);
     xe_admin (args, NULL, ssh_applied, g_object_ref (row));
+}
+
+/* ---- Multitasking ---- */
+
+#define DESKTOP_SCHEMA "io.github.xeeonos.desktop"
+
+/* GNOME's "Number of Workspaces" row: the only spin row of the panel, in
+ * the Workspaces group (which has no name of its own to find it by). */
+static GtkWidget *
+find_spin_row (GtkWidget *widget)
+{
+    if (ADW_IS_SPIN_ROW (widget))
+        return widget;
+    for (GtkWidget *child = gtk_widget_get_first_child (widget); child;
+         child = gtk_widget_get_next_sibling (child)) {
+        GtkWidget *row = find_spin_row (child);
+        if (row != NULL)
+            return row;
+    }
+    return NULL;
+}
+
+/* Workspaces: the switch for the indicator that XeeonOS Shell shows (above
+ * the dock) when the workspace changes; off by default. */
+void
+xeeonos_multitasking_panel_extend (CcPanel *panel)
+{
+    g_autoptr(GSettingsSchema) schema = NULL;
+    GtkWidget *spin, *group, *row;
+    GSettings *settings;
+
+    xe_init ();
+    schema = g_settings_schema_source_lookup (g_settings_schema_source_get_default (), DESKTOP_SCHEMA, TRUE);
+    if (schema == NULL || !g_settings_schema_has_key (schema, "workspace-popup")) {
+        g_warning ("XeeonOS: key %s workspace-popup missing, no workspace indicator row", DESKTOP_SCHEMA);
+        return;
+    }
+    spin = find_spin_row (GTK_WIDGET (panel));
+    group = spin != NULL ? gtk_widget_get_ancestor (spin, ADW_TYPE_PREFERENCES_GROUP) : NULL;
+    if (group == NULL) {
+        g_warning ("XeeonOS: no Workspaces group in the Multitasking panel");
+        return;
+    }
+    row = adw_switch_row_new ();
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), XE_("Show Workspace When _Switching"));
+    adw_preferences_row_set_use_underline (ADW_PREFERENCES_ROW (row), TRUE);
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (row),
+                                 XE_("Briefly shows which workspace you are on, above the dock"));
+    settings = g_settings_new (DESKTOP_SCHEMA);
+    g_settings_bind (settings, "workspace-popup", row, "active", G_SETTINGS_BIND_DEFAULT);
+    g_object_set_data_full (G_OBJECT (row), "xe-settings", settings, g_object_unref);
+    adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
 }

@@ -14,7 +14,8 @@ panels/xeeonos/       our pages, in C (GTK 4 + libadwaita), GPL-3.0-or-later
   xe-maintenance.c      System > Snapshots, Disk Health, Startup & Recovery
   xe-glass.c            Appearance > Glass Effect (row and page)
   xe-hooks.c            what the patches call: rows in System, Privacy,
-                        Power (Hibernation), About, Secure Shell
+                        Power (Hibernation), About, Secure Shell,
+                        Multitasking (workspace indicator)
   cc-desktop-icons-panel.c  the Desktop panel (XeeonOS Desktop Icons, desktop/desktop-icons)
   cc-overview-panel.c   the Overview panel, the first page of Settings
   cc-dock-panel.c       the Dock panel (XeeonOS Dock, desktop/dock)
@@ -29,6 +30,7 @@ patches/              small changes to GNOME's files, applied in order
   0007                  opens a subpage also when its panel is already shown
   0008                  registers the Overview, first in the sidebar, and
                         opens Settings on it (not on the page used last)
+  0009                  Multitasking: the workspace indicator switch
 po/                   our texts (domain xeeonos-settings), update.sh
 ```
 

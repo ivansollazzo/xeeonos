@@ -12,7 +12,7 @@ logo='/usr/share/pixmaps/xeeonos-logo-light.svg'
 # everyone, and the applications in the dock.
 [org.gnome.shell]
 always-show-log-out=true
-enabled-extensions=['xeeonos-shell@xeeonos.github.io', 'xeeonos-dock@xeeonos.github.io', 'appindicatorsupport@rgcjonas.gmail.com', 'dynamic-calendar-and-clocks-icons-reborn@thecalamityjoe87.github.com']
+enabled-extensions=['xeeonos-shell@xeeonos.github.io', 'xeeonos-dock@xeeonos.github.io', 'desktop-icons@xeeonos.github.io', 'appindicatorsupport@rgcjonas.gmail.com', 'dynamic-calendar-and-clocks-icons-reborn@thecalamityjoe87.github.com']
 favorite-apps=['org.gnome.Nautilus.desktop', 'org.mozilla.firefox.desktop', 'org.gnome.Ptyxis.desktop', 'org.gnome.Calendar.desktop', 'org.gnome.clocks.desktop', 'org.gnome.Weather.desktop', 'org.gnome.Software.desktop', 'org.gnome.Settings.desktop']
 
 # Colours: GNOME's slate accent with the zinc greys of the logo.

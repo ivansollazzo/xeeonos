@@ -1,0 +1,23 @@
+[Desktop Entry]
+Name=Desktop
+Name[it]=Scrivania
+Name[de]=Schreibtisch
+Name[fr]=Bureau
+Name[es]=Escritorio
+Name[pt_BR]=Área de trabalho
+Comment=Choose which icons are on the desktop and how they are arranged
+Comment[it]=Scegli quali icone sono sulla scrivania e come sono disposte
+Comment[de]=Festlegen, welche Symbole auf dem Schreibtisch sind und wie sie angeordnet werden
+Comment[fr]=Choisir les icônes du bureau et leur disposition
+Comment[es]=Elige qué iconos hay en el escritorio y cómo se colocan
+Comment[pt_BR]=Escolha quais ícones ficam na área de trabalho e como são organizados
+Exec=gnome-control-center desktop-icons
+Icon=user-desktop-symbolic
+Terminal=false
+Type=Application
+NoDisplay=true
+StartupNotify=true
+Categories=GNOME;GTK;Settings;DesktopSettings;X-GNOME-Settings-Panel;X-GNOME-PersonalizationSettings;
+OnlyShowIn=GNOME;
+Keywords=Desktop;Icons;Files;Folders;Trash;
+Keywords[it]=Scrivania;Desktop;Icone;File;Cartelle;Cestino;

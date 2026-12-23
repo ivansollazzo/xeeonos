@@ -1,0 +1,12 @@
+{
+    "uuid": "desktop-icons@xeeonos.github.io",
+    "name": "XeeonOS Desktop Icons",
+    "description": "The icons on the desktop of XeeonOS: files, folders, drives and the trash.",
+    "shell-version": ["50", "51"],
+    "url": "https://github.com/xeeonos/core",
+    "version": "151",
+    "version-name": "100.34",
+    "session-modes": ["user", "unlock-dialog"],
+    "settings-schema": "org.gnome.shell.extensions.xeeonos-desktop-icons",
+    "gettext-domain": "xeeonos-desktop-icons"
+}

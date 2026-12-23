@@ -71,7 +71,7 @@ pgrep -u test -l -x gnome-shell | sed s,^,DESKTOP-,
 pgrep -u test -x gnome-shell >/dev/null || diag test
 sleep 15
 uid=$(id -u test)
-# The XeeonOS look (docs/desktop.md): the four extensions are active, the
+# The XeeonOS look (docs/desktop.md): the five extensions are active, the
 # defaults are set, the colour files are in the home, the login screen theme
 # has the XeeonOS background; screenshots of the empty desktop and of a
 # maximized Ptyxis (bar solid, XeeonOS palette) for the log.
@@ -79,8 +79,14 @@ as_test() {
     runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
         XDG_RUNTIME_DIR="/run/user/$uid" "$@"
 }
+# No screen lock during the test: GNOME locks after 5 minutes without
+# input, and the steps below send none for longer than that (the lock
+# screen turns off the extensions that do not run on it, XeeonOS Shell
+# among them, and the later checks then fail).
+as_test gsettings set org.gnome.desktop.session idle-delay 0
+as_test gsettings set org.gnome.desktop.screensaver lock-enabled false
 for uuid in xeeonos-shell@xeeonos.github.io xeeonos-dock@xeeonos.github.io \
-    appindicatorsupport@rgcjonas.gmail.com \
+    desktop-icons@xeeonos.github.io appindicatorsupport@rgcjonas.gmail.com \
     dynamic-calendar-and-clocks-icons-reborn@thecalamityjoe87.github.com; do
     info=$(as_test env LC_ALL=C.UTF-8 LANGUAGE=C gnome-extensions info "$uuid" 2>&1)
     echo "$info" | sed s,^,EXTENSION-INFO-,
@@ -108,6 +114,31 @@ journalctl -b --no-pager -o short-monotonic | grep -E 'XeeonOS Shell|gnome-shell
 as_test gsettings list-keys org.gnome.Ptyxis.Profile | tr '\n' ' ' | sed s,^,PTYXIS-KEYS-,; echo
 as_test gsettings get org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/ci/ palette | sed s,^,PTYXIS-PALETTE-,
 as_test gsettings get org.gnome.Ptyxis interface-style | sed s,^,PTYXIS-STYLE-,
+# XeeonOS Desktop Icons (desktop/desktop-icons): its program runs, without
+# WebKit (no desktop widgets); a few files on the desktop for the
+# screenshot; the labels follow the wallpaper (XeeonOS Shell); the switch
+# of Settings (show-icons) stops and starts the program.
+desktop_dir=$(as_test xdg-user-dir DESKTOP 2>/dev/null)
+[[ -n $desktop_dir && $desktop_dir != /home/test ]] || desktop_dir=/home/test/Desktop
+echo "ICONS-folder-$desktop_dir"
+as_test mkdir -p "$desktop_dir/Progetti"
+as_test sh -c "echo XeeonOS > '$desktop_dir/Note.txt'"
+as_test cp /usr/share/pixmaps/xeeonos-logo-light.svg "$desktop_dir/Logo.svg" 2>/dev/null || true
+icons_pid() { pgrep -u test -f 'desktop-icons@xeeonos.github.io/app/adw-ding.js' | head -1; }
+sleep 10
+pid=$(icons_pid)
+if [[ -n $pid ]]; then
+    echo ICONS-running
+    grep -q -i webkit "/proc/$pid/maps" && echo ICONS-webkit-loaded || echo ICONS-no-webkit
+    grep VmRSS "/proc/$pid/status" | tr -s ' \t' ' ' | sed s,^,ICONS-memory-,
+fi
+as_test gsettings set org.gnome.shell.extensions.xeeonos-desktop-icons show-icons false
+sleep 10
+[[ -z $(icons_pid) ]] && echo ICONS-off-stopped
+as_test gsettings set org.gnome.shell.extensions.xeeonos-desktop-icons show-icons true
+sleep 15
+[[ -n $(icons_pid) ]] && echo ICONS-on-running
+as_test gsettings get org.gnome.shell.extensions.xeeonos-desktop-icons dark-text-in-labels | sed s,^,ICONS-dark-labels-,
 echo SHOW-DESKTOP
 sleep 30
 session_vars=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user show-environment \
@@ -250,6 +281,9 @@ sleep 25
 settings_page system xeeonos-extensions
 echo SHOW-SETTINGS-extensions
 sleep 25
+settings_page desktop-icons
+echo SHOW-SETTINGS-desktop
+sleep 25
 settings_page dock
 echo SHOW-SETTINGS-dock
 sleep 25
@@ -276,6 +310,14 @@ grep '^Sidebars=' "$glassdir/glass.conf" | sed s,^,GLASS-HC-on-,
 as_test gsettings set org.gnome.desktop.a11y.interface high-contrast false
 sleep 5
 grep '^Sidebars=' "$glassdir/glass.conf" | sed s,^,GLASS-HC-off-,
+# For the log: what GNOME Shell and the extensions did around High Contrast
+# (state of XeeonOS Shell, shell processes, the journal of the last minutes).
+for uuid in xeeonos-shell@xeeonos.github.io desktop-icons@xeeonos.github.io; do
+    as_test env LC_ALL=C.UTF-8 LANGUAGE=C gnome-extensions info "$uuid" | sed -n "s/^ *State: */HCDIAG-$uuid-/p"
+done
+pgrep -u test -l -x gnome-shell | sed s,^,HCDIAG-shell-,
+journalctl -b --no-pager -o short-monotonic --since=-4min | grep -E 'gnome-shell|XeeonOS|JS |adw-ding|DesktopIcons|systemd-coredump' \
+    | tail -80 | cut -c1-300 | sed s,^,HCDIAG-,
 # Flatpak apps load the same module (global override, a copy in /var).
 if test -x /usr/bin/flatpak; then
     flatpak override --system --show | grep -E '^GIO_EXTRA_MODULES=|xeeonos' | sed s,^,GLASS-FLATPAK-,
@@ -300,7 +342,7 @@ test "$(behind)" -gt "$before" && echo GLASS-REOPEN-glass
 pkill -u test -x gnome-control-c || true
 sleep 5
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
-journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|glass on|window glass)' \
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|glass on|window glass|icon labels)' \
     | uniq | sed s,^,LOOK-,
 echo "LOOK-GLASSES-$glasses"
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'JS ERROR|JS WARNING|Gjs-WARNING|Exception' \
@@ -517,6 +559,8 @@ TIMEOUT=2700 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-overview" out/screen-settings-overview.ppm \
     --wait "SHOW-SETTINGS-extensions" 12 \
     --shot "SHOW-SETTINGS-extensions" out/screen-settings-extensions.ppm \
+    --wait "SHOW-SETTINGS-desktop" 12 \
+    --shot "SHOW-SETTINGS-desktop" out/screen-settings-desktop.ppm \
     --wait "SHOW-SETTINGS-dock" 12 \
     --shot "SHOW-SETTINGS-dock" out/screen-settings-dock.ppm \
     --wait "SHOW-SETTINGS-nodock" 12 \
@@ -560,6 +604,7 @@ TIMEOUT=2700 tools/boot-test.sh \
     --expect "SETTINGS-old-app-gone" \
     --expect "SETTINGS-no-parental-controls" \
     --expect "SETTINGS-page-system-exit-0" \
+    --expect "SETTINGS-page-desktop-icons-exit-0" \
     --expect "SETTINGS-page-dock-exit-0" \
     --expect "NOTIFY-active" \
     --expect "NOTIFIED-extensions rocm newer build" \
@@ -587,12 +632,18 @@ TIMEOUT=2700 tools/boot-test.sh \
     --expect "LOGOUT-true" \
     --expect "EXTENSION-xeeonos-shell@xeeonos.github.io-ACTIVE" \
     --expect "EXTENSION-xeeonos-dock@xeeonos.github.io-ACTIVE" \
+    --expect "EXTENSION-desktop-icons@xeeonos.github.io-ACTIVE" \
+    --expect "ICONS-running" \
+    --expect "ICONS-no-webkit" \
+    --expect "ICONS-off-stopped" \
+    --expect "ICONS-on-running" \
+    --expect "LOOK-XeeonOS Shell: icon labels (dark|light)" \
     --expect "EXTENSION-appindicatorsupport@rgcjonas.gmail.com-ACTIVE" \
     --expect "EXTENSION-dynamic-calendar-and-clocks-icons-reborn@thecalamityjoe87.github.com-ACTIVE" \
     --expect "ACCENT-'slate'" \
     --expect "WALLPAPER-'file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'" \
     --expect "WALLPAPER-FILE-OK" \
-    --expect "DOCK-trash-false" \
+    --expect "DOCK-trash-true" \
     --expect "FAVORITES-\['org.gnome.Nautilus.desktop', 'org.mozilla.firefox.desktop', 'org.gnome.Ptyxis.desktop'" \
     --expect "GTKCSS-copied" \
     --expect "GTKCSS-imported" \
@@ -626,7 +677,7 @@ TIMEOUT=2700 tools/boot-test.sh \
 for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 \
     qs-window150 cal-window150 qs-window200 cal-window200 \
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
-    settings-updates settings-overview settings-extensions settings-dock settings-nodock settings-glass; do
+    settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-nodock settings-glass; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi

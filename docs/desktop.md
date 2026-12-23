@@ -184,9 +184,24 @@ the defaults are in `zz-xeeonos.gschema.override`.
     Credits section of `desktop/dock/README.md`, under the GPL licence. A floating dock at the bottom with the look of GNOME's own dash (built-in
     theme), that moves out of the way of windows, with
     Files, Firefox, Ptyxis, Calendar, Clocks, Weather, Software and
-    Settings, dots for running applications, the count of unread
+    Settings, then the trash and mounted drives (files can be dropped on
+    them, also from the desktop icons), dots for running applications, the count of unread
     notifications on the icons and the app grid button at the end (nine
     dots about half as wide as an app icon: `view-app-grid-user-symbolic`).
+  - **XeeonOS Desktop Icons** (`desktop/desktop-icons`): files, folders,
+    the home folder, the trash and drives on the desktop, which can be
+    dragged onto the dock, into Files and back. A fork of Gtk4 Desktop
+    Icons NG by Sundeep Mediratta (version 100.34), copied once and kept by
+    XeeonOS like the dock, without the desktop widgets (no WebKit) and
+    without its preferences window (`desktop-icons@xeeonos.github.io`,
+    schema `org.gnome.shell.extensions.xeeonos-desktop-icons`). The
+    extension starts a separate GTK 4 program; its setting `show-icons`
+    stops and starts that program while the extension stays enabled. The
+    desktop's right-click menu is short (new folder or document, paste,
+    select all, arrange and sort, open the desktop in Files or a terminal,
+    "Change Background…"). XeeonOS Shell sets the colour of the labels with
+    the same rule as the top bar (dark on a light wallpaper). Credits to
+    the original authors are in `desktop/desktop-icons/README.md`.
   - **Dynamic Calendar, Clocks and Weather Icons [Reborn]**
     (`desktop/live-icons`, pinned, unchanged): today's date on Calendar,
     the time on Clocks, the weather on Weather.
@@ -203,8 +218,9 @@ the defaults are in `zz-xeeonos.gschema.override`.
 
 To move the live icons to a newer upstream version, change `COMMIT` in
 their `upstream.conf` and look at the screenshots of "Test desktop".
-XeeonOS Dock is ours: a new GNOME version is supported by changing its
-code (and `shell-version` in its `metadata.json`).
+XeeonOS Dock and XeeonOS Desktop Icons are ours: a new GNOME version is
+supported by changing their code (and `shell-version` in their
+`metadata.json`).
 
 Turning XeeonOS Dock off (Extensions app or `gnome-extensions disable`)
 gives GNOME's own behaviour: the dash in the overview, the overview open
@@ -232,7 +248,8 @@ module next to it. Recovery and the installer stay text-based.
 `tools/ci/desktop.sh` starts an image after an unattended setup and checks
 the login screen and the keyboard layout, then an automatic login into
 GNOME with that keyboard as input source and with sound, and checks that
-the four extensions are active, the wallpaper, accent and dock defaults are
+the five extensions are active (and the desktop icons program runs,
+without WebKit, and stops and starts with `show-icons`), the wallpaper, accent and dock defaults are
 set and the colour files are in the user's home (screenshots of the login
 screen and of the desktop are in the job log). The virtual
 machine has no GPU: GNOME Shell draws with Mesa's software renderer.

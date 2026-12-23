@@ -646,10 +646,10 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-extensions" out/screen-settings-extensions.ppm \
     --wait "SHOW-SETTINGS-desktop" 12 \
     --shot "SHOW-SETTINGS-desktop" out/screen-settings-desktop.ppm \
-    --wait "SHOW-SETTINGS-dock" 12 \
-    --shot "SHOW-SETTINGS-dock" out/screen-settings-dock.ppm \
     --wait "SHOW-SETTINGS-multitasking" 12 \
     --shot "SHOW-SETTINGS-multitasking" out/screen-settings-multitasking.ppm \
+    --wait "SHOW-SETTINGS-dock" 12 \
+    --shot "SHOW-SETTINGS-dock" out/screen-settings-dock.ppm \
     --wait "SHOW-SETTINGS-nodock" 12 \
     --shot "SHOW-SETTINGS-nodock" out/screen-settings-nodock.ppm \
     --wait "SHOW-SETTINGS-glass" 12 \

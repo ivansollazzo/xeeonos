@@ -8,6 +8,14 @@
 # extensions must be there when udev loads the drivers. Otherwise a stock
 # driver can win the race (the patched psmouse of thinkpad-t14-amd-touchpad
 # lost it once amdgpu moved into the initrd and udev got there sooner).
+# Not After=local-fs.target: with a TPM, local-fs.target waits for the TPM
+# measurement of / and /usr (systemd-pcrfs-root, systemd-pcrfs@usr), which
+# wait for tpm2.target, i.e. for udev to announce /dev/tpm0 and /dev/tpmrm0;
+# udev only does that after systemd-udev-trigger, which waits for this unit.
+# Since systemd 262.3 that tpm2.target wait happens at every boot, and the
+# loop ended only when the device wait timed out (90 s, ThinkPad T495). The
+# root file system is already mounted by the initrd: only what this unit
+# reads and writes is needed (RequiresMountsFor).
 [Unit]
 Description=XeeonOS system extensions
 Documentation=https://github.com/xeeonos/core/blob/testing/docs/extensions.md
@@ -15,7 +23,8 @@ DefaultDependencies=no
 ConditionDirectoryNotEmpty=/usr/lib/xeeonos/extensions
 # Recovery stays the plain system: an extension can never get in its way.
 ConditionKernelCommandLine=!xeeonos.recovery
-After=local-fs.target systemd-sysusers.service
+After=systemd-remount-fs.service systemd-sysusers.service
+RequiresMountsFor=/usr/lib/xeeonos/extensions /var/lib/xeeonos /var/cache/xctl /etc/xeeonos
 Before=sysinit.target systemd-tmpfiles-setup.service systemd-udev-trigger.service shutdown.target
 Conflicts=shutdown.target
 

@@ -561,6 +561,14 @@ class TopBar {
     // wallpaper and white on a dark one, with the rule of the bar but on the
     // whole wallpaper (the icons sit everywhere on it).
     _labels(monitor) {
+        // Only when the wallpaper or the monitor changed: update() runs on
+        // every restack, and a whole-monitor average (which also pushes the
+        // bar's out of the wallpaper's one-entry cache) on every frame made
+        // the shell crawl under software rendering.
+        const key = `${this._wallpaper.path} ${monitor.x},${monitor.y},${monitor.width},${monitor.height}`;
+        if (key === this._labelsKey)
+            return;
+        this._labelsKey = key;
         const lum = this._wallpaper.luminance(monitor, monitor.x, monitor.y,
             monitor.width, monitor.height);
         const dark = lum > LIGHT;

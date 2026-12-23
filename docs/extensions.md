@@ -175,13 +175,12 @@ lists (the initrd's `/run` becomes the system's): the system starts
 without them, they are never started and then stopped.
 
 A mark (`/run/xeeonos/extensions-early`) tells `xctl extensions activate`
-that they are in place. It runs as `xeeonos-extensions.service`, in the
-ordinary place of the start: after the system's own setup
-(`sysinit.target`: file systems, udev and its pass over the devices,
-users, tmpfiles) and before the services (`basic.target`), so before the
-login screen and the first-boot setup too. Nothing in `sysinit.target`
-waits for it: it cannot hold the start of devices (a 90 s wait for the TPM
-once came from an extensions service ordered before udev). It checks that
+that they are in place. It runs as `xeeonos-extensions.service`, at the end
+of the system's own setup: after the file systems, udev's pass over the
+devices, users and tmpfiles, and before `sysinit.target`, so before every
+ordinary service, the login screen and the first-boot setup. Nothing it
+waits for waits for it: it cannot hold udev or the devices (a 90 s wait for
+the TPM once came from an extensions service ordered before udev). It checks that
 the extensions over `/usr` are the ones it wants, then does the rest:
 users (if they changed), settings (GSettings), `Setup=`, `Boot=`,
 `Enable=`. If the initrd could not lay them (a broken image, a missing
@@ -203,7 +202,8 @@ What the system does and when:
    `.wants` links, device rules, kernel modules with `modprobe.d` and
    `modules-load.d`, `sysctl.d`, `sysusers.d`, `tmpfiles.d` and `binfmt.d`
    count from the first moment, as the system's own files.
-3. After `sysinit.target`, before `basic.target`: `Enable=` units started,
+3. At the end of the system's setup (after udev, before `sysinit.target`):
+   `Enable=` units started,
    `Setup=` (once) and `Boot=` (every boot) run, settings prepared.
 4. If the initrd could not: as in 3, after laying them and applying their
    files, units and device rules; drivers already loaded stay until the

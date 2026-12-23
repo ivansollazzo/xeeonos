@@ -19,6 +19,8 @@ fresh_disk
 printf '%s\n' language=en_US.UTF-8 hostname=xeeonos-ci user=test \
     "fullname=Test User" password=test-password admin=yes > out/setup.txt
 cat > out/included-test.sh <<'SCRIPT'
+# Who laid the extensions at this first boot (the initrd, or the system).
+journalctl -b --no-pager -o cat -u xeeonos-extensions-early.service -u xeeonos-extensions.service | sed s,^,EXT-,
 # --- flatpak
 flatpak --version | sed s,^,VERSION-,
 flatpak remotes --system --columns=name,url | sed s,^,SYSTEM-,

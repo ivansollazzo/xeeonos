@@ -8,8 +8,9 @@
 #      and the enroll line are gone from the boot partition (boot menu).
 #      The start does not wait for the TPM device: nothing the system's own
 #      setup (sysinit.target, udev's coldplug) waits for may wait for the
-#      TPM; xeeonos-extensions.service runs after it (it once ran before
-#      udev and after local-fs.target: a 90 s loop on a ThinkPad T495),
+#      TPM; xeeonos-extensions.service runs after udev's pass over the
+#      devices (it once ran before it and after local-fs.target: a 90 s
+#      loop on a ThinkPad T495),
 #      and no device timed out (only the service manager's own lines: the
 #      kernel command line, in the journal too, holds this very test).
 #   3. An update to the next version (signed with the same key) still starts
@@ -45,13 +46,13 @@ echo "::endgroup::"
 
 echo "::group::2. The TPM opens the disk: no password asked"
 tools/boot-test.sh "${sb[@]}" \
-    --run "/bin/sh -c 'xctl status; xctl status --check; systemctl start xeeonos-boot-menu.service; test -e \$(bootctl -p)/loader/keys/auto || echo KEYS-REMOVED; grep -q enroll \$(bootctl -p)/loader/loader.conf || echo NO-ENROLL-LINE; systemctl is-active tpm2.target | sed s,^,TPM2-TARGET-,; systemctl show -P Before xeeonos-extensions.service | grep -q -e udev-trigger -e sysinit.target || echo EXTENSIONS-NOT-BEFORE-SYSINIT; journalctl -b _PID=1 -o cat | grep -q ^Timed.out.waiting.for.device || echo NO-DEVICE-TIMEOUT'" \
+    --run "/bin/sh -c 'xctl status; xctl status --check; systemctl start xeeonos-boot-menu.service; test -e \$(bootctl -p)/loader/keys/auto || echo KEYS-REMOVED; grep -q enroll \$(bootctl -p)/loader/loader.conf || echo NO-ENROLL-LINE; systemctl is-active tpm2.target | sed s,^,TPM2-TARGET-,; systemctl show -P Before xeeonos-extensions.service | grep -q udev-trigger || echo EXTENSIONS-NOT-BEFORE-UDEV; journalctl -b _PID=1 -o cat | grep -q ^Timed.out.waiting.for.device || echo NO-DEVICE-TIMEOUT'" \
     --expect "Encrypted: +yes, password on, opened by the TPM" \
     --expect "Secure Boot: on" \
     --expect "check: sealed system OK" \
     --expect "KEYS-REMOVED" \
     --expect "NO-ENROLL-LINE" \
-    --expect "EXTENSIONS-NOT-BEFORE-SYSINIT" \
+    --expect "EXTENSIONS-NOT-BEFORE-UDEV" \
     --expect "NO-DEVICE-TIMEOUT" \
     out/disk.raw out/serial-secureboot-2-tpm.log
 echo "::endgroup::"

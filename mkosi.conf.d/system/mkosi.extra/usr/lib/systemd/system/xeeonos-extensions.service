@@ -3,23 +3,26 @@
 # started (xeeonos-extensions-early.service of the initrd), and masked the
 # units their Disable= lists: units, device rules, drivers, users and files
 # of the extensions counted from the start, as the system's own. What is
-# left is done here, in the ordinary place of the start: after the system's
-# own setup (sysinit.target: file systems, udev, users, tmpfiles) and before
-# the services (basic.target), so the login screen and the first-boot setup
-# come after it too. Nothing in sysinit waits for it, so it can never hold
-# the start of devices or the TPM. Here: the units of Enable=,
-# the hooks Setup= and Boot=, the settings (GSettings) of their
-# applications. If the initrd could not lay them, they are laid here, and
-# their files, units and device rules applied (drivers already loaded stay
-# so until the next start).
+# left is done here, at the end of the system's own setup: after the file
+# systems, udev's pass over the devices, users and tmpfiles, and before
+# sysinit.target, so before every ordinary service, the login screen and
+# the first-boot setup. Nothing it waits for waits for it: it never holds
+# udev or the devices (an extensions service ordered before udev once made
+# every start wait 90 s for the TPM). Pulled in by sysinit.target, not
+# basic.target: after the switch from the initrd, basic.target is still
+# active and pulls in nothing new. Here: the units of Enable=, the hooks
+# Setup= and Boot=, the settings (GSettings) of their applications. If the
+# initrd could not lay them, they are laid here, and their files, units and
+# device rules applied (drivers already loaded stay so until the next
+# start).
 [Unit]
 Description=XeeonOS system extensions
 Documentation=https://github.com/xeeonos/core/blob/testing/docs/extensions.md
 ConditionDirectoryNotEmpty=/usr/lib/xeeonos/extensions
 ConditionKernelCommandLine=!xeeonos.recovery
 DefaultDependencies=no
-After=sysinit.target
-Before=basic.target shutdown.target
+After=local-fs.target systemd-udev-trigger.service systemd-sysusers.service systemd-tmpfiles-setup.service
+Before=sysinit.target shutdown.target
 Conflicts=shutdown.target
 
 [Service]

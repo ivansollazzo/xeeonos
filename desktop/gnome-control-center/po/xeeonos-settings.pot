@@ -159,6 +159,10 @@ msgstr ""
 msgid "Always"
 msgstr ""
 
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
+msgid "Show the _Trash"
+msgstr ""
+
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:353
 msgid "Show _Indicators for Open Apps"
 msgstr ""

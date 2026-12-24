@@ -158,6 +158,10 @@ msgstr "Cuando una ventana lo cubre"
 msgid "Always"
 msgstr "Siempre"
 
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
+msgid "Show the _Trash"
+msgstr "Mostrar la _papelera"
+
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:353
 msgid "Show _Indicators for Open Apps"
 msgstr "Mostrar _indicadores de apps abiertas"

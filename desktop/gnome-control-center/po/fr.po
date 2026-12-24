@@ -158,6 +158,10 @@ msgstr "Quand une fenêtre le recouvre"
 msgid "Always"
 msgstr "Toujours"
 
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
+msgid "Show the _Trash"
+msgstr "Afficher la _corbeille"
+
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:353
 msgid "Show _Indicators for Open Apps"
 msgstr "Afficher les _indicateurs des apps ouvertes"

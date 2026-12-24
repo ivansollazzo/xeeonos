@@ -1,8 +1,8 @@
 /*
  * Dock: the settings of XeeonOS Dock (desktop/dock), a panel of its own
  * after Appearance. Size, position, when it hides (when a window covers
- * it, always or never) and the dots of open apps; the
- * rest of the dock's behaviour is fixed (docs/desktop.md).
+ * it, always or never), the dots of open apps and the trash; the rest of the
+ * dock's behaviour is fixed (docs/desktop.md).
  *
  * It writes the dock's own GSettings (org.gnome.shell.extensions.xeeonos-
  * dock), which the dock follows at once. No password needed: they are the
@@ -44,6 +44,7 @@ struct _CcDockPanel {
     AdwToggleGroup *position;
     AdwComboRow *hiding;
     AdwSwitchRow *indicators;
+    AdwSwitchRow *trash;
     gboolean loading;
 };
 
@@ -150,6 +151,7 @@ sync_from_settings (CcDockPanel *self)
                                 : g_settings_get_boolean (self->settings, "autohide")    ? HIDE_ALWAYS
                                                                                          : HIDE_NEVER);
     adw_switch_row_set_active (self->indicators, g_settings_get_boolean (self->settings, "running-indicators"));
+    adw_switch_row_set_active (self->trash, g_settings_get_boolean (self->settings, "show-trash"));
     self->loading = FALSE;
     gtk_widget_queue_draw (self->preview);
 }
@@ -196,6 +198,13 @@ indicators_changed (CcDockPanel *self)
 {
     if (!self->loading)
         g_settings_set_boolean (self->settings, "running-indicators", adw_switch_row_get_active (self->indicators));
+}
+
+static void
+trash_changed (CcDockPanel *self)
+{
+    if (!self->loading)
+        g_settings_set_boolean (self->settings, "show-trash", adw_switch_row_get_active (self->trash));
 }
 
 /* ---- the panel ---- */
@@ -382,6 +391,12 @@ cc_dock_panel_init (CcDockPanel *self)
     adw_action_row_set_subtitle (ADW_ACTION_ROW (row), XE_("A dot under the apps that are running."));
     self->indicators = ADW_SWITCH_ROW (row);
     adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
+
+    row = adw_switch_row_new ();
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), XE_("Show the _Trash"));
+    adw_preferences_row_set_use_underline (ADW_PREFERENCES_ROW (row), TRUE);
+    self->trash = ADW_SWITCH_ROW (row);
+    adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
     adw_preferences_page_add (ADW_PREFERENCES_PAGE (prefs), ADW_PREFERENCES_GROUP (group));
 
     sync_from_settings (self);
@@ -390,4 +405,5 @@ cc_dock_panel_init (CcDockPanel *self)
     g_signal_connect_object (self->position, "notify::active-name", G_CALLBACK (position_changed), self, G_CONNECT_SWAPPED);
     g_signal_connect_object (self->hiding, "notify::selected", G_CALLBACK (hiding_changed), self, G_CONNECT_SWAPPED);
     g_signal_connect_object (self->indicators, "notify::active", G_CALLBACK (indicators_changed), self, G_CONNECT_SWAPPED);
+    g_signal_connect_object (self->trash, "notify::active", G_CALLBACK (trash_changed), self, G_CONNECT_SWAPPED);
 }

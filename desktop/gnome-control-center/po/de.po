@@ -159,6 +159,10 @@ msgstr "Wenn ein Fenster es verdeckt"
 msgid "Always"
 msgstr "Immer"
 
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
+msgid "Show the _Trash"
+msgstr "_Papierkorb anzeigen"
+
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:353
 msgid "Show _Indicators for Open Apps"
 msgstr "_Anzeigen für geöffnete Apps"

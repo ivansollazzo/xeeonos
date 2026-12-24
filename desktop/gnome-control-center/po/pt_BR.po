@@ -158,6 +158,10 @@ msgstr "Quando uma janela a cobre"
 msgid "Always"
 msgstr "Sempre"
 
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
+msgid "Show the _Trash"
+msgstr "Mostrar a _lixeira"
+
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:353
 msgid "Show _Indicators for Open Apps"
 msgstr "Mostrar _indicadores de apps abertos"

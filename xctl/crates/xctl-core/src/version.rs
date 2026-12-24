@@ -97,12 +97,12 @@ pub fn subject(version: &str, code: Option<&str>) -> String {
     }
 }
 
-/// The build code of `version` as the manifest tells it: in its name, or
-/// in a marker file (`build_in`).
+/// The build code of `version` as the manifest tells it: its marker file
+/// (`build_in`), or else the code in its name.
 pub fn code_in(names: &[String], version: &str) -> Option<String> {
-    code_of(version)
-        .map(str::to_string)
-        .or_else(|| build_in(names, version))
+    // The signed manifest first: it is what the build says about itself (and
+    // what test channels changes); the name is the fallback.
+    build_in(names, version).or_else(|| code_of(version).map(str::to_string))
 }
 
 /// The build code of `version` in the list of files of a signed manifest:

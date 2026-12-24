@@ -669,7 +669,7 @@ fn terminal_action(ctx: &Rcx, admins: &Value, unlocked: Option<&str>) {
         let ctx = ctx.clone();
         let user = user.to_string();
         glib::spawn_future_local(async move {
-            let (ok, _, errors) = ui::run(&["ptyxis", "--", "su", "--login", &user]).await;
+            let (ok, _, errors) = run_terminal(&["su", "--login", &user]).await;
             if !ok && !errors.trim().is_empty() {
                 ui::message(&ctx, &tr("Terminal"), errors.trim());
             }
@@ -714,9 +714,7 @@ fn terminal_action(ctx: &Rcx, admins: &Value, unlocked: Option<&str>) {
             return;
         }
         let user = names[row.selected() as usize % names.len()].clone();
-        let (ok, _, errors) = ui::run(&[
-            "ptyxis",
-            "--",
+        let (ok, _, errors) = run_terminal(&[
             "setpriv",
             "--reuid=nobody",
             "--regid=nobody",
@@ -730,6 +728,26 @@ fn terminal_action(ctx: &Rcx, admins: &Value, unlocked: Option<&str>) {
             ui::message(&ctx, &tr("Terminal"), errors.trim());
         }
     });
+}
+
+/// The XeeonOS palette of Ptyxis (copied into each user's data folder at
+/// login by xeeonos-desktop-files.service, which does not run here).
+const PALETTE: &str = "/usr/share/xeeonos/ptyxis/xeeonos.palette";
+/// A data folder for the terminal of Recovery, with that palette in it.
+const TERMINAL_DATA: &str = "/run/xeeonos-assistant/terminal-data";
+
+/// Ptyxis running `command`, until it is closed. It runs as root, whose
+/// data folder has no XeeonOS palette: the profile's palette is then
+/// missing and the text is drawn almost white on white. So it gets a data
+/// folder of its own with the palette.
+async fn run_terminal(command: &[&str]) -> (bool, String, String) {
+    let palettes = format!("{TERMINAL_DATA}/org.gnome.Ptyxis/palettes");
+    let _ = std::fs::create_dir_all(&palettes);
+    let _ = std::fs::copy(PALETTE, format!("{palettes}/xeeonos.palette"));
+    let data = format!("XDG_DATA_HOME={TERMINAL_DATA}");
+    let mut argv = vec!["env", data.as_str(), "ptyxis", "--"];
+    argv.extend_from_slice(command);
+    ui::run(&argv).await
 }
 
 fn erase_page(ctx: &Rcx) -> adw::NavigationPage {

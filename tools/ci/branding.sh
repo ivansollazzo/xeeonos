@@ -42,9 +42,12 @@ echo SHOW-BOOT-SCREEN; sleep 15
 localectl set-locale LANG=it_IT.UTF-8; localectl set-keymap it
 /usr/lib/xeeonos/boot-language | sed s,^,LANG-,
 printf test-disk-pw | xctl encryption on --password-stdin > /dev/null && echo PASSWORD-ON
-# A step that takes long (25 s), with the watcher started again in Italian.
+# A step that takes long (60 s), with the watcher started again in Italian:
+# no text after 20 s (at the start it waits 30 s), the text after 34 s.
 systemctl restart xeeonos-plymouth-slow.service
-systemd-run --no-block --unit=ci-slow-step --description=CI-slow-step -p Type=oneshot sleep 25; sleep 9
+systemd-run --no-block --unit=ci-slow-step --description=CI-slow-step -p Type=oneshot sleep 60; sleep 20
+journalctl -b --no-pager -o cat -u xeeonos-plymouth-slow.service | grep -c ^Slow: | sed s,^,SLOW-EARLY-,
+sleep 14
 echo SHOW-SLOW-BOOT; sleep 5; systemctl kill -s KILL ci-slow-step
 journalctl -b --no-pager -o cat -u xeeonos-plymouth-slow.service | sed s,^,SLOW-,
 systemctl start xeeonos-boot-done.service; sleep 2
@@ -82,6 +85,7 @@ tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
     --expect "REBOOT-SPLASH-STARTED" \
     --expect "REBOOT-MODE-PLYMOUTH" \
     --expect "REBOOT-UNIT-The boot screen was still running" \
+    --expect "SLOW-EARLY-0" \
     --expect "SLOW-Slow: ci-slow-step.service \(start\)" \
     --expect "SLOW-WATCH-active" \
     --expect "SCREENS-DONE" \

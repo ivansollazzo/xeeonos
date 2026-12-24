@@ -509,7 +509,72 @@ msgstr ""
 msgid "Update Channel"
 msgstr ""
 
-#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:468
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
+msgid "Build Number"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "%s (testing build)"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "%s (development build)"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "The new testing build is ready"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "A new testing build is available"
+msgstr ""
+
+#: apps/update-notifier/src/main.rs
+msgid "Installing it moves this computer to the {channel} channel. Open Settings to install it."
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "XeeonOS %s · %s channel"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "Build number %s"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now %s"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now XeeonOS %s, %s"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now XeeonOS %s"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "Installing it moves this computer to the %s channel. It installs while you use the computer and starts with the next restart."
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "It installs while you use the computer and starts with the next restart, together with the system extensions turned on."
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "You chose the %s channel, but its latest version is older than this build. You will move to it as soon as a newer one comes out."
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:525
 msgid "System"
 msgstr ""
 

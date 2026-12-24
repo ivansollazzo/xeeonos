@@ -4,7 +4,8 @@
  *   Startup & Recovery after GNOME's rows; About alone at the end;
  * - Privacy & Security: Disk Encryption and Firewall;
  * - Power: the Hibernation group;
- * - About: channel, sealed system, Arch snapshot, packages;
+ * - About: channel, sealed system, Arch snapshot, packages (GNOME's own
+ *   row "OS Build" shows the build number: patch 0004);
  * - Secure Shell: `xctl ssh-server on|off`.
  *
  * Copyright 2026 The XeeonOS authors

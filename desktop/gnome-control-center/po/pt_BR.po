@@ -518,7 +518,72 @@ msgstr "Nenhum (uma versão de desenvolvimento)"
 msgid "Update Channel"
 msgstr "Canal de atualização"
 
-#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:468
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
+msgid "Build Number"
+msgstr "Número da build"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "%s (testing build)"
+msgstr "%s (build testing)"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "%s (development build)"
+msgstr "%s (build de desenvolvimento)"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "The new testing build is ready"
+msgstr "A nova build testing está pronta"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "A new testing build is available"
+msgstr "Uma nova build testing está disponível"
+
+#: apps/update-notifier/src/main.rs
+msgid "Installing it moves this computer to the {channel} channel. Open Settings to install it."
+msgstr "Ao instalá-la, este computador passa para o canal {channel}. Abra as Configurações para instalá-la."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "XeeonOS %s · %s channel"
+msgstr "XeeonOS %s · Canal %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "Build number %s"
+msgstr "Número da build %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now %s"
+msgstr "instalada agora: %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now XeeonOS %s, %s"
+msgstr "instalada agora: XeeonOS %s, %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now XeeonOS %s"
+msgstr "instalada agora: XeeonOS %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "Installing it moves this computer to the %s channel. It installs while you use the computer and starts with the next restart."
+msgstr "Ao instalá-la, este computador passa para o canal %s. Ela é instalada enquanto você usa o computador e começa no próximo reinício."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "It installs while you use the computer and starts with the next restart, together with the system extensions turned on."
+msgstr "A atualização é instalada enquanto você usa o computador e começa no próximo reinício, junto com as extensões do sistema ativadas."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "You chose the %s channel, but its latest version is older than this build. You will move to it as soon as a newer one comes out."
+msgstr "Você escolheu o canal %s, mas a versão mais recente dele é anterior a esta build. Você passará para ele assim que sair uma mais nova."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:525
 msgid "System"
 msgstr "Sistema"
 

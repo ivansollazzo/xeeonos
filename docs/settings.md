@@ -195,6 +195,10 @@ pages <── xctl status --json, xctl extensions list --json  (no root)
   (`apps/update-notifier`, Rust). It stays while its notification is shown
   (so its buttons work and a newer state replaces it), then ends. What was
   notified last is kept in `~/.local/share/xeeonos/update-notified`.
+  Its buttons start no process of their own: Restart Now asks logind
+  (`Reboot`) and Open asks Settings (D-Bus activation, `launch-panel`),
+  because clicking also closes the notification, the notifier then ends,
+  and its service stopping would kill a child `systemctl reboot`.
 
 ## Languages
 

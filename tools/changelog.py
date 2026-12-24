@@ -57,10 +57,15 @@ def previous_tag(version, channel):
     tags = run("git", "ls-remote", "--tags", "--refs", "origin", "v*").split()
     tags = [t.rsplit("/", 1)[-1] for t in tags if t.startswith("refs/tags/")]
     if channel == "testing":
-        mine = [t for t in tags if re.fullmatch(r"v\d+\.\d+-testing\.\d+", t)]
+        mine = [t for t in tags if re.fullmatch(r"v\d+\.\d+-(testing\.\d+|\d+T\d+)", t)]
     else:
-        mine = [t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
+        mine = [t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+(-\d+S\d+)?", t)]
     mine = [t for t in mine if t != f"v{version}"]
+    # Once there are names with the build code (27.1-2T3, 26.12.8-0S1), the
+    # older names only count when there is nothing else: their numbers do not
+    # compare with the codes (27.1-testing.481 would look newer than 27.1-2T3).
+    coded = [t for t in mine if re.search(r"-\d+[TS]\d+$", t)]
+    mine = coded or mine
     return max(mine, key=version_key) if mine else None
 
 

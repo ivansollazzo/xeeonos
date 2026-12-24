@@ -167,6 +167,13 @@ jobs:
           branch=new-stable-$GITHUB_RUN_NUMBER
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push origin "$sha:refs/heads/$branch"
+          # The build code of this stable, reserved now on the frozen commit
+          # (tools/build-code.sh): lower than the testing builds made while
+          # the pull request is open. The cycle ends only when the stable is
+          # published (build.yml); a pull request that is closed or stays red
+          # leaves testing in its cycle, and this code is only a gap.
+          code=$(tools/build-code.sh --reserve-freeze "$sha")
+          echo "Build code of this stable: $code (the cycle ends when it is published)." >> "$GITHUB_STEP_SUMMARY"
           {
             echo "Testing as of $(git show -s --format=%cd --date=format:'%Y-%m-%d %H:%M' "$sha") (${sha:0:7}, Arch snapshot $snapshot) becomes the next stable version."
             if [[ -n $REASON ]]; then

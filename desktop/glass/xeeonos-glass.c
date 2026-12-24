@@ -166,9 +166,13 @@ has_sidebar (gpointer widget)
     if (!fn.get_mapped (widget))
         return FALSE;
     if (is_split_view (widget)) {
-        gboolean collapsed = TRUE;
+        gboolean collapsed = TRUE, shown = TRUE;
         g_object_get (widget, "collapsed", &collapsed, NULL);
-        if (!collapsed)
+        /* An overlay split view can hide its sidebar without collapsing
+         * (Image Viewer opens with its properties hidden): not a sidebar. */
+        if (G_TYPE_CHECK_INSTANCE_TYPE (widget, fn.overlay_type ()))
+            g_object_get (widget, "show-sidebar", &shown, NULL);
+        if (!collapsed && shown)
             return TRUE;
     }
     for (gpointer child = fn.first_child (widget); child; child = fn.next_sibling (child))
@@ -262,6 +266,10 @@ on_map (GSignalInvocationHint *hint, guint n, const GValue *values, gpointer dat
     if (!g_object_get_data (widget, CLASS)) {
         g_object_set_data (widget, CLASS, GINT_TO_POINTER (1));
         g_signal_connect (widget, "notify::collapsed", G_CALLBACK (on_view_changed), NULL);
+        /* An overlay split view also hides and shows its sidebar without
+         * collapsing (Image Viewer's properties). */
+        if (G_TYPE_CHECK_INSTANCE_TYPE (widget, fn.overlay_type ()))
+            g_signal_connect (widget, "notify::show-sidebar", G_CALLBACK (on_view_changed), NULL);
         g_signal_connect (widget, "unmap", G_CALLBACK (on_view_unmap), NULL);
     }
     queue_window (fn.get_root (widget));

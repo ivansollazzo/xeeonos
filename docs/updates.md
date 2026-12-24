@@ -27,7 +27,7 @@ whole image, as before, without the chunks.
 Every push to `testing`, and every stable release, publishes its update to the GitHub container
 registry as an OCI artifact, readable without login:
 
-    ghcr.io/xeeonos/core:<version>   e.g. 26.12-testing.7, 26.12.2
+    ghcr.io/xeeonos/core:<version>   e.g. 27.1-2T3, 27.1.1-1S25 (before the build codes: 26.12-testing.7, 26.12.7)
     ghcr.io/xeeonos/core:<channel>   testing, stable
 
 Pull requests never publish.
@@ -48,13 +48,86 @@ sudo xctl channel reset          # back to the channel of the running version
 
 `xctl update` downloads only the signed manifest first (a few hundred bytes)
 and checks its signature with the keys in `/usr/lib/xeeonos/update-keyring.gpg`.
-The manifest names the version (`xeeonos_<version>.efi`). If that version is
-not newer than the running one, or already failed to start on this computer,
-it stops there: nothing else is downloaded. Otherwise it downloads the files
-the manifest lists, checks their hashes, and only then runs
-`systemd-sysupdate`, which writes them into the free slot
-(`/usr/lib/sysupdate.d/`). Updates only move forward: a channel with an older
-version installs nothing. `--check` stops after the version check.
+The manifest names the version (`xeeonos_<version>.efi`) and its build code
+(`xeeonos_<version>.build-<code>`). If that build is not newer than the
+running one, or already failed to start on this computer, it stops there:
+nothing else is downloaded. Otherwise it downloads the files the manifest
+lists, checks their hashes, and only then runs `systemd-sysupdate`, which
+writes them into the free slot (`/usr/lib/sysupdate.d/`). `--check` stops
+after the version check.
+
+### Build codes and changing channel
+
+Every build has a **build code**, like macOS's: `2T15` = cycle 2, testing,
+build 15 of the cycle (`S` stable, `D` a build that is not published). It is
+written by `mkosi.postinst` into os-release (`XEEONOS_BUILD`, shown by `xctl
+status` and Settings > About) and by `tools/mkupdate.sh` into the signed
+manifest, so it is known before anything is downloaded. **An update is
+installed only if its build is newer than the running one, whatever the
+channel:** a higher cycle, or the same cycle and a higher count. The letter
+only tells the channel; the version names (27.1.1, 27.1-testing.3) are not
+compared.
+
+- **Cycles.** A cycle ends when a stable made from a testing commit
+  ("Create new stable") is really **published**: the publication marks the
+  frozen testing commit (`refs/xeeonos/cycles/<n>`). That stable and its
+  later fixes stay in cycle n; the next testing build starts n+1. The
+  stable's code is reserved at the freeze; while its pull request is open,
+  testing goes on in cycle n with higher counts, so a testing build never
+  moves to a stable older than itself. A stable that is skipped (its pull request red, closed or never
+  merged) marks nothing: testing stays in its cycle, and the count the
+  stable took is only a gap. A backport stable (nothing new from testing,
+  like 26.12.8) never ends a cycle: it stays in the cycle of the stable
+  before it (0 for the stables before the codes). Merges, Arch snapshots and
+  the month do not change it. `tools/test-build-code.sh` checks these cases.
+- **Counts.** One per cycle, shared by testing and stable, starting at 1. A
+  published build reserves its count when its build starts (job "Reserve the
+  build code": it creates `refs/xeeonos/builds/<cycle>/<count>`, and creating
+  a ref that exists fails), so no two builds get the same code. A failed or
+  repeated build leaves a gap, which does no harm. Pull requests take the
+  next count without reserving it.
+
+**Names people read.** Settings, notifications, `xctl` and os-release's
+`PRETTY_NAME` show `XeeonOS 27.1 (testing build)` for a testing build and
+`XeeonOS 27.1.1` for a stable one; the code is shown apart as the **build
+number** ("Numero build" in Italian). Where two testing builds of the same
+month meet, the build number tells them apart ("Build number 2T4 · installed
+now 2T3"), and notifications say "A new testing build is available". The
+rule is in `version::display` (xctl), `tools/display-name.sh` (PRETTY_NAME,
+release titles), `xe_version_display` (Settings), `displayVersion` (XeeonOS
+Shell) and the update notifier: change them together. The files
+`/var/lib/xeeonos/update-available` and `update-installed` hold the version
+on the first line and its build code on the second.
+
+| Build | Code |
+|---|---|
+| last testing of cycle 1 | 1T24 |
+| stable 27.1.1, frozen from it (pull request open) | 1S25 |
+| testing while that pull request is open | 1T26 |
+| stable 27.1.1 published: first testing after it | 2T1 |
+| (stable skipped instead: next testing) | (1T27) |
+| stable 27.1.2, only a fix | 1S28 |
+
+So after `sudo xctl channel set <channel>`, in both directions, XeeonOS moves
+to the other channel as soon as it has a build newer than the running one,
+and until then stays where it is and says so: from 1S25 to testing, 2T1 is
+installed; from 2T1 to stable, 1S28 is not (a fix of the previous cycle),
+the next stable of cycle 2 is.
+
+Builds made before the codes (26.12.7 and earlier) have none and count as
+older than any build with one; between two builds without one, the versions
+are compared, as before. The first stable with a code is the backport
+26.12.8 (`26.12.8-0S1`, cycle 0); 27.1.1 ends cycle 1.
+
+systemd-boot (and systemd-sysupdate) sort versions by name, so a new build
+whose name sorts lower than the running one would not start by itself:
+`xctl update` sets it as the preferred boot entry (`bootctl set-preferred`,
+UEFI variable `LoaderEntryPreferred`). systemd-boot starts it while it has
+attempts left (boot counting, [rollback.md](rollback.md)); if all 3 fail it
+skips it and starts the version left, as for any failed update. Once the new
+version has started correctly, `xctl boot-menu --sync` forgets the preference.
+Test channels (`tools/ci/channels.sh`) tries it on every change of these
+parts.
 
 ## Delta updates
 
@@ -111,8 +184,8 @@ in January):
 
 | Branch / channel | What | Versions |
 |---|---|---|
-| `testing` | What comes next: new features, new Arch snapshots; every merge is published | `26.12-testing.7` |
-| `stable` | Fixed versions; changes only through a pull request | `26.12.1`, `26.12.2`, `27.1.1` |
+| `testing` | What comes next: new features, new Arch snapshots; every merge is published | `27.1-2T3` |
+| `stable` | Fixed versions; changes only through a pull request | `26.12.8-0S1`, `27.1.1-1S25` (before the build codes: `26.12.7`) |
 
 **Everything enters stable through a pull request, and every merge is
 published.** There are two ways in:
@@ -176,7 +249,7 @@ with `SHA256SUMS` signed by the update signing key (`SHA256SUMS.gpg`):
 
 | Channel | Release | Kept |
 |---|---|---|
-| `testing` | pre-release `v26.12-testing.7`, never "Latest" | only the newest (older testing pre-releases and their tags are deleted) |
+| `testing` | pre-release `v27.1-2T3`, never "Latest" | only the newest (older testing pre-releases and their tags are deleted) |
 | `stable` | release `v26.12.2`, marked "Latest" | all |
 
 **Every release has a changelog**, against the previous version of the
@@ -198,8 +271,9 @@ GitHub takes files up to 2 GiB: a bigger network ISO would not be published
 **Extensions** fit exactly one version (`SYSEXT_LEVEL=<version>`, see
 [extensions.md](extensions.md)): every published version has its own.
 
-Updates only go forward: a channel whose newest version is older than the
-running one offers nothing until it passes it.
+Updates only go forward, by build code (see "Build codes and changing
+channel"): a channel whose newest build is older than the running one offers
+nothing until it has a newer one.
 
 ### Arch snapshots
 

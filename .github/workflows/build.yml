@@ -67,6 +67,11 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      # When a cycle of build codes ends (published stable, skipped stable,
+      # re-run, backport).
+      - name: Build codes (tools/test-build-code.sh)
+        working-directory: .
+        run: tools/test-build-code.sh
       # The apps (apps/, GTK 4 + libadwaita): Ubuntu 24.04 has the versions
       # they need (GTK 4.14, libadwaita 1.5).
       - name: The apps (format, lint, unit tests)
@@ -78,9 +83,45 @@ jobs:
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
 
+  # The build code of a build that is published (tools/build-code.sh): its
+  # count is reserved here, with a ref under refs/xeeonos/builds/, so that
+  # no two builds get the same code. Other builds (pull requests) take the
+  # next count without reserving it, in the build job (read-only token).
+  code:
+    name: Reserve the build code
+    if: (github.event_name == 'push' && github.ref_name == 'testing') || inputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      code: ${{ steps.code.outputs.code }}
+      # A stable with new testing commits: the frozen testing commit, which
+      # the publication marks as the end of the cycle (empty otherwise).
+      freeze: ${{ steps.code.outputs.freeze }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - id: code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$(tools/build-code.sh --reserve)
+          [[ -n $code ]] || { echo "no build code" >&2; exit 1; }
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Build code: $code" >> "$GITHUB_STEP_SUMMARY"
+          freeze=$(tools/build-code.sh --freeze)
+          echo "freeze=$freeze" >> "$GITHUB_OUTPUT"
+          [[ -z $freeze ]] || echo "Ends cycle ${code%%[A-Z]*} once published (testing commit ${freeze:0:7})." >> "$GITHUB_STEP_SUMMARY"
+
   build:
     name: Build system, next version and live image
-    needs: xctl
+    needs: [xctl, code]
+    # (code is skipped on pull requests.)
+    if: >-
+      !cancelled() && needs.xctl.result == 'success' &&
+      (needs.code.result == 'success' || needs.code.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -99,9 +140,24 @@ jobs:
       # (pull requests) the previous failed or cancelled run when the images
       # would be the same. image-key.txt records "<fingerprint> <version> <run>" for the
       # next run to compare.
-      # The next version (update-next) is only for the tests update and
-      # secureboot: on a pull request to testing that touches neither
+      # The next version (update-next) is only for the tests update,
+      # channels and secureboot: on a pull request to testing that touches none
       # (tools/ci/affects.txt) it is not built.
+      # The build code (tools/build-code.sh): reserved by the job code for a
+      # published build, the next free one otherwise. It is part of the
+      # version (tools/version.sh: 27.1-2T3, 27.1.1-1S25). The next version's
+      # code comes after it (never published: D).
+      - name: Build code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESERVED_CODE: ${{ needs.code.outputs.code }}
+        run: |
+          code=${RESERVED_CODE:-$(tools/build-code.sh)}
+          [[ $code =~ ^([0-9]+)[A-Z]([0-9]+)$ ]] || { echo "bad build code: '$code'" >&2; exit 1; }
+          echo "BUILD_CODE=$code" >> "$GITHUB_ENV"
+          echo "NEXT_BUILD_CODE=${BASH_REMATCH[1]}D$(( BASH_REMATCH[2] + 1 ))" >> "$GITHUB_ENV"
+          echo "Build code: $code" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build, or reuse the images of the last failed or cancelled run
         id: images
         env:
@@ -116,9 +172,10 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.pull_request.number }}/files?per_page=100" \
               --paginate --jq '.[].filename' > "$RUNNER_TEMP/changed.txt"
             if ! tools/ci/affected.sh update < "$RUNNER_TEMP/changed.txt" &&
+               ! tools/ci/affected.sh channels < "$RUNNER_TEMP/changed.txt" &&
                ! tools/ci/affected.sh secureboot < "$RUNNER_TEMP/changed.txt"; then
               next=no
-              echo "Next version not built: the tests update and secureboot are not touched." >> "$GITHUB_STEP_SUMMARY"
+              echo "Next version not built: the tests update, channels and secureboot are not touched." >> "$GITHUB_STEP_SUMMARY"
             fi
           fi
           echo "NEXT_NEEDED=$next" >> "$GITHUB_ENV"
@@ -188,7 +245,8 @@ jobs:
         if: env.REUSE != 'yes'
         run: |
           echo "VERSION=$(tools/version.sh)" >> "$GITHUB_ENV"
-          # The "next" version, built only to test updating to it.
+          # The "next" version, built only to test updating to it (its own
+          # build code is in its os-release and manifest: NEXT_BUILD_CODE).
           echo "NEXT=$(tools/version.sh).1" >> "$GITHUB_ENV"
 
       # UEFI Secure Boot (docs/secure-boot.md): pull requests are signed with
@@ -233,7 +291,7 @@ jobs:
         if: env.REUSE != 'yes'
         run: |
           mkdir -p out/disk-image
-          tools/retry.sh mkosi $SECUREBOOT --force --profile=gnome,audio --extra-tree=out/extensions:/usr/lib/xeeonos/extensions --image-version="$VERSION" build
+          tools/retry.sh mkosi $SECUREBOOT --force --profile=gnome,audio --extra-tree=out/extensions:/usr/lib/xeeonos/extensions --image-version="$VERSION" --environment="XEEONOS_BUILD=$BUILD_CODE" build
           ls -lhs mkosi.output/
           # Graphics drivers + firmware in the initrd, no nouveau, UKI size.
           python3 tools/check-uki.py "mkosi.output/xeeonos_$VERSION.efi"
@@ -244,7 +302,7 @@ jobs:
       - name: Build the next version (for the update test)
         if: env.REUSE != 'yes' && env.NEXT_NEEDED == 'yes'
         run: |
-          tools/retry.sh mkosi $SECUREBOOT --force --profile=gnome,audio --extra-tree=out/extensions:/usr/lib/xeeonos/extensions --image-version="$NEXT" build
+          tools/retry.sh mkosi $SECUREBOOT --force --profile=gnome,audio --extra-tree=out/extensions:/usr/lib/xeeonos/extensions --image-version="$NEXT" --environment="XEEONOS_BUILD=$NEXT_BUILD_CODE" build
           tools/mkupdate.sh mkosi.output "$NEXT" out/update-next
           rm -rf mkosi.output
 
@@ -302,6 +360,9 @@ jobs:
   test:
     name: Test ${{ matrix.test }}
     needs: build
+    # build needs the job code, skipped on pull requests: without this the
+    # default condition would skip the tests too.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -313,6 +374,7 @@ jobs:
       matrix:
         include:
           - {test: update, artifacts: '{disk-image,update-next}'}
+          - {test: channels, artifacts: '{update-system,update-next}'}
           - {test: setup, artifacts: disk-image}
           - {test: recovery, artifacts: disk-image}
           - {test: network, artifacts: disk-image}
@@ -417,7 +479,9 @@ jobs:
   stable-update:
     name: Test stable-update
     needs: build
-    if: github.base_ref == 'stable' || inputs.version != ''
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (github.base_ref == 'stable' || inputs.version != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -451,7 +515,7 @@ jobs:
   # through workflow_call), after every test passed.
   publish:
     name: Publish update to ghcr.io
-    needs: [test, stable-update]
+    needs: [code, test, stable-update]
     if: >-
       !cancelled() && (github.event_name == 'push' || inputs.version != '') &&
       needs.test.result == 'success' &&
@@ -467,6 +531,8 @@ jobs:
           fetch-depth: 0 # the changelog compares with the previous version
 
       - name: Compute version and release target
+        env:
+          BUILD_CODE: ${{ needs.code.outputs.code }}
         run: |
           echo "VERSION=$(tools/version.sh)" >> "$GITHUB_ENV"
           echo "CHANNEL=$(tools/version.sh --channel)" >> "$GITHUB_ENV"
@@ -586,7 +652,10 @@ jobs:
         if: env.CHANNEL != '' && env.SIGNING_KEY != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          BUILD_CODE: ${{ needs.code.outputs.code }}
         run: |
+          # The title people read: "XeeonOS 26.12.8, build 0S1".
+          title="XeeonOS $(tools/display-name.sh "$VERSION" "$BUILD_CODE")"
           cd out/iso
           iso=xeeonos-$VERSION-net.iso
           size=$(stat -c %s "$iso")
@@ -602,18 +671,33 @@ jobs:
             echo
             echo "## Download"
             echo
-            echo "XeeonOS $VERSION (channel $CHANNEL). Network ISO: it starts the live system and downloads XeeonOS while installing, so it needs the Internet. Check the download: \`gpgv --keyring <XeeonOS key> SHA256SUMS.gpg SHA256SUMS && sha256sum -c SHA256SUMS\`"
+            echo "$title (channel $CHANNEL, version $VERSION). Network ISO: it starts the live system and downloads XeeonOS while installing, so it needs the Internet. Check the download: \`gpgv --keyring <XeeonOS key> SHA256SUMS.gpg SHA256SUMS && sha256sum -c SHA256SUMS\`"
           } > "$RUNNER_TEMP/notes.md"
           flags=(--latest)
           [[ $CHANNEL == testing ]] && flags=(--prerelease --latest=false)
           gh release create "v$VERSION" "$iso" SHA256SUMS SHA256SUMS.gpg \
-            --target "$TARGET" --title "XeeonOS $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
+            --target "$TARGET" --title "$title" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
           if [[ $CHANNEL == testing ]]; then
             # Only the newest testing pre-release stays: older ones go, with their tags.
             gh release list --limit 100 --json tagName \
-              --jq ".[].tagName | select(test(\"-testing\\\\.[0-9]+$\") and . != \"v$VERSION\")" |
+              --jq ".[].tagName | select(test(\"-([0-9]+T[0-9]+|testing\\\\.[0-9]+)$\") and . != \"v$VERSION\")" |
               while read -r old; do
                 gh release delete "$old" --yes --cleanup-tag
               done
           fi
           echo "ISO on GitHub Releases: v$VERSION" >> "$GITHUB_STEP_SUMMARY"
+
+      # A stable with new testing commits, now published: its cycle of build
+      # codes ends (tools/build-code.sh), and the next testing build starts
+      # the next one. A skipped stable never gets here: testing stays in
+      # its cycle. Done again on a re-run, it changes nothing.
+      - name: End the cycle of build codes
+        if: needs.code.outputs.freeze != '' && env.CHANNEL == 'stable' && env.SIGNING_KEY != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_CODE: ${{ needs.code.outputs.code }}
+          FREEZE: ${{ needs.code.outputs.freeze }}
+        run: |
+          cycle=${BUILD_CODE%%[A-Z]*}
+          tools/build-code.sh --close-cycle "$cycle" "$FREEZE"
+          echo "Build codes: cycle $cycle ended on ${FREEZE:0:7}; testing goes on with cycle $((cycle + 1))." >> "$GITHUB_STEP_SUMMARY"

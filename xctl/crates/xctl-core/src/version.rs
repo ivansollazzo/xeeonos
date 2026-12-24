@@ -39,6 +39,89 @@ pub fn running() -> Option<String> {
         .remove("IMAGE_VERSION")
 }
 
+/// The build code of the running system (XEEONOS_BUILD in os-release), if
+/// it has one. See `BuildCode`.
+pub fn running_build() -> Option<String> {
+    read_os_release(crate::config::OS_RELEASE)
+        .ok()?
+        .remove("XEEONOS_BUILD")
+        .filter(|b| BuildCode::parse(b).is_some())
+}
+
+/// The build code of `version` in the list of files of a signed manifest:
+/// the build adds a small file `xeeonos_<version>.build-<code>`, so that the
+/// code is known before anything else is downloaded.
+pub fn build_in(names: &[String], version: &str) -> Option<String> {
+    let prefix = format!("xeeonos_{version}.build-");
+    names
+        .iter()
+        .filter_map(|n| n.strip_prefix(&prefix))
+        .find(|code| BuildCode::parse(code).is_some())
+        .map(str::to_string)
+}
+
+/// A build code, like macOS's: `2T15` = cycle 2, testing (T; S stable, D a
+/// build that is not published), build 15 of the cycle (tools/build-code.sh).
+///
+/// The cycle goes up by one on testing every time a testing commit is frozen
+/// to become the next stable ("Create new stable"); that stable and its
+/// later fixes stay in the old cycle. The count starts again at 1 in every
+/// cycle and is shared by testing and stable. Newer means: a higher cycle,
+/// or the same cycle and a higher count. The letter only tells the channel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct BuildCode {
+    pub cycle: u64,
+    pub count: u64,
+}
+
+impl BuildCode {
+    pub fn parse(code: &str) -> Option<BuildCode> {
+        let letter = code.find(|c: char| !c.is_ascii_digit())?;
+        let (cycle, rest) = code.split_at(letter);
+        let digits = rest.find(|c: char| c.is_ascii_digit())?;
+        let (letters, count) = rest.split_at(digits);
+        if cycle.is_empty() || !letters.chars().all(|c| c.is_ascii_uppercase()) {
+            return None;
+        }
+        if !is_number(count) {
+            return None;
+        }
+        Some(BuildCode {
+            cycle: cycle.parse().ok()?,
+            count: count.parse().ok()?,
+        })
+    }
+}
+
+/// Is the build `new` newer than the running `current`? By build code
+/// (`BuildCode`), not by version name: an update is installed only when its
+/// build is newer, whatever the channel. So after a change of channel
+/// (xctl channel set), nothing is installed until the chosen channel has a
+/// build newer than the running one, in both directions.
+///
+/// Builds made before the codes have none, and are older than any build with
+/// one: a running system without one takes any build with a code as newer,
+/// a system with one never installs a build without one (26.12.7, offered
+/// to a testing build with a code, would go back in time). Between two
+/// builds without one, by version, as before.
+pub fn compare_builds(
+    new: &str,
+    new_build: Option<&str>,
+    current: &str,
+    current_build: Option<&str>,
+) -> Ordering {
+    if new == current {
+        return Ordering::Equal;
+    }
+    let parse = |b: Option<&str>| b.and_then(BuildCode::parse);
+    match (parse(new_build), parse(current_build)) {
+        (Some(n), Some(c)) => n.cmp(&c).then_with(|| compare(new, current)),
+        (Some(_), None) => Ordering::Greater,
+        (None, Some(_)) => Ordering::Less,
+        (None, None) => compare(new, current),
+    }
+}
+
 /// The channels, which are also the branches and the tags on the registry:
 /// `testing` (what comes next: new features, new Arch snapshots) and
 /// `stable` (fixed versions, published by hand).
@@ -177,6 +260,79 @@ mod tests {
         ] {
             assert!(!is_valid_channel(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn build_order() {
+        use Ordering::*;
+        let b = |c: &str| BuildCode::parse(c).unwrap();
+        assert_eq!(
+            b("2T15"),
+            BuildCode {
+                cycle: 2,
+                count: 15
+            }
+        );
+        assert_eq!(
+            b("12S1"),
+            BuildCode {
+                cycle: 12,
+                count: 1
+            }
+        );
+        for bad in ["", "15", "T15", "2T", "2t15", "2T15x", "2-15"] {
+            assert_eq!(BuildCode::parse(bad), None, "{bad}");
+        }
+        // The letter does not count.
+        assert!(b("1S25") > b("1T24"));
+        assert!(b("2T1") > b("1S26"));
+        // From stable to testing: the testing build is newer, although its
+        // version sorts lower.
+        assert_eq!(
+            compare_builds("26.12-testing.481", Some("2T3"), "26.12.7", Some("1S26")),
+            Greater
+        );
+        // From testing to stable: a fix of the previous cycle, published
+        // later, is not newer.
+        assert_eq!(
+            compare_builds("27.1.2", Some("1S26"), "27.1-testing.515", Some("2T1")),
+            Less
+        );
+        // The stable made from the frozen commit is newer than the testing
+        // builds before it.
+        assert_eq!(
+            compare_builds("27.1.1", Some("1S25"), "26.12-testing.500", Some("1T24")),
+            Greater
+        );
+        assert_eq!(
+            compare_builds("26.12.7", Some("1S1"), "26.12.7", Some("1S1")),
+            Equal
+        );
+        // Running a build without a code (made before them).
+        assert_eq!(
+            compare_builds("26.12-testing.481", Some("1T5"), "26.12.7", None),
+            Greater
+        );
+        // Offered a build without a code: older, whatever its version.
+        assert_eq!(
+            compare_builds("26.12.7", None, "26.12-testing.481", Some("1T5")),
+            Less
+        );
+        assert_eq!(
+            compare_builds("26.12-testing.3", None, "26.12.7", None),
+            Less
+        );
+
+        let names: Vec<String> = [
+            "xeeonos_26.12.7.efi",
+            "xeeonos_26.12.7.build-1S26",
+            "SHA256SUMS",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(build_in(&names, "26.12.7").as_deref(), Some("1S26"));
+        assert_eq!(build_in(&names, "26.12.8"), None);
     }
 
     #[test]

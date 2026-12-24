@@ -78,9 +78,39 @@ jobs:
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
 
+  # The build code of a build that is published (tools/build-code.sh): its
+  # count is reserved here, with a ref under refs/xeeonos/builds/, so that
+  # no two builds get the same code. Other builds (pull requests) take the
+  # next count without reserving it, in the build job (read-only token).
+  code:
+    name: Reserve the build code
+    if: (github.event_name == 'push' && github.ref_name == 'testing') || inputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      code: ${{ steps.code.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - id: code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$(tools/build-code.sh --reserve)
+          [[ -n $code ]] || { echo "no build code" >&2; exit 1; }
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Build code: $code" >> "$GITHUB_STEP_SUMMARY"
+
   build:
     name: Build system, next version and live image
-    needs: xctl
+    needs: [xctl, code]
+    # (code is skipped on pull requests.)
+    if: >-
+      !cancelled() && needs.xctl.result == 'success' &&
+      (needs.code.result == 'success' || needs.code.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -99,8 +129,8 @@ jobs:
       # (pull requests) the previous failed or cancelled run when the images
       # would be the same. image-key.txt records "<fingerprint> <version> <run>" for the
       # next run to compare.
-      # The next version (update-next) is only for the tests update and
-      # secureboot: on a pull request to testing that touches neither
+      # The next version (update-next) is only for the tests update,
+      # channels and secureboot: on a pull request to testing that touches none
       # (tools/ci/affects.txt) it is not built.
       - name: Build, or reuse the images of the last failed or cancelled run
         id: images
@@ -116,9 +146,10 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.pull_request.number }}/files?per_page=100" \
               --paginate --jq '.[].filename' > "$RUNNER_TEMP/changed.txt"
             if ! tools/ci/affected.sh update < "$RUNNER_TEMP/changed.txt" &&
+               ! tools/ci/affected.sh channels < "$RUNNER_TEMP/changed.txt" &&
                ! tools/ci/affected.sh secureboot < "$RUNNER_TEMP/changed.txt"; then
               next=no
-              echo "Next version not built: the tests update and secureboot are not touched." >> "$GITHUB_STEP_SUMMARY"
+              echo "Next version not built: the tests update, channels and secureboot are not touched." >> "$GITHUB_STEP_SUMMARY"
             fi
           fi
           echo "NEXT_NEEDED=$next" >> "$GITHUB_ENV"
@@ -186,10 +217,21 @@ jobs:
 
       - name: Compute version
         if: env.REUSE != 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESERVED_CODE: ${{ needs.code.outputs.code }}
         run: |
           echo "VERSION=$(tools/version.sh)" >> "$GITHUB_ENV"
           # The "next" version, built only to test updating to it.
           echo "NEXT=$(tools/version.sh).1" >> "$GITHUB_ENV"
+          # The build codes (tools/build-code.sh): reserved by the job code
+          # for a published build, the next free one otherwise. The next
+          # version's comes after it (never published: D).
+          code=${RESERVED_CODE:-$(tools/build-code.sh)}
+          [[ $code =~ ^([0-9]+)[A-Z]([0-9]+)$ ]] || { echo "bad build code: '$code'" >&2; exit 1; }
+          echo "BUILD_CODE=$code" >> "$GITHUB_ENV"
+          echo "NEXT_BUILD_CODE=${BASH_REMATCH[1]}D$(( BASH_REMATCH[2] + 1 ))" >> "$GITHUB_ENV"
+          echo "Build code: $code" >> "$GITHUB_STEP_SUMMARY"
 
       # UEFI Secure Boot (docs/secure-boot.md): pull requests are signed with
       # a throwaway key made for this run; channel builds with the XeeonOS
@@ -233,7 +275,7 @@ jobs:
         if: env.REUSE != 'yes'
         run: |
           mkdir -p out/disk-image
-          tools/retry.sh mkosi $SECUREBOOT --force --profile=gnome,audio --extra-tree=out/extensions:/usr/lib/xeeonos/extensions --image-version="$VERSION" build
+          tools/retry.sh mkosi $SECUREBOOT --force --profile=gnome,audio --extra-tree=out/extensions:/usr/lib/xeeonos/extensions --image-version="$VERSION" --environment="XEEONOS_BUILD=$BUILD_CODE" build
           ls -lhs mkosi.output/
           # Graphics drivers + firmware in the initrd, no nouveau, UKI size.
           python3 tools/check-uki.py "mkosi.output/xeeonos_$VERSION.efi"
@@ -244,7 +286,7 @@ jobs:
       - name: Build the next version (for the update test)
         if: env.REUSE != 'yes' && env.NEXT_NEEDED == 'yes'
         run: |
-          tools/retry.sh mkosi $SECUREBOOT --force --profile=gnome,audio --extra-tree=out/extensions:/usr/lib/xeeonos/extensions --image-version="$NEXT" build
+          tools/retry.sh mkosi $SECUREBOOT --force --profile=gnome,audio --extra-tree=out/extensions:/usr/lib/xeeonos/extensions --image-version="$NEXT" --environment="XEEONOS_BUILD=$NEXT_BUILD_CODE" build
           tools/mkupdate.sh mkosi.output "$NEXT" out/update-next
           rm -rf mkosi.output
 
@@ -313,6 +355,7 @@ jobs:
       matrix:
         include:
           - {test: update, artifacts: '{disk-image,update-next}'}
+          - {test: channels, artifacts: '{update-system,update-next}'}
           - {test: setup, artifacts: disk-image}
           - {test: recovery, artifacts: disk-image}
           - {test: network, artifacts: disk-image}

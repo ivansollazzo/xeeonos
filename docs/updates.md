@@ -48,13 +48,63 @@ sudo xctl channel reset          # back to the channel of the running version
 
 `xctl update` downloads only the signed manifest first (a few hundred bytes)
 and checks its signature with the keys in `/usr/lib/xeeonos/update-keyring.gpg`.
-The manifest names the version (`xeeonos_<version>.efi`). If that version is
-not newer than the running one, or already failed to start on this computer,
-it stops there: nothing else is downloaded. Otherwise it downloads the files
-the manifest lists, checks their hashes, and only then runs
-`systemd-sysupdate`, which writes them into the free slot
-(`/usr/lib/sysupdate.d/`). Updates only move forward: a channel with an older
-version installs nothing. `--check` stops after the version check.
+The manifest names the version (`xeeonos_<version>.efi`) and its build code
+(`xeeonos_<version>.build-<code>`). If that build is not newer than the
+running one, or already failed to start on this computer, it stops there:
+nothing else is downloaded. Otherwise it downloads the files the manifest
+lists, checks their hashes, and only then runs `systemd-sysupdate`, which
+writes them into the free slot (`/usr/lib/sysupdate.d/`). `--check` stops
+after the version check.
+
+### Build codes and changing channel
+
+Every build has a **build code**, like macOS's: `2T15` = cycle 2, testing,
+build 15 of the cycle (`S` stable, `D` a build that is not published). It is
+written by `mkosi.postinst` into os-release (`XEEONOS_BUILD`, shown by `xctl
+status` and Settings > About) and by `tools/mkupdate.sh` into the signed
+manifest, so it is known before anything is downloaded. **An update is
+installed only if its build is newer than the running one, whatever the
+channel:** a higher cycle, or the same cycle and a higher count. The letter
+only tells the channel; the version names (27.1.1, 27.1-testing.3) are not
+compared.
+
+- **Cycles.** "Create new stable" freezes a testing commit to become the next
+  stable and marks it as the end of a cycle (`refs/xeeonos/cycles/<n>`):
+  that stable and its later fixes stay in cycle n, testing goes on with n+1
+  at once. Merges, Arch snapshots, backports and the month do not change it.
+- **Counts.** One per cycle, shared by testing and stable, starting at 1. A
+  published build reserves its count when its build starts (job "Reserve the
+  build code": it creates `refs/xeeonos/builds/<cycle>/<count>`, and creating
+  a ref that exists fails), so no two builds get the same code. A failed or
+  repeated build leaves a gap, which does no harm. Pull requests take the
+  next count without reserving it.
+
+| Build | Code |
+|---|---|
+| last testing of cycle 1 | 1T24 |
+| stable 27.1.1, made from it | 1S25 |
+| first testing after the freeze | 2T1 |
+| stable 27.1.2, only a fix | 1S26 |
+
+So after `sudo xctl channel set <channel>`, in both directions, XeeonOS moves
+to the other channel as soon as it has a build newer than the running one,
+and until then stays where it is and says so: from 1S25 to testing, 2T1 is
+installed; from 2T1 to stable, 1S26 is not (a fix of the previous cycle),
+the next stable of cycle 2 is.
+
+Builds made before the codes (26.12.7 and earlier) have none and count as
+older than any build with one; between two builds without one, the versions
+are compared, as before. The first stable with a code is 27.1.1.
+
+systemd-boot (and systemd-sysupdate) sort versions by name, so a new build
+whose name sorts lower than the running one would not start by itself:
+`xctl update` sets it as the preferred boot entry (`bootctl set-preferred`,
+UEFI variable `LoaderEntryPreferred`). systemd-boot starts it while it has
+attempts left (boot counting, [rollback.md](rollback.md)); if all 3 fail it
+skips it and starts the version left, as for any failed update. Once the new
+version has started correctly, `xctl boot-menu --sync` forgets the preference.
+Test channels (`tools/ci/channels.sh`) tries it on every change of these
+parts.
 
 ## Delta updates
 
@@ -198,8 +248,9 @@ GitHub takes files up to 2 GiB: a bigger network ISO would not be published
 **Extensions** fit exactly one version (`SYSEXT_LEVEL=<version>`, see
 [extensions.md](extensions.md)): every published version has its own.
 
-Updates only go forward: a channel whose newest version is older than the
-running one offers nothing until it passes it.
+Updates only go forward, by build code (see "Build codes and changing
+channel"): a channel whose newest build is older than the running one offers
+nothing until it has a newer one.
 
 ### Arch snapshots
 

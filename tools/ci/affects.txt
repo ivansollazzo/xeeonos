@@ -13,7 +13,7 @@
 * mkosi.conf mkosi.initrd.conf mkosi.version mkosi.conf.d/base/
 * mkosi.conf.d/system/ mkosi.conf.d/drivers/ mkosi.conf.d/xctl/ mkosi.profiles/gnome/ mkosi.profiles/audio/ desktop/
 * secureboot/ .github/workflows/build.yml .github/actions/ tools/boot-test.sh tools/ci/common.sh
-* tools/ci/affects.txt tools/ci/affected.sh tools/image-key.sh tools/version.sh
+* tools/ci/affects.txt tools/ci/affected.sh tools/image-key.sh tools/version.sh tools/build-code.sh
 * xctl/Cargo.toml xctl/Cargo.lock xctl/crates/xctl-core/Cargo.toml xctl/crates/xctl-core/src/lib.rs xctl/crates/xctl-extensions/Cargo.toml xctl/crates/xctl-extensions/src/lib.rs xctl/crates/xctl-fetch/Cargo.toml xctl/crates/xctl-fetch/src/lib.rs xctl/crates/xctl-system/Cargo.toml xctl/crates/xctl-system/src/lib.rs xctl/crates/xctl-update/Cargo.toml xctl/crates/xctl-update/src/lib.rs xctl/crates/xctl/Cargo.toml xctl/crates/xctl-core/src/config.rs xctl/crates/xctl/src/main.rs xctl/crates/xctl-core/src/util.rs xctl/crates/xctl-core/src/ui.rs
 * branding/plymouth/
 * xctl/crates/xctl-core/src/i18n.rs xctl/po/ tools/po-extract.py
@@ -21,6 +21,7 @@
 
 update tools/ci/update.sh tools/ci/http-server.py tools/boot-test.sh xctl/crates/xctl-update/src/delta.rs xctl/crates/xctl-delta/ xctl/crates/mkdelta/ mkosi.conf.d/system/mkosi.extra/usr/lib/sysupdate.d/ xctl/crates/xctl-fetch/src/progress.rs tools/mkupdate.sh xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-fetch/src/oci.rs xctl/crates/xctl-fetch/src/manifest.rs
 update xctl/crates/xctl-core/src/version.rs xctl/crates/xctl-update/src/channel.rs xctl/crates/xctl-core/src/snapshots.rs xctl/crates/xctl-extensions/src/
+channels tools/ci/channels.sh tools/ext/mkdisk.sh tools/mkupdate.sh xctl/crates/xctl-update/src/update.rs xctl/crates/xctl-update/src/channel.rs xctl/crates/xctl-core/src/version.rs xctl/crates/xctl-core/src/boot.rs xctl/crates/xctl-system/src/bootmenu.rs xctl/crates/xctl-fetch/ mkosi.conf.d/system/mkosi.extra/usr/lib/sysupdate.d/
 setup tools/ci/setup.sh xctl/crates/xctl-system/src/setup.rs xctl/crates/xctl-system/src/network.rs
 recovery tools/ci/recovery.sh xctl/crates/xctl-system/src/recovery.rs xctl/crates/xctl-system/src/install.rs xctl/crates/xctl-core/src/snapshots.rs
 network tools/ci/network.sh xctl/crates/xctl-system/src/network.rs xctl/crates/xctl-system/src/firewall.rs

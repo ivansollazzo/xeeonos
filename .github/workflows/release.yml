@@ -167,6 +167,10 @@ jobs:
           branch=new-stable-$GITHUB_RUN_NUMBER
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push origin "$sha:refs/heads/$branch"
+          # A new cycle of build codes (tools/build-code.sh): testing builds
+          # from now on are newer than this stable and its later fixes.
+          cycle=$(tools/build-code.sh --new-cycle "$sha")
+          echo "Build codes: cycle $cycle marked on ${sha:0:7}; testing goes on with cycle $((cycle + 1))." >> "$GITHUB_STEP_SUMMARY"
           {
             echo "Testing as of $(git show -s --format=%cd --date=format:'%Y-%m-%d %H:%M' "$sha") (${sha:0:7}, Arch snapshot $snapshot) becomes the next stable version."
             if [[ -n $REASON ]]; then

@@ -1788,12 +1788,12 @@ msgid "Browsers"
 msgstr "Navigateurs"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
-msgid "_App Connections"
-msgstr "_Connexion aux applications"
+msgid "_Flatpak App Connections"
+msgstr "_Connexion entre applications Flatpak"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
-msgid "Compatible browsers can talk to installed apps, for example password managers."
-msgstr "Les navigateurs compatibles peuvent communiquer avec les applications installées, par exemple les gestionnaires de mots de passe."
+msgid "Compatible Flatpak browsers can talk to installed Flatpak apps, for example password managers."
+msgstr "Les navigateurs Flatpak compatibles peuvent communiquer avec les applications Flatpak installées, par exemple les gestionnaires de mots de passe."
 
 #~ msgid "XeeonOS"
 #~ msgstr "XeeonOS"

@@ -278,10 +278,10 @@ add_browser_connectors (AdwPreferencesPage *prefs)
     group = ADW_PREFERENCES_GROUP (adw_preferences_group_new ());
     adw_preferences_group_set_title (group, XE_("Browsers"));
     row = adw_switch_row_new ();
-    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), XE_("_App Connections"));
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), XE_("_Flatpak App Connections"));
     adw_preferences_row_set_use_underline (ADW_PREFERENCES_ROW (row), TRUE);
     adw_action_row_set_subtitle (ADW_ACTION_ROW (row),
-                                 XE_("Compatible browsers can talk to installed apps, for example password managers."));
+                                 XE_("Compatible Flatpak browsers can talk to installed Flatpak apps, for example password managers."));
     adw_switch_row_set_active (ADW_SWITCH_ROW (row), connectors_on (apps));
     g_signal_connect (row, "notify::active", G_CALLBACK (connectors_toggled), NULL);
     adw_preferences_group_add (group, row);

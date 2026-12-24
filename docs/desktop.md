@@ -60,7 +60,17 @@ the defaults are in `zz-xeeonos.gschema.override`.
   Flatpak applications see the same folder (global override
   `filesystems=xdg-config/gtk-4.0:ro` in `/var/lib/flatpak/overrides/global`,
   written once), so native and Flatpak applications look the same.
-  Applications with GTK 3 or Qt keep their own look.
+  Applications with Qt keep their own look.
+- **GTK 3 applications**: the theme `XeeonOS-<accent>[-dark]`
+  (`desktop/gtk3`), which is
+  [adw-gtk3](https://github.com/lassekongo83/adw-gtk3) (libadwaita's style
+  for GTK 3, LGPL-2.1) in the same colours. GTK 3 follows neither the accent
+  colour nor dark mode, only the theme's name (GSettings `gtk-theme`):
+  XeeonOS Shell sets it when they change, and running applications change
+  at once. A theme of another name, set by the user, stays. Flatpak
+  applications get it from the global override (a copy in
+  `/var/lib/xeeonos/gtk3`, made by `xeeonos-flatpak-glass.service`). More in
+  `desktop/gtk3/README.md`, with the credits.
 - **Terminal**: Ptyxis with the XeeonOS palette (`xeeonos.palette`, copied
   to `~/.local/share/org.gnome.Ptyxis/palettes`, default of new profiles).
 - **GNOME Shell extensions** (system ones, in
@@ -123,7 +133,7 @@ the defaults are in `zz-xeeonos.gschema.override`.
       an St background picture that the GPU stretches, the veil a plain
       colour over it, so the CPU draws nothing.
     - the **sidebars of windows as glass**, only in apps designed for GNOME
-      (GTK 4 + libadwaita, native or Flatpak) and only while the window
+      (GTK 4 + libadwaita, or GTK 3, below; native or Flatpak) and only while the window
       shows a sidebar: the sidebar is its own colour at 85% over the
       blurred wallpaper (the same 64-pixel copy, stretched behind the
       window, clipped to its rounded corners by a small shader, square
@@ -150,6 +160,17 @@ the defaults are in `zz-xeeonos.gschema.override`.
       another size, wider by the difference: a sidebar never grows more
       than its window); `none` there while no window of the app shows its
       sidebar, and nothing is drawn behind them.
+      **GTK 3 applications** get the same glass from the same module, only
+      with the XeeonOS theme (`desktop/gtk3`). GTK 3 has no split view, so
+      a sidebar is what the application marks as one: a widget with the
+      style class `sidebar` on the left or right edge, at least half as
+      tall as the window and at most 60% as wide (the file chooser, stack
+      sidebars), or the first pane of an unfolded libhandy leaflet (Disks).
+      There the window paints the 85% veil itself, and its opaque colour
+      everywhere but the sidebar; `gtk3/glass.css` makes the sidebar clear.
+      The glass begins below a separate title bar. Not seen by the module:
+      sidebars that an application paints by itself (GIMP, Inkscape), and
+      programs without a `GApplication` id. They stay opaque.
 
     Every part can be turned off in Settings > Appearance > Glass Effect
     (GSettings `io.github.xeeonos.desktop`: `glass`, `glass-top-bar`,
@@ -278,7 +299,8 @@ module next to it. Recovery and the installer stay text-based.
 the login screen and the keyboard layout, then an automatic login into
 GNOME with that keyboard as input source and with sound, and checks that
 the five extensions are active (and the desktop icons program runs,
-without WebKit, and stops and starts with `show-icons`), the wallpaper, accent and dock defaults are
+without WebKit, and stops and starts with `show-icons`), the theme of GTK 3
+applications follows the accent colour and dark mode, the wallpaper, accent and dock defaults are
 set and the colour files are in the user's home (screenshots of the login
 screen and of the desktop are in the job log). The virtual
 machine has no GPU: GNOME Shell draws with Mesa's software renderer.

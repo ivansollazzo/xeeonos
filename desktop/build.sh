@@ -11,6 +11,8 @@
 #   - the app grid icon of the dock (icons/);
 #   - the login screen (gdm/): the shell theme of GNOME with the XeeonOS
 #     background added;
+#   - the theme of GTK 3 applications (gtk3/): adw-gtk3 in the XeeonOS
+#     colours;
 #   - the glass module (glass/): marks the windows of libadwaita
 #     applications that show a sidebar (docs/desktop.md, "Glass").
 # AppIndicator comes from Arch (gnome-shell-extension-appindicator).
@@ -54,6 +56,9 @@ fetch "$here/live-icons/upstream.conf" "$work/live-icons"
 # view-app-grid-<session mode>-symbolic first).
 install -Dm0644 "$here/icons/view-app-grid-user-symbolic.svg" \
     "$root/usr/share/icons/hicolor/scalable/actions/view-app-grid-user-symbolic.svg"
+
+# The theme of GTK 3 applications.
+"$here/gtk3/install.sh" "$root"
 
 # Glass: a GIO module (GIO_EXTRA_MODULES, environment.d and the Flatpak
 # override). It links only GLib, so the same file works in every Flatpak

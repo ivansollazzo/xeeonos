@@ -1,0 +1,29 @@
+/* Glass (docs/desktop.md): in a window whose sidebar the glass module
+ * (desktop/glass) found, the window itself paints the sidebar's colour at
+ * 85% (the module sets that, it knows where the sidebar is) over the
+ * blurred wallpaper that XeeonOS Shell draws behind the window, as in
+ * libadwaita applications (gtk-4.0/xeeonos.css). So the sidebar, what is
+ * in it and what holds it paint no background; selected rows keep theirs. */
+.xeeonos-glass .xeeonos-glass-parent,
+.xeeonos-glass .xeeonos-glass-parent:backdrop,
+.xeeonos-glass .xeeonos-glass-sidebar,
+.xeeonos-glass .xeeonos-glass-sidebar:backdrop,
+.xeeonos-glass .xeeonos-glass-sidebar .sidebar,
+.xeeonos-glass .xeeonos-glass-sidebar .sidebar:backdrop,
+.xeeonos-glass .xeeonos-glass-sidebar scrolledwindow,
+.xeeonos-glass .xeeonos-glass-sidebar viewport,
+.xeeonos-glass .xeeonos-glass-sidebar list,
+.xeeonos-glass .xeeonos-glass-sidebar list:backdrop,
+.xeeonos-glass .xeeonos-glass-sidebar treeview.view:not(:selected),
+.xeeonos-glass .xeeonos-glass-sidebar treeview.view:backdrop:not(:selected) {
+  background-color: transparent;
+}
+
+/* A sidebar as tall as the window has its own piece of the title bar
+ * (libhandy). */
+.xeeonos-glass .xeeonos-glass-sidebar headerbar,
+.xeeonos-glass .xeeonos-glass-sidebar headerbar:backdrop {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}

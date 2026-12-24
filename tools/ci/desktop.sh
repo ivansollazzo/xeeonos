@@ -418,6 +418,42 @@ sleep 15
 test "$(behind)" -gt "$before" && echo GLASS-REOPEN-glass
 pkill -u test -x gnome-control-c || true
 sleep 5
+# GTK 3 applications (desktop/gtk3): the theme follows the accent colour and
+# dark mode, GTK 3 finds it and its colours, a theme of the user's stays;
+# Disks (GTK 3) in both modes, for the eye.
+gtk3() { # <name>: the theme's name, and its colours as GTK 3 sees them
+    as_test gsettings get org.gnome.desktop.interface gtk-theme | sed "s,^,GTK3-$1-,"
+    runuser -u test -- env $session_vars gjs -c 'imports.gi.versions.Gtk = "3.0";
+        const Gtk = imports.gi.Gtk;
+        Gtk.init(null);
+        const style = new Gtk.Window().get_style_context();
+        print(["window_bg_color", "accent_bg_color"].map(n => style.lookup_color(n)[1].to_string()).join(" "));' \
+        2>/tmp/gtk3.log | sed "s,^,GTK3-$1-colours ,"
+    sed "s,^,GTK3-LOG-," /tmp/gtk3.log | tail -5
+}
+gtk3 light
+runuser -u test -- env $session_vars gnome-disks >/tmp/disks.log 2>&1 &
+sleep 15
+echo SHOW-GTK3-light
+sleep 25
+as_test gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+as_test gsettings set org.gnome.desktop.interface accent-color teal
+sleep 5
+gtk3 dark
+echo SHOW-GTK3-dark
+sleep 25
+pkill -u test -x gnome-disks || true
+as_test gsettings set org.gnome.desktop.interface gtk-theme Adwaita
+as_test gsettings reset org.gnome.desktop.interface color-scheme
+sleep 3
+as_test gsettings get org.gnome.desktop.interface gtk-theme | sed s,^,GTK3-user-,
+as_test gsettings reset org.gnome.desktop.interface gtk-theme
+as_test gsettings reset org.gnome.desktop.interface accent-color
+sleep 3
+if test -x /usr/bin/flatpak; then
+    flatpak override --system --show | grep -E '^GTK_DATA_PREFIX=' | sed s,^,GTK3-FLATPAK-,
+    test -s /var/lib/xeeonos/gtk3/share/themes/XeeonOS-slate-dark/gtk-3.0/gtk.css && echo GTK3-FLATPAK-copied
+fi
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|glass on|window glass|icon labels)' \
     | uniq | sed s,^,LOOK-,
@@ -651,6 +687,10 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-nodock" out/screen-settings-nodock.ppm \
     --wait "SHOW-SETTINGS-glass" 12 \
     --shot "SHOW-SETTINGS-glass" out/screen-settings-glass.ppm \
+    --wait "SHOW-GTK3-light" 12 \
+    --shot "SHOW-GTK3-light" out/screen-gtk3-light.ppm \
+    --wait "SHOW-GTK3-dark" 12 \
+    --shot "SHOW-GTK3-dark" out/screen-gtk3-dark.ppm \
     --credential desktop-test=out/desktop-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \
@@ -672,6 +712,13 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "GLASS-HC-on-Sidebars=false" \
     --expect "GLASS-HC-off-Sidebars=true" \
     --expect "GLASS-REOPEN-glass" \
+    --expect "GTK3-light-'XeeonOS-slate'" \
+    --expect "GTK3-light-colours rgb\(250,250,250\) rgb\(111,131,150\)" \
+    --expect "GTK3-dark-'XeeonOS-teal-dark'" \
+    --expect "GTK3-dark-colours rgb\(30,30,33\) rgb\(33,144,164\)" \
+    --expect "GTK3-user-'Adwaita'" \
+    --expect "GTK3-FLATPAK-GTK_DATA_PREFIX=/var/lib/xeeonos/gtk3" \
+    --expect "GTK3-FLATPAK-copied" \
     --expect "WSPOPUP-default-false" \
     --expect "NMP-chromium-.*Could not find native messaging host" \
     --expect "NMP-mozilla-.*org.xeeonos.ci.*/bin/cat" \
@@ -681,6 +728,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "LOOK-XeeonOS Shell: glass on: none" \
     --expect "LOOK-XeeonOS Shell: window glass behind org.gnome.Settings" \
     --expect "LOOK-XeeonOS Shell: window glass under the sidebar of org.gnome.Settings" \
+    --expect "LOOK-XeeonOS Shell: window glass under the sidebar of org.gnome.DiskUtility" \
     --expect "APP-gnome-software-starts" \
     --expect "APP-simple-scan-starts" \
     --expect "APP-gnome-control-center-starts" \
@@ -770,7 +818,7 @@ for shot in greeter desktop window qs-window cal-window qs-window125 cal-window1
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
     glasswin-100 glasswin-125 glasswin-150 \
     settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-multitasking \
-    settings-privacy settings-nodock settings-glass; do
+    settings-privacy settings-nodock settings-glass gtk3-light gtk3-dark; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi

@@ -5,8 +5,10 @@
 # module, and `flatpak override` only adds what is missing, so an
 # administrator's own global overrides stay. /app/lib/gio/modules stays in
 # the path for applications that bring modules of their own.
+# The same for the GTK 3 theme (desktop/gtk3): GTK 3 also looks for themes
+# in $GTK_DATA_PREFIX/share/themes, after the places of the sandbox.
 [Unit]
-Description=Glass effect for Flatpak applications
+Description=Glass effect and GTK 3 theme for Flatpak applications
 Documentation=https://github.com/xeeonos/core/blob/testing/docs/desktop.md
 ConditionPathExists=/usr/bin/flatpak
 After=systemd-tmpfiles-setup.service systemd-sysext.service
@@ -15,11 +17,16 @@ After=systemd-tmpfiles-setup.service systemd-sysext.service
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/bin/install -D -m 0644 /usr/lib/xeeonos/gio-modules/libxeeonos-glass.so /var/lib/xeeonos/gio-modules/libxeeonos-glass.so
+ExecStart=/usr/bin/mkdir -p /var/lib/xeeonos/gtk3/share/themes
+ExecStart=/bin/sh -c 'cp -r --remove-destination /usr/share/themes/XeeonOS* /var/lib/xeeonos/gtk3/share/themes/'
 ExecStart=/usr/bin/flatpak override --system \
     --env=GIO_EXTRA_MODULES=/var/lib/xeeonos/gio-modules:/app/lib/gio/modules \
     --filesystem=/var/lib/xeeonos/gio-modules:ro \
+    --env=GTK_DATA_PREFIX=/var/lib/xeeonos/gtk3 \
+    --filesystem=/var/lib/xeeonos/gtk3:ro \
     --filesystem=xdg-config/xeeonos/glass:ro \
-    --filesystem=xdg-config/xeeonos/glass/seen:create
+    --filesystem=xdg-config/xeeonos/glass/seen:create \
+    --filesystem=xdg-config/xeeonos/glass/sidebar:create
 
 [Install]
 WantedBy=multi-user.target

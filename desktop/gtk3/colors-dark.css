@@ -1,0 +1,18 @@
+/* XeeonOS colours for GTK 3 applications in dark mode: see
+ * colors-light.css. */
+@define-color window_bg_color #1e1e21;
+@define-color window_fg_color #fafafa;
+@define-color view_bg_color #18181b;
+@define-color view_fg_color #fafafa;
+@define-color headerbar_bg_color #27272a;
+@define-color headerbar_fg_color #fafafa;
+@define-color headerbar_backdrop_color #1e1e21;
+@define-color sidebar_bg_color #232326;
+@define-color sidebar_fg_color #fafafa;
+@define-color sidebar_backdrop_color #1e1e21;
+@define-color card_bg_color rgba(255, 255, 255, 0.06);
+@define-color card_fg_color #fafafa;
+@define-color dialog_bg_color #27272a;
+@define-color dialog_fg_color #fafafa;
+@define-color popover_bg_color #27272a;
+@define-color popover_fg_color #fafafa;

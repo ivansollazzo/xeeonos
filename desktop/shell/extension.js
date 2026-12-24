@@ -5,7 +5,8 @@
 //   and veiled, both fading out downwards; light veil and dark text over a
 //   light wallpaper, dark veil and white text otherwise (one threshold on
 //   the brightness of the strip under the bar); GNOME's black bar as soon
-//   as a window touches it;
+//   as a window touches it; while workspaces slide, the black part slides
+//   with the workspaces whose bar is black, following the touchpad;
 // - the dock as dark glass: the wallpaper blurred behind it under the
 //   bar's dark veil, always (also over a light wallpaper), a soft shadow.
 // - the menus (quick settings, calendar, every popup menu) as dark glass:
@@ -379,6 +380,14 @@ class SmallWallpaper {
 // linear luminance of the (blurred) wallpaper under the bar. Above LIGHT:
 // light veil and dark text and icons; below: dark veil and white.
 const LIGHT = 0.5;
+// The linear luminance of a Cogl.Color (0-255 channels), as the rule above.
+function luminance(color) {
+    const lin = v => {
+        v /= 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * lin(color.red) + 0.7152 * lin(color.green) + 0.0722 * lin(color.blue);
+}
 // The settings of XeeonOS Desktop Icons (desktop/desktop-icons).
 const ICONS_SCHEMA = 'org.gnome.shell.extensions.xeeonos-desktop-icons';
 // The veils, as [r, g, b, alpha at their strongest].
@@ -467,6 +476,53 @@ class BarVeil extends St.DrawingArea {
     }
 });
 
+// While workspaces slide, the bar's solid part slides with the workspaces
+// whose bar is solid (a window touches it): a strip of the solid bar's
+// colour on top of the picture of each such workspace, in the pictures
+// GNOME slides (so it follows the touchpad 1:1 and comes back with a
+// cancelled gesture), and the bar itself clear. Over a strip, the bar's
+// text and icons take the solid bar's colours: this shader turns the grey
+// pixels of the bar (text, symbolic icons) to the opposite grey inside the
+// `spans` (two, from x to x, in the bar's pixels; empty when x1 <= x0),
+// when the clear bar's text would not show on the strip (dark text over a
+// dark strip, or light over light). Coloured pixels (app icons) stay.
+const INK_DECLARATIONS = `
+uniform float width;
+uniform vec4 spans;
+`;
+const INK_CODE = `
+float x = cogl_tex_coord_in[0].x * width;
+float inside = max(clamp(min(x - spans.x, spans.y - x) + 0.5, 0.0, 1.0),
+                   clamp(min(x - spans.z, spans.w - x) + 0.5, 0.0, 1.0));
+float a = cogl_color_out.a;
+if (inside > 0.0 && a > 0.0) {
+    vec3 c = cogl_color_out.rgb / a;
+    float grey = 1.0 - smoothstep(0.08, 0.2, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)));
+    vec3 ink = vec3(1.0) - c;
+    cogl_color_out.rgb = mix(c, ink, inside * grey) * a;
+}
+`;
+
+const BarInk = GObject.registerClass(
+class BarInk extends Clutter.ShaderEffect {
+    vfunc_get_static_snippet() {
+        return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, INK_DECLARATIONS, INK_CODE);
+    }
+
+    // `spans`: up to two [x0, x1] in the bar's pixels.
+    place(width, spans) {
+        const flat = [-1, -1, -1, -1];
+        spans.slice(0, 2).forEach(([x0, x1], i) => {
+            // From the bar's own edge: no soft edge on its first pixel.
+            flat[2 * i] = x0 <= 0 ? -1 : x0;
+            flat[2 * i + 1] = x1;
+        });
+        this.set_uniform_float('width', 1, [width]);
+        this.set_uniform_float('spans', 4, flat);
+        this.queue_repaint();
+    }
+});
+
 // Over the wallpaper the bar is clear, over the veil above, its text and
 // icons dark or white, with a soft shadow like the dock's (stylesheet.css:
 // classes xeeonos-clear + xeeonos-on-light or xeeonos-on-dark). As soon as
@@ -482,12 +538,19 @@ class TopBar {
         this._wallpaper = wallpaper;
         this._state = '';
         this.light = null;
+        // Until the bar was solid once: GNOME's dark bar.
+        this._solidColor = new Cogl.Color({red: 0, green: 0, blue: 0, alpha: 255});
         this._veil = new BarVeil(wallpaper);
         this._windows = new Set();
+        // Windows shown at least once. A new window is known (window-created)
+        // before it has its first picture and its place: Settings, opened on
+        // a ThinkPad, sat at the top of the screen for ~0.4 s before it was
+        // shown, and the bar went black for that time (26.12 testing.444).
+        this._shown = new Set();
         // Windows moving or resizing: one check per frame, not per signal.
         this._frame = new OncePerFrame(() => this.update());
         global.display.connectObject(
-            'window-created', (_d, w) => this._watch(w),
+            'window-created', (_d, w) => this._watch(w, false),
             'restacked', () => this._frame.queue(),
             this);
         global.window_manager.connectObject('switch-workspace', () => this._frame.queue(), this);
@@ -498,7 +561,14 @@ class TopBar {
         Main.layoutManager.connectObject('monitors-changed', () => this.update(true), this);
         Main.panel.connectObject('notify::height', () => this.update(true), this);
         for (const actor of global.get_window_actors())
-            this._watch(actor.meta_window);
+            this._watch(actor.meta_window, true);
+        // A workspace switch: GNOME's pictures of the workspaces, one group
+        // per monitor, added to the top layer while they slide.
+        this._switch = null;
+        Main.uiGroup.connectObject('child-added', (_g, actor) => {
+            if (actor instanceof WorkspaceAnimation.MonitorGroup)
+                this._switchBegin(actor);
+        }, this);
         this._injections = new InjectionManager();
         const bar = this;
         this._injections.overrideMethod(WorkspaceAnimation.WorkspaceBackground.prototype,
@@ -530,24 +600,147 @@ class TopBar {
         }
     }
 
-    _watch(win) {
+    // The workspaces start to slide (a gesture, or a keyboard switch that
+    // GNOME animates): a strip of the solid bar on the picture of each
+    // workspace whose bar is solid, the bar clear while they slide. Not
+    // over a workspace with a full-screen window (it covers the bar).
+    _switchBegin(group) {
+        const primary = Main.layoutManager.primaryMonitor;
+        if (this._switch || !primary || group.index !== primary.index || Main.overview.visible)
+            return;
+        // Read again: the light or dark style may have changed since.
+        if (this._state === 'solid')
+            this._solidColor = Main.panel.get_theme_node().get_background_color();
+        const strips = [];
+        for (const picture of group._workspaceGroups ?? []) {
+            const ws = picture.workspace;
+            if (!ws || !this._covered(ws) ||
+                ws.list_windows().some(w => w.get_monitor() === primary.index && w.is_fullscreen()))
+                continue;
+            const strip = new Clutter.Actor({
+                name: 'xeeonosBarStrip',
+                reactive: false,
+                background_color: this._solidColor,
+            });
+            strip.set_position(0, 0);
+            strip.set_size(primary.width, Main.panel.height);
+            picture.add_child(strip);
+            strips.push({picture, strip});
+        }
+        this._switch = {group, strips, ink: null};
+        this._cancelUnswitch();
+        // The bar changes at once, also when the switch ends: no fade.
+        Main.panel.add_style_class_name('xeeonos-switching');
+        group.connectObject(
+            'notify::progress', () => this._switchMoved(),
+            'destroy', () => this._switchEnd(),
+            this);
+        this.update(true);
+        this._switchMoved();
+        if (!this._switchLoggedBar) {
+            this._switchLoggedBar = true;
+            console.log(`XeeonOS Shell: bar strips while switching workspace: ${strips.length}`);
+        }
+    }
+
+    // Where the strips are now, for the bar's text over them. The dark gap
+    // that GNOME leaves between two pictures counts as a dark strip.
+    _switchMoved() {
+        const sw = this._switch;
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!sw || !monitor)
+            return;
+        const width = monitor.width;
+        const from = sw.group._container.x;
+        const solidDark = luminance(this._solidColor) < LIGHT;
+        let spans = [];
+        if (this.light && solidDark) {
+            // Dark text: everything but the pictures with a clear bar.
+            const solid = new Set(sw.strips.map(({picture}) => picture));
+            const clear = sw.group._workspaceGroups
+                .filter(picture => !solid.has(picture))
+                .map(picture => from + picture.x)
+                .filter(x => x < width && x + width > 0)
+                .sort((a, b) => a - b);
+            let x = 0;
+            for (const at of clear) {
+                if (at > x)
+                    spans.push([x, at]);
+                x = at + width;
+            }
+            if (x < width)
+                spans.push([x, width + 1]);
+        } else if (!this.light && !solidDark) {
+            // Light text over a light solid bar.
+            spans = sw.strips.map(({picture}) => from + picture.x)
+                .filter(x => x < width && x + width > 0)
+                .map(x => [x, x + width]);
+        }
+        if (spans.length && !sw.ink) {
+            sw.ink = new BarInk();
+            Main.panel.add_effect(sw.ink);
+        }
+        sw.ink?.place(Main.panel.width, spans);
+    }
+
+    // The pictures are gone (GNOME destroys them at the end): the bar as
+    // the workspace now shown wants it, in the same frame.
+    _switchEnd() {
+        const sw = this._switch;
+        if (!sw)
+            return;
+        this._switch = null;
+        sw.group.disconnectObject(this);
+        if (sw.ink)
+            Main.panel.remove_effect(sw.ink);
+        for (const {strip} of sw.strips)
+            strip.destroy();
+        this.update(true);
+        // Without the fade only once the new look is in place (St may
+        // compute the style later, and then both changes together faded).
+        this._unswitchId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+            this._unswitchId = 0;
+            Main.panel.remove_style_class_name('xeeonos-switching');
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _cancelUnswitch() {
+        if (this._unswitchId)
+            GLib.source_remove(this._unswitchId);
+        this._unswitchId = 0;
+    }
+
+    // `shown`: a window that was there before us counts as shown.
+    _watch(win, shown) {
         if (this._windows.has(win))
             return;
         this._windows.add(win);
+        if (shown)
+            this._shown.add(win);
         win.connectObject(
+            'shown', () => {
+                this._shown.add(win);
+                this._frame.queue();
+            },
             'position-changed', () => this._frame.queue(),
             'size-changed', () => this._frame.queue(),
             'notify::minimized', () => this._frame.queue(),
             'unmanaged', () => {
                 win.disconnectObject(this);
                 this._windows.delete(win);
+                this._shown.delete(win);
                 this._frame.queue();
             },
             this);
     }
 
-    // True when a window of `workspace` touches the bar.
+    // True when a window of `workspace` touches the bar. On the active
+    // workspace only windows already shown count (a window still waiting
+    // for its first picture is not on the screen); the windows of another
+    // workspace (the one GNOME slides in) are counted as they are.
     _covered(workspace = global.workspace_manager.get_active_workspace()) {
+        const active = workspace === global.workspace_manager.get_active_workspace();
         const panel = Main.panel;
         const monitor = Main.layoutManager.primaryMonitor;
         if (!monitor)
@@ -555,6 +748,7 @@ class TopBar {
         const [, panelY] = panel.get_transformed_position();
         const bottom = panelY + panel.height;
         return workspace.list_windows().some(w =>
+            (!active || this._shown.has(w)) &&
             w.showing_on_its_workspace() &&
             !w.minimized &&
             w.get_monitor() === monitor.index &&
@@ -609,7 +803,7 @@ class TopBar {
         let state = 'solid';
         if (Main.overview.visible)
             state = 'overview';
-        else if (monitor && !this._covered())
+        else if (monitor && (this._switch || !this._covered()))
             state = light ? 'on light' : 'on dark';
         if (state === this._state && !again)
             return;
@@ -634,14 +828,23 @@ class TopBar {
             else
                 panel.remove_style_class_name(name);
         }
+        // GNOME's solid bar colour (light or dark with the style), for the
+        // strips that slide while switching workspace.
+        if (state === 'solid')
+            this._solidColor = panel.get_theme_node().get_background_color();
     }
 
     destroy() {
+        this._switchEnd();
+        this._cancelUnswitch();
+        Main.panel.remove_style_class_name('xeeonos-switching');
+        Main.uiGroup.disconnectObject(this);
         this._injections.clear();
         this._frame.cancel();
         for (const win of this._windows)
             win.disconnectObject(this);
         this._windows.clear();
+        this._shown.clear();
         global.display.disconnectObject(this);
         global.window_manager.disconnectObject(this);
         Main.overview.disconnectObject(this);
@@ -777,7 +980,7 @@ class DockGlass extends Clutter.Actor {
         this._shape = '';
         this._wallKey = '';
         this._outOfStep = 0;
-        this._born = GLib.get_monotonic_time();
+        this._movedSincePaint = false;
         // Every actor between the dock's background and the shell's top
         // layer: the dock moves by moving them (intellihide slides it).
         this._chain = [];
@@ -844,6 +1047,7 @@ class DockGlass extends Clutter.Actor {
     // Something that carries the dock moved: in place now, and on every
     // frame for a second.
     _moved() {
+        this._movedSincePaint = true;
         this._sync();
         this._wake();
     }
@@ -854,7 +1058,10 @@ class DockGlass extends Clutter.Actor {
         if (!this._awake) {
             this._awake = true;
             global.stage.connectObject(
-                'before-paint', () => this._sync(),
+                'before-paint', () => {
+                    this._sync();
+                    this._movedSincePaint = false;
+                },
                 'after-paint', () => this._check(),
                 this);
         }
@@ -890,8 +1097,7 @@ class DockGlass extends Clutter.Actor {
             return;
         }
         const f = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const [x, y] = bg.get_transformed_position();
-        const [w, h] = bg.get_transformed_size();
+        const [x, y, w, h] = this._dockPlace();
         // Not allocated yet.
         if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
             this.hide();
@@ -969,41 +1175,45 @@ class DockGlass extends Clutter.Actor {
         this._wall.set_position(at.left - gx, at.top - gy);
     }
 
-    // How far the glass is from the dock, in pixels.
-    _offBy() {
-        const m = this._margin();
+    // Where the dock is drawn: [x, y, width, height] on the stage. The size
+    // is the one the dock was laid out with (`allocation`), not
+    // get_transformed_size(): while a dock waits for a new layout (made
+    // again for a new screen scale, it asks for one while being laid out)
+    // that gives the size its background would like, 64 px and not the 80
+    // of the dock, and the glass was drawn so for one frame (#132 CI).
+    _dockPlace() {
         const [x, y] = this._background.get_transformed_position();
-        const [w, h] = this._background.get_transformed_size();
-        const [gx, gy] = this.get_transformed_position();
-        const [gw, gh] = this.get_transformed_size();
-        return Math.max(Math.abs(gx + m - x), Math.abs(gy + m - y),
-            Math.abs(gw - 2 * m - w), Math.abs(gh - 2 * m - h));
+        const box = this._background.allocation;
+        let w = box.x2 - box.x1, h = box.y2 - box.y1;
+        for (const a of this._chain) {
+            w *= a.scale_x;
+            h *= a.scale_y;
+        }
+        return [x, y, w, h];
     }
 
     // After a frame: was the glass where the dock was?
     _check() {
         if (!this.visible || !this._background.mapped || this._outOfStep >= 5)
             return;
-        // The dock's first second (turned on, or rebuilt after a new scale)
-        // is not counted: it puts itself together over a few frames, in
-        // layouts the glass is told of only afterwards. In #115 CI the glass
-        // was one frame behind there, twice, and in place the frame after.
-        if (GLib.get_monotonic_time() - this._born < 1000000) {
-            if (this._offBy() > 0.5)
-                this._sync();
+        // Moved after this frame was drawn, by who heard of the frame before
+        // us: a dock just turned on puts itself together right then, and
+        // slides out behind a window. That is the next frame's place; the
+        // glass gets there before that one is drawn, and is checked then.
+        if (this._movedSincePaint)
             return;
-        }
         const m = this._margin();
-        const [x, y] = this._background.get_transformed_position();
-        const [w, h] = this._background.get_transformed_size();
-        const [gx, gy] = this.get_transformed_position();
-        const [gw, gh] = this.get_transformed_size();
-        const off = this._offBy();
+        const [x, y, w, h] = this._dockPlace();
+        const box = this.allocation;
+        const [gx, gy] = [box.x1 + m, box.y1 + m];
+        const [gw, gh] = [box.x2 - box.x1 - 2 * m, box.y2 - box.y1 - 2 * m];
+        const off = Math.max(Math.abs(gx - x), Math.abs(gy - y),
+            Math.abs(gw - w), Math.abs(gh - h));
         if (off > 0.5) {
             this._outOfStep++;
             console.log(`XeeonOS Shell: dock glass out of step by ${off.toFixed(1)} px` +
                 ` (dock ${Math.round(w)}x${Math.round(h)}+${Math.round(x)}+${Math.round(y)},` +
-                ` glass ${Math.round(gw - 2 * m)}x${Math.round(gh - 2 * m)}+${Math.round(gx + m)}+${Math.round(gy + m)},` +
+                ` glass ${Math.round(gw)}x${Math.round(gh)}+${Math.round(gx)}+${Math.round(gy)},` +
                 ` last state: ${this._lastState})`);
             // Back in place for the next frame whatever was missed.
             this._sync();
@@ -1038,6 +1248,7 @@ class DockGlasses {
     constructor(wallpaper) {
         this._wallpaper = wallpaper;
         this._glasses = new Map(); // container -> DockGlass
+        this._gone = new WeakSet(); // docks being destroyed
         Main.uiGroup.connectObject(
             'child-added', () => this._find(),
             'child-removed', () => this._find(),
@@ -1065,7 +1276,8 @@ class DockGlasses {
 
     _findDocks() {
         for (const actor of Main.uiGroup.get_children()) {
-            if (actor.name !== 'dashtodockContainer' || this._glasses.has(actor))
+            if (actor.name !== 'dashtodockContainer' || this._glasses.has(actor) ||
+                this._gone.has(actor))
                 continue;
             if (!actor.dash?._background)
                 continue;
@@ -1073,6 +1285,10 @@ class DockGlasses {
             const glass = new DockGlass(this._wallpaper, actor);
             this._glasses.set(actor, glass);
             actor.connectObject('destroy', () => {
+                // Still in the top layer while it goes: finding it again
+                // left a hidden glass behind for good, one more for each
+                // new screen scale.
+                this._gone.add(actor);
                 this._glasses.get(actor)?.destroy();
                 this._glasses.delete(actor);
             }, this);

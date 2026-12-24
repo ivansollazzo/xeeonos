@@ -18,6 +18,7 @@ import {
     OverviewControls,
     SwitcherPopup,
     Workspace,
+    WorkspaceAnimation,
     WorkspacesView,
     WorkspaceSwitcherPopup,
 } from './dependencies/shell/ui.js';
@@ -332,6 +333,11 @@ const DockedDash = GObject.registerClass({
             'status-changed',
             () => this.updateDashVisibility(),
         ], [
+            // XeeonOS: follow the workspaces while they slide
+            Main.uiGroup,
+            'child-added',
+            (_group, actor) => this._followSwitch(actor),
+        ], [
             this.dash,
             'menu-opened',
             () => {
@@ -513,6 +519,8 @@ const DockedDash = GObject.registerClass({
     }
 
     _onDestroy() {
+        this._following?.disconnectObject(this);
+        this._following = null;
         // The dash, intellihide and themeManager have global signals as well internally
         this.dash.destroy();
         this._intellihide.destroy();
@@ -837,6 +845,85 @@ const DockedDash = GObject.registerClass({
         }
     }
 
+    // XeeonOS: while GNOME slides the workspaces (a touchpad gesture, or an
+    // animated switch), the dock slides with them: between a workspace where
+    // a window covers it and one where none does, it is as far out as the
+    // workspaces are, so it follows the fingers and comes back with a
+    // cancelled gesture. `slider` is GNOME's group of workspace pictures of
+    // one monitor, added to the top layer for the time of the switch.
+    _followSwitch(slider) {
+        if (!(slider instanceof WorkspaceAnimation.MonitorGroup) ||
+            slider.index !== this.monitorIndex || this._following)
+            return;
+        // Only the dock that hides for windows; not while it is held open.
+        if (!this.intellihideEnabled || DockManager.settings.dockFixed ||
+            DockManager.settings.manualhide || Main.overview.visible ||
+            this._menuOpened || this._box.hover || this.dash.requiresVisibility)
+            return;
+
+        // How far out the dock is on each workspace: 1 shown, 0 hidden.
+        const shown = slider._workspaceGroups.map(g =>
+            this._intellihide.overlapsOn(g.workspace) ? 0 : 1);
+        const points = slider.getSnapPoints();
+        if (!points.length)
+            return;
+
+        this._following = slider;
+        this._removeAnimations();
+        this.dash.iconAnimator.start();
+        let steps = 0; // places in between, for the journal (CI)
+        const follow = () => {
+            const at = Math.clamp(slider.progress, points.at(0), points.at(-1));
+            const next = Math.max(1, points.findIndex(p => p >= at));
+            const [from, to] = [points[next - 1], points[next] ?? points[next - 1]];
+            const part = to > from ? (at - from) / (to - from) : 0;
+            this._slider.slideX = shown[next - 1] +
+                ((shown[next] ?? shown[next - 1]) - shown[next - 1]) * part;
+            if (this._slider.slideX > 0 && this._slider.slideX < 1)
+                steps++;
+        };
+        slider.connectObject(
+            'notify::progress', follow,
+            'destroy', () => {
+                // The first few only.
+                this._followLogs = (this._followLogs ?? 0) + 1;
+                if (this._followLogs <= 5) {
+                    console.log('XeeonOS Dock: followed the workspaces' +
+                        ` (${shown.join(' ')}), ${steps} steps, ended at ${this._slider.slideX}`);
+                }
+                this._unfollowSwitch();
+            },
+            this);
+        follow();
+    }
+
+    // The workspaces have stopped: the state the dock ended in, then its
+    // usual rules for the workspace now shown.
+    _unfollowSwitch() {
+        if (!this._following)
+            return;
+        this._following.disconnectObject(this);
+        this._following = null;
+        // A removal still waiting would take away the barrier made below.
+        if (this._removeBarrierTimeoutId > 0) {
+            GLib.source_remove(this._removeBarrierTimeoutId);
+            this._removeBarrierTimeoutId = 0;
+        }
+
+        if (this._slider.slideX >= 1) {
+            this.dockState = State.SHOWN;
+            this._removeBarrier();
+        } else if (this._slider.slideX <= 0) {
+            this.dockState = State.HIDDEN;
+            this._updateBarrier();
+            this.dash.iconAnimator.pause();
+        } else {
+            this.dockState = State.HIDING;
+        }
+        this._intellihide.forceUpdate();
+        this.updateDashVisibility();
+    }
+
     _onOverviewShowing() {
         this.add_style_class_name('overview');
 
@@ -916,6 +1003,10 @@ const DockedDash = GObject.registerClass({
     }
 
     _animateIn(time, delay) {
+        // XeeonOS: decided again when the workspaces stop (_unfollowSwitch).
+        if (this._following)
+            return;
+
         if (this.dockState === State.SHOWN)
             return;
 
@@ -950,6 +1041,9 @@ const DockedDash = GObject.registerClass({
     }
 
     _animateOut(time, delay) {
+        if (this._following)
+            return;
+
         if (this.dockState === State.HIDDEN && this._slider.slideX === 0)
             return;
 
@@ -1005,22 +1099,19 @@ const DockedDash = GObject.registerClass({
     }
 
     _checkDockDwellNow(x, y) {
-        const workArea = Main.layoutManager.getWorkAreaForMonitor(this._monitor.index);
         let shouldDwell;
-        // Check for the correct screen edge, extending the sensitive area to the whole workarea,
-        // minus 1 px to avoid conflicting with other active corners.
+        // Check for the correct screen edge, only where the dock is (XeeonOS).
+        const [start, end] = this._edgeSpan();
         if (this._position === St.Side.LEFT) {
-            shouldDwell = (x === this._monitor.x) && (y > workArea.y) &&
-                (y < workArea.y + workArea.height);
+            shouldDwell = (x === this._monitor.x) && (y > start) && (y < end);
         } else if (this._position === St.Side.RIGHT) {
             shouldDwell = (x === this._monitor.x + this._monitor.width - 1) &&
-                (y > workArea.y) && (y < workArea.y + workArea.height);
+                (y > start) && (y < end);
         } else if (this._position === St.Side.TOP) {
-            shouldDwell = (y === this._monitor.y) && (x > workArea.x) &&
-                (x < workArea.x + workArea.width);
+            shouldDwell = (y === this._monitor.y) && (x > start) && (x < end);
         } else if (this._position === St.Side.BOTTOM) {
             shouldDwell = (y === this._monitor.y + this._monitor.height - 1) &&
-                (x > workArea.x) && (x < workArea.x + workArea.width);
+                (x > start) && (x < end);
         }
 
         if (shouldDwell) {
@@ -1219,36 +1310,35 @@ const DockedDash = GObject.registerClass({
         }
 
         // Create new barrier
-        // The barrier extends to the whole workarea, minus 1 px to avoid
-        // conflicting with other active corners
+        // The barrier is only as long as the dock (XeeonOS: the rest of the
+        // screen edge does not show it).
         // Note: dash in fixed position doesn't use pressure barrier.
         if (this._canUsePressure && this.autohideEnabled &&
             DockManager.settings.requirePressureToShow) {
             let x1, x2, y1, y2, direction;
-            const workArea = Main.layoutManager.getWorkAreaForMonitor(
-                this._monitor.index);
+            const [start, end] = this._edgeSpan();
 
             if (this._position === St.Side.LEFT) {
                 x1 = this._monitor.x + 1;
                 x2 = x1;
-                y1 = workArea.y + 1;
-                y2 = workArea.y + workArea.height - 1;
+                y1 = start;
+                y2 = end;
                 direction = Meta.BarrierDirection.POSITIVE_X;
             } else if (this._position === St.Side.RIGHT) {
                 x1 = this._monitor.x + this._monitor.width - 1;
                 x2 = x1;
-                y1 = workArea.y + 1;
-                y2 = workArea.y + workArea.height - 1;
+                y1 = start;
+                y2 = end;
                 direction = Meta.BarrierDirection.NEGATIVE_X;
             } else if (this._position === St.Side.TOP) {
-                x1 = workArea.x + 1;
-                x2 = workArea.x + workArea.width - 1;
+                x1 = start;
+                x2 = end;
                 y1 = this._monitor.y;
                 y2 = y1;
                 direction = Meta.BarrierDirection.POSITIVE_Y;
             } else if (this._position === St.Side.BOTTOM) {
-                x1 = workArea.x + 1;
-                x2 = workArea.x + workArea.width - 1;
+                x1 = start;
+                x2 = end;
                 y1 = this._monitor.y + this._monitor.height;
                 y2 = y1;
                 direction = Meta.BarrierDirection.NEGATIVE_Y;
@@ -1266,6 +1356,26 @@ const DockedDash = GObject.registerClass({
                 this._pressureBarrier.addBarrier(this._barrier);
             }
         }
+    }
+
+    // The part of the screen edge that shows the hidden dock (XeeonOS): only
+    // where the dock is when shown (its static box), inside the work area
+    // minus 1 px at each end (the active corners); the whole work area
+    // until the dock has a size.
+    _edgeSpan() {
+        const workArea = Main.layoutManager.getWorkAreaForMonitor(this._monitor.index);
+        const along = this._isHorizontal
+            ? [workArea.x + 1, workArea.x + workArea.width - 1]
+            : [workArea.y + 1, workArea.y + workArea.height - 1];
+        const box = this._staticBoxGeometry;
+        if (!box || box.width <= 0 || box.height <= 0)
+            return along;
+        const [boxStart, boxEnd] = this._isHorizontal
+            ? [box.x, box.x + box.width]
+            : [box.y, box.y + box.height];
+        const start = Math.max(along[0], Math.round(boxStart));
+        const end = Math.min(along[1], Math.round(boxEnd));
+        return end > start ? [start, end] : along;
     }
 
     _isPrimaryMonitor() {
@@ -1370,6 +1480,10 @@ const DockedDash = GObject.registerClass({
         this._intellihide.updateTargetBox(this._staticBox);
         this._updateVisibleDesktop();
         this._updateStruts();
+        // The hidden dock shows only from where it is (XeeonOS): a dock
+        // that grew or moved needs a barrier of its new length.
+        if (this._barrier)
+            this._updateBarrier();
     }
 
     _updateStruts() {

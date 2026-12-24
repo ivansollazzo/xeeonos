@@ -217,12 +217,13 @@ the defaults are in `zz-xeeonos.gschema.override`.
     Credits section of `desktop/dock/README.md`, under the GPL licence. A floating dock at the bottom with the look of GNOME's own dash (built-in
     theme), that moves out of the way of windows, with
     Files, Firefox, Ptyxis, Calendar, Clocks, Weather, Software and
-    Settings, then the trash and mounted drives (files can be dropped on
-    them, also from the desktop icons), dots for running applications, the count of unread
+    Settings, then the trash (files can be dropped on
+    it, also from the desktop icons), dots for running applications, the count of unread
     notifications on the icons and the app grid button at the end (nine
     dots about half as wide as an app icon: `view-app-grid-user-symbolic`).
   - **XeeonOS Desktop Icons** (`desktop/desktop-icons`): files, folders,
-    the home folder, the trash and drives on the desktop, which can be
+    the home folder and drives on the desktop (the trash too when turned
+    on in Settings: by default it is only in the dock), which can be
     dragged onto the dock, into Files and back. A fork of Gtk4 Desktop
     Icons NG by Sundeep Mediratta (version 100.34), copied once and kept by
     XeeonOS like the dock, without the desktop widgets (no WebKit) and

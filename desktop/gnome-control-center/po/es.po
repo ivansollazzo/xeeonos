@@ -142,13 +142,21 @@ msgstr "_Abajo"
 msgid "_Right"
 msgstr "_Derecha"
 
-#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:346
-msgid "_Automatically Hide and Show"
-msgstr "Ocultar y mostrar _automáticamente"
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
+msgid "_Hide the Dock"
+msgstr "_Ocultar el dock"
 
-#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:348
-msgid "The dock hides when a window covers it."
-msgstr "El dock se oculta cuando una ventana lo cubre."
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
+msgid "When a Window Covers It"
+msgstr "Cuando una ventana lo cubre"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
+msgid "Always"
+msgstr "Siempre"
+
+#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
+msgid "Show the _Trash"
+msgstr "Mostrar la _papelera"
 
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c:353
 msgid "Show _Indicators for Open Apps"

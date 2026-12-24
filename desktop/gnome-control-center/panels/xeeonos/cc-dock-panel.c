@@ -1,7 +1,8 @@
 /*
  * Dock: the settings of XeeonOS Dock (desktop/dock), a panel of its own
- * after Appearance. Size, position, hiding and the dots of open apps; the
- * rest of the dock's behaviour is fixed (docs/desktop.md).
+ * after Appearance. Size, position, when it hides (when a window covers
+ * it, always or never), the dots of open apps and the trash; the rest of the
+ * dock's behaviour is fixed (docs/desktop.md).
  *
  * It writes the dock's own GSettings (org.gnome.shell.extensions.xeeonos-
  * dock), which the dock follows at once. No password needed: they are the
@@ -24,6 +25,13 @@
 #define MIN_SIZE 24
 #define MAX_SIZE 64
 
+/* When the dock hides, the choices of the Hide row in this order. */
+enum {
+    HIDE_COVERED, /* when a window covers it (intellihide), the default */
+    HIDE_ALWAYS,  /* always, shown at the screen edge */
+    HIDE_NEVER,   /* always visible */
+};
+
 #define CC_TYPE_DOCK_PANEL (cc_dock_panel_get_type ())
 G_DECLARE_FINAL_TYPE (CcDockPanel, cc_dock_panel, CC, DOCK_PANEL, CcPanel)
 
@@ -34,8 +42,9 @@ struct _CcDockPanel {
     GtkWidget *preview;
     GtkWidget *size;
     AdwToggleGroup *position;
-    AdwSwitchRow *autohide;
+    AdwComboRow *hiding;
     AdwSwitchRow *indicators;
+    AdwSwitchRow *trash;
     gboolean loading;
 };
 
@@ -136,8 +145,13 @@ sync_from_settings (CcDockPanel *self)
                                       g_strcmp0 (position, "LEFT") == 0    ? "LEFT"
                                       : g_strcmp0 (position, "RIGHT") == 0 ? "RIGHT"
                                                                            : "BOTTOM");
-    adw_switch_row_set_active (self->autohide, !g_settings_get_boolean (self->settings, "dock-fixed"));
+    adw_combo_row_set_selected (self->hiding,
+                                g_settings_get_boolean (self->settings, "dock-fixed")      ? HIDE_NEVER
+                                : g_settings_get_boolean (self->settings, "intellihide") ? HIDE_COVERED
+                                : g_settings_get_boolean (self->settings, "autohide")    ? HIDE_ALWAYS
+                                                                                         : HIDE_NEVER);
     adw_switch_row_set_active (self->indicators, g_settings_get_boolean (self->settings, "running-indicators"));
+    adw_switch_row_set_active (self->trash, g_settings_get_boolean (self->settings, "show-trash"));
     self->loading = FALSE;
     gtk_widget_queue_draw (self->preview);
 }
@@ -164,16 +178,19 @@ position_changed (CcDockPanel *self)
 }
 
 static void
-autohide_changed (CcDockPanel *self)
+hiding_changed (CcDockPanel *self)
 {
-    gboolean on = adw_switch_row_get_active (self->autohide);
+    guint choice = adw_combo_row_get_selected (self->hiding);
+    gboolean hides = choice == HIDE_COVERED || choice == HIDE_ALWAYS;
 
-    if (self->loading)
+    if (self->loading || choice == GTK_INVALID_LIST_POSITION)
         return;
-    /* Hidden while a window covers it (intellihide), shown at the edge. */
-    g_settings_set_boolean (self->settings, "dock-fixed", !on);
-    g_settings_set_boolean (self->settings, "autohide", on);
-    g_settings_set_boolean (self->settings, "intellihide", on);
+    /* Both hiding choices show the dock when the pointer pushes against the
+     * screen edge where it is (autohide); the default one hides it only
+     * while a window covers it (intellihide). */
+    g_settings_set_boolean (self->settings, "dock-fixed", !hides);
+    g_settings_set_boolean (self->settings, "autohide", hides);
+    g_settings_set_boolean (self->settings, "intellihide", choice == HIDE_COVERED);
 }
 
 static void
@@ -181,6 +198,13 @@ indicators_changed (CcDockPanel *self)
 {
     if (!self->loading)
         g_settings_set_boolean (self->settings, "running-indicators", adw_switch_row_get_active (self->indicators));
+}
+
+static void
+trash_changed (CcDockPanel *self)
+{
+    if (!self->loading)
+        g_settings_set_boolean (self->settings, "show-trash", adw_switch_row_get_active (self->trash));
 }
 
 /* ---- the panel ---- */
@@ -342,11 +366,22 @@ cc_dock_panel_init (CcDockPanel *self)
     adw_action_row_add_suffix (ADW_ACTION_ROW (row), toggles);
     adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
 
-    row = adw_switch_row_new ();
-    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), XE_("_Automatically Hide and Show"));
+    row = adw_combo_row_new ();
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), XE_("_Hide the Dock"));
     adw_preferences_row_set_use_underline (ADW_PREFERENCES_ROW (row), TRUE);
-    adw_action_row_set_subtitle (ADW_ACTION_ROW (row), XE_("The dock hides when a window covers it."));
-    self->autohide = ADW_SWITCH_ROW (row);
+    {
+        /* In the order of HIDE_COVERED, HIDE_ALWAYS, HIDE_NEVER. */
+        const char *choices[] = {
+            XE_("When a Window Covers It"),
+            XE_("Always"),
+            XE_("Never"),
+            NULL,
+        };
+        g_autoptr(GtkStringList) list = gtk_string_list_new (choices);
+
+        adw_combo_row_set_model (ADW_COMBO_ROW (row), G_LIST_MODEL (list));
+    }
+    self->hiding = ADW_COMBO_ROW (row);
     adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
 
     row = adw_switch_row_new ();
@@ -355,12 +390,19 @@ cc_dock_panel_init (CcDockPanel *self)
     adw_action_row_set_subtitle (ADW_ACTION_ROW (row), XE_("A dot under the apps that are running."));
     self->indicators = ADW_SWITCH_ROW (row);
     adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
+
+    row = adw_switch_row_new ();
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), XE_("Show the _Trash"));
+    adw_preferences_row_set_use_underline (ADW_PREFERENCES_ROW (row), TRUE);
+    self->trash = ADW_SWITCH_ROW (row);
+    adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
     adw_preferences_page_add (ADW_PREFERENCES_PAGE (prefs), ADW_PREFERENCES_GROUP (group));
 
     sync_from_settings (self);
     g_signal_connect_object (self->settings, "changed", G_CALLBACK (sync_from_settings), self, G_CONNECT_SWAPPED);
     g_signal_connect_object (self->size, "value-changed", G_CALLBACK (size_changed), self, G_CONNECT_SWAPPED);
     g_signal_connect_object (self->position, "notify::active-name", G_CALLBACK (position_changed), self, G_CONNECT_SWAPPED);
-    g_signal_connect_object (self->autohide, "notify::active", G_CALLBACK (autohide_changed), self, G_CONNECT_SWAPPED);
+    g_signal_connect_object (self->hiding, "notify::selected", G_CALLBACK (hiding_changed), self, G_CONNECT_SWAPPED);
     g_signal_connect_object (self->indicators, "notify::active", G_CALLBACK (indicators_changed), self, G_CONNECT_SWAPPED);
+    g_signal_connect_object (self->trash, "notify::active", G_CALLBACK (trash_changed), self, G_CONNECT_SWAPPED);
 }

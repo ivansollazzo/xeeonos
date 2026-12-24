@@ -232,3 +232,9 @@
 #overviewGroup.xeeonos-glass {
   background-color: transparent;
 }
+
+/* While workspaces slide (extension.js TopBar): the bar changes at once,
+ * not in GNOME's 250 ms fade, so it matches the strips that slide. */
+#panel.xeeonos-switching {
+  transition-duration: 0ms;
+}

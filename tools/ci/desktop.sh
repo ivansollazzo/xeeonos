@@ -97,6 +97,8 @@ as_test gsettings get org.gnome.desktop.interface accent-color | sed s,^,ACCENT-
 as_test gsettings get org.gnome.desktop.background picture-uri-dark | sed s,^,WALLPAPER-,
 test -s /usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl && echo WALLPAPER-FILE-OK
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-trash | sed s,^,DOCK-trash-,
+as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-mounts | sed s,^,DOCK-drives-,
+as_test gsettings get org.gnome.shell.extensions.xeeonos-desktop-icons show-trash | sed s,^,ICONS-trash-,
 as_test gsettings get org.gnome.shell favorite-apps | sed s,^,FAVORITES-,
 test "$(sha256sum < /home/test/.config/gtk-4.0/xeeonos.css)" = "$(sha256sum < /usr/share/xeeonos/gtk-4.0/xeeonos.css)" &&
     echo GTKCSS-copied
@@ -146,6 +148,18 @@ session_vars=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl
 # (GIO_EXTRA_MODULES: the glass module, as in apps that GNOME starts.)
 # Settings refuses to start outside GNOME, and the user manager does not carry this.
 session_vars="$session_vars XDG_CURRENT_DESKTOP=GNOME"
+# A window that does not touch the bar, opened on the empty desktop: the
+# bar stays clear the whole time (on 26.12 testing it went black for a
+# moment, while the new window waited for its first picture).
+solid() { journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: top bar solid'; }
+before=$(solid)
+runuser -u test -- env $session_vars gnome-control-center system >/tmp/settings-flash.log 2>&1 &
+sleep 25
+journalctl -b --no-pager -o cat _UID="$uid" | grep 'XeeonOS Shell: window glass of org.gnome.Settings frame' \
+    | tail -1 | sed 's,^.*frame ,FLASH-settings frame ,'
+test "$(solid)" = "$before" && echo FLASH-bar-stayed-clear
+pkill -u test -x gnome-control-c || true
+sleep 5
 runuser -u test -- env $session_vars ptyxis --maximize -- sh -c 'xctl status; sleep 400' >/tmp/ptyxis.log 2>&1 &
 sleep 20
 echo SHOW-WINDOW
@@ -287,6 +301,13 @@ geom qs-window200 quick-settings
 echo SHOW-CAL-window200
 sleep 45
 geom cal-window200 datemenu
+# From 125% back to 100% with the dock hidden behind a maximized window,
+# then the window closed: the dock, made again for the new scale, slides
+# in with its glass in step (DOCKSTEP- lines below; on #132 the dock was
+# drawn 80 px high over a 64 px glass for one frame).
+scale 1.25
+runuser -u test -- env $session_vars ptyxis --new-window --maximize -- sleep 40 >>/tmp/ptyxis.log 2>&1 &
+sleep 15
 gdctl set --logical-monitor --primary --monitor "$connector" --scale 1 2>&1 | sed s,^,SCALE-,
 sleep 10
 gdctl show 2>&1 | grep -iE 'scale|current' | sed s,^,SCALE-back-,
@@ -458,6 +479,8 @@ fi
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|glass on|window glass|icon labels)' \
     | uniq | sed s,^,LOOK-,
 echo "LOOK-GLASSES-$glasses"
+# The bar's black part and the dock slid with the workspaces (SHOW-SWITCH).
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS (Shell: bar strips|Dock: followed)' | head -5 | sed s,^,SWITCH-,
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'JS ERROR|JS WARNING|Gjs-WARNING|Exception' \
     | tail -30 | cut -c1-300 | sed s,^,JSERR-,
 as_test gsettings get org.gnome.desktop.interface font-name | sed s,^,FONT-,
@@ -783,6 +806,8 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "WALLPAPER-'file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'" \
     --expect "WALLPAPER-FILE-OK" \
     --expect "DOCK-trash-true" \
+    --expect "DOCK-drives-false" \
+    --expect "ICONS-trash-false" \
     --expect "FAVORITES-\['org.gnome.Nautilus.desktop', 'org.mozilla.firefox.desktop', 'org.gnome.Ptyxis.desktop'" \
     --expect "GTKCSS-copied" \
     --expect "GTKCSS-imported" \
@@ -798,6 +823,9 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "DOCKSTEP-sizes-([2-9]|[1-9][0-9])" \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on light\)" \
     --expect "LOOK-XeeonOS Shell: top bar solid" \
+    --expect "FLASH-bar-stayed-clear" \
+    --expect "SWITCH-XeeonOS Shell: bar strips while switching workspace: 1" \
+    --expect "SWITCH-XeeonOS Dock: followed the workspaces \(0 1" \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on dark\)" \
     --expect "LOOK-XeeonOS Shell: look light \(luminance 0\.[5-9]" \
     --expect "LOOK-XeeonOS Shell: look dark \(luminance 0\.[0-4]" \

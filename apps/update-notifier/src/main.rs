@@ -137,10 +137,56 @@ fn seen_file() -> PathBuf {
     glib::user_data_dir().join("xeeonos/update-notified")
 }
 
-fn spawn(argv: &[&str]) {
-    let argv: Vec<&std::ffi::OsStr> = argv.iter().map(|a| a.as_ref()).collect();
-    if let Err(e) = gio::Subprocess::newv(&argv, gio::SubprocessFlags::NONE) {
-        eprintln!("xeeonos-update-notifier: {e}");
+// The buttons ask other services over D-Bus and wait for the answer, and
+// start no process of their own: clicking a button also closes the
+// notification, and then this program quits and its service stops, which
+// would kill a child process (systemctl reboot) before it got to restart.
+
+/// Restart, as Settings does: logind, which asks for a password (the
+/// polkit agent of GNOME Shell) only when it needs one.
+fn reboot() {
+    let Ok(bus) = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE) else {
+        eprintln!("xeeonos-update-notifier: no system bus");
+        return;
+    };
+    if let Err(e) = bus.call_sync(
+        Some("org.freedesktop.login1"),
+        "/org/freedesktop/login1",
+        "org.freedesktop.login1.Manager",
+        "Reboot",
+        Some(&(true,).to_variant()),
+        None,
+        gio::DBusCallFlags::ALLOW_INTERACTIVE_AUTHORIZATION,
+        i32::MAX,
+        gio::Cancellable::NONE,
+    ) {
+        eprintln!("xeeonos-update-notifier: restart: {e}");
+    }
+}
+
+/// Open the Updates page of Settings, like `gnome-control-center system
+/// xeeonos-updates`, by D-Bus activation: Settings runs in its own unit.
+fn open_updates(bus: &gio::DBusConnection) {
+    let page = vec!["xeeonos-updates".to_variant()];
+    let target = ("system".to_string(), page).to_variant();
+    let args = (
+        "launch-panel".to_string(),
+        vec![target],
+        HashMap::<String, glib::Variant>::new(),
+    )
+        .to_variant();
+    if let Err(e) = bus.call_sync(
+        Some(SETTINGS_ENTRY),
+        "/org/gnome/Settings",
+        "org.freedesktop.Application",
+        "ActivateAction",
+        Some(&args),
+        None,
+        gio::DBusCallFlags::NONE,
+        -1,
+        gio::Cancellable::NONE,
+    ) {
+        eprintln!("xeeonos-update-notifier: open Settings: {e}");
     }
 }
 
@@ -279,8 +325,8 @@ fn main() {
                 return;
             }
             match action.as_str() {
-                "reboot" => spawn(&["systemctl", "reboot"]),
-                _ => spawn(&["gnome-control-center", "system", "xeeonos-updates"]),
+                "reboot" => reboot(),
+                _ => open_updates(&me.borrow().bus),
             }
         },
     );

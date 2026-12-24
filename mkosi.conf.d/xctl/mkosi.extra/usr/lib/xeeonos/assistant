@@ -159,7 +159,8 @@ if [ ! -e "$dir/started" ]; then
     text
 fi
 if [ "$mode" = install ]; then
-    # Closed by the person: back to the shell of the live system.
+    # Ended without installing (the graphics stopped): back to the shell of
+    # the live system.
     echo "To install XeeonOS: /usr/lib/xeeonos/assistant install (or xctl install-system)."
     exit 0
 fi

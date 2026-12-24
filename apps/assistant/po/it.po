@@ -360,8 +360,6 @@ msgstr "Collega una chiavetta USB (FAT, exFAT o NTFS) e riprova."
 msgid "Restart the computer?"
 msgstr "Riavviare il computer?"
 
-msgid "Power off the computer?"
-msgstr "Spegnere il computer?"
 
 msgid "Power Off"
 msgstr "Spegni"
@@ -933,8 +931,6 @@ msgstr "Passo {i} di {n}"
 msgid "Use the Text Version"
 msgstr "Usa la versione testuale"
 
-msgid "Power"
-msgstr "Spegnimento"
 
 msgid "Accessibility"
 msgstr "Accessibilità"
@@ -957,3 +953,15 @@ msgstr "Qualcosa è andato storto."
 #. Translators: the decimal separator, "." in English.
 msgid "decimal-separator"
 msgstr ","
+
+msgid "Erasing and restarting..."
+msgstr "Cancellazione e riavvio..."
+
+msgid "XeeonOS is not installed: nothing changes on the disks."
+msgstr "XeeonOS non è installato: sui dischi non cambia niente."
+
+msgid "The installation is not finished: XeeonOS will not start from this disk until you install it again."
+msgstr "L'installazione non è finita: XeeonOS non si avvierà da questo disco finché non la ripeti."
+
+msgid "The computer starts XeeonOS again."
+msgstr "Il computer riavvia XeeonOS."

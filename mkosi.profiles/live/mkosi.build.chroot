@@ -2,3 +2,9 @@
 # XeeonOS Assistant: the graphical installer of the live ISO.
 set -euo pipefail
 "$SRCDIR/apps/build.sh" assistant
+# Its window stands on the blurred wallpaper of the login screen (drawn by
+# desktop/build.sh on installed systems, which the live ISO does not run).
+walls=$DESTDIR/usr/share/backgrounds/xeeonos
+mkdir -p "$walls"
+rsvg-convert -w 1920 -h 1080 -o "$walls/xeeonos-x-dark-blur.png" \
+    "$SRCDIR/desktop/wallpaper/xeeonos-x-dark-blur.svg"

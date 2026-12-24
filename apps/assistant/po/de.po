@@ -359,8 +359,6 @@ msgstr ""
 msgid "Restart the computer?"
 msgstr "Den Computer neu starten?"
 
-msgid "Power off the computer?"
-msgstr "Den Computer ausschalten?"
 
 msgid "Power Off"
 msgstr "Ausschalten"
@@ -948,8 +946,6 @@ msgstr "Schritt {i} von {n}"
 msgid "Use the Text Version"
 msgstr "Textversion verwenden"
 
-msgid "Power"
-msgstr "Energie"
 
 msgid "Accessibility"
 msgstr "Barrierefreiheit"
@@ -972,3 +968,15 @@ msgstr "Etwas ist schiefgelaufen."
 #. Translators: the decimal separator, "." in English.
 msgid "decimal-separator"
 msgstr ","
+
+msgid "Erasing and restarting..."
+msgstr "Löschen und Neustart …"
+
+msgid "XeeonOS is not installed: nothing changes on the disks."
+msgstr "XeeonOS ist nicht installiert: Auf den Datenträgern ändert sich nichts."
+
+msgid "The installation is not finished: XeeonOS will not start from this disk until you install it again."
+msgstr "Die Installation ist nicht abgeschlossen: XeeonOS startet nicht von diesem Datenträger, bis du es erneut installierst."
+
+msgid "The computer starts XeeonOS again."
+msgstr "Der Computer startet XeeonOS neu."

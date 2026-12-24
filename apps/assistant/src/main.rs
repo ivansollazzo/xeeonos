@@ -28,7 +28,6 @@ mod setup;
 mod ui;
 
 use adw::prelude::*;
-use gettextrs::gettext as tr;
 use gtk::{gio, glib};
 
 use ui::{Ctx, EXIT_TEXT, Mode};
@@ -111,13 +110,15 @@ fn main() {
             Mode::Setup => setup::start(&ctx),
             Mode::Recovery => recovery::start(&ctx),
         }
-        // Closing the window is not offered (no close button);
-        // elsewhere it ends the assistant without changes.
-        let exit = exit_in.clone();
+        // The setup cannot be closed (no close button). The installer and
+        // Recovery: their close button restarts the computer, after a
+        // question (ui::close); the window itself stays.
         let ctx_close = ctx.clone();
         ctx.window.connect_close_request(move |_| {
-            exit.set(ctx_close.exit.get());
-            glib::Propagation::Proceed
+            if ctx_close.mode != Mode::Setup {
+                ui::close(&ctx_close);
+            }
+            glib::Propagation::Stop
         });
         let exit = exit_in.clone();
         let weak = std::rc::Rc::downgrade(&ctx);
@@ -126,7 +127,7 @@ fn main() {
                 exit.set(ctx.exit.get());
             }
         });
-        ctx.window.present();
+        ctx.present();
         if let Some(dir) = std::path::Path::new(STARTED).parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -139,24 +140,6 @@ fn main() {
 }
 
 fn add_actions(ctx: &ui::Rcx) {
-    for (name, what) in [("reboot", "reboot"), ("poweroff", "poweroff")] {
-        let action = gio::SimpleAction::new(name, None);
-        let weak = std::rc::Rc::downgrade(ctx);
-        action.connect_activate(move |_, _| {
-            let Some(ctx) = weak.upgrade() else { return };
-            glib::spawn_future_local(async move {
-                let (heading, yes) = if what == "reboot" {
-                    (tr("Restart the computer?"), tr("Restart"))
-                } else {
-                    (tr("Power off the computer?"), tr("Power Off"))
-                };
-                if ui::confirm(&ctx, &heading, "", &yes, false).await {
-                    ui::power(what);
-                }
-            });
-        });
-        ctx.app.add_action(&action);
-    }
     let text = gio::SimpleAction::new("text", None);
     let weak = std::rc::Rc::downgrade(ctx);
     text.connect_activate(move |_, _| {

@@ -95,7 +95,7 @@ registers such a helper, not only KeePassXC:
   `~/.config/mozilla/native-messaging-hosts` (`XNMP_HOST_LOCATIONS`, in a
   drop-in of its user service). KeePassXC from Flathub registers its helper
   there by itself (Settings, Browser Integration, Firefox).
-- **A switch for each user**: Settings, Privacy & Security, Browsers, "App
+- **A switch for each user**: Settings, Privacy & Security, Browsers, "Flatpak App
   Connections" (on by default). Off writes
   `org.freedesktop.NativeMessagingProxy=none` in the user's own override of
   each listed browser (`~/.local/share/flatpak/overrides/`, it wins over the

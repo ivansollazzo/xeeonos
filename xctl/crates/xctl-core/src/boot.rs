@@ -182,9 +182,14 @@ const PREFERRED_VAR: &str =
 /// number, and after a change of channel the new version can have a lower
 /// number than the running one.
 pub fn prefer(version: &str) -> Result<()> {
+    // systemd-boot keeps its entry ids in lower case (26.12.8-0S1 ->
+    // xeeonos_26.12.8-0s1.efi): the same here, so the id always matches.
     crate::util::run(
         "bootctl",
-        &["set-preferred", &format!("xeeonos_{version}.efi")],
+        &[
+            "set-preferred",
+            &format!("xeeonos_{version}.efi").to_lowercase(),
+        ],
     )
 }
 

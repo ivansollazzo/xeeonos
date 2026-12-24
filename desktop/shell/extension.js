@@ -951,6 +951,7 @@ class DockGlass extends Clutter.Actor {
             this.allocate(Clutter.ActorBox.new(gx, gy, gx + gw, gy + gh));
         this.opacity = this._container.opacity;
         this.show();
+        this._placedFrom = this._laidOut();
         const below = this.get_next_sibling() === this._container;
         const kind = `shown ${Math.round(w)}x${Math.round(h)} opacity ${this.opacity}${below ? '' : ' NOT under the dock'}`;
         this._state(`shown ${Math.round(w)}x${Math.round(h)}+${Math.round(x)}+${Math.round(y)}` +
@@ -986,6 +987,17 @@ class DockGlass extends Clutter.Actor {
         this._wall.set_position(at.left - gx, at.top - gy);
     }
 
+    // The dock's layout as it stands, read without asking for a new one
+    // (the `allocation` property, unlike get_allocation_box() and the
+    // transformed position and size, never lays out the stage first).
+    _laidOut() {
+        return this._chain.map(a => {
+            const b = a.allocation;
+            return `${b.x1},${b.y1},${b.x2},${b.y2},${a.translation_x},${a.translation_y},` +
+                `${a.scale_x},${a.scale_y}`;
+        }).join(' ');
+    }
+
     // How far the glass is from the dock, in pixels.
     _offBy() {
         const m = this._margin();
@@ -1010,6 +1022,15 @@ class DockGlass extends Clutter.Actor {
                 this._sync();
             return;
         }
+        // Placed from the very layout the dock was drawn with: in step in
+        // this frame. Measuring then would only lay out the next frame
+        // early: a dock that asked for a new size while it was drawn (made
+        // again for a new scale, from 125% to 100%) got it right here, and
+        // the check compared the next frame's dock with this frame's glass
+        // (#132 CI: "out of step by 16 px", 80 px dock over a 64 px glass).
+        // The next frame places the glass again before it is drawn.
+        if (this._placedFrom === this._laidOut())
+            return;
         const m = this._margin();
         const [x, y] = this._background.get_transformed_position();
         const [w, h] = this._background.get_transformed_size();

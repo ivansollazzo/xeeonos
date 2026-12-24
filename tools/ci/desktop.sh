@@ -299,6 +299,13 @@ geom qs-window200 quick-settings
 echo SHOW-CAL-window200
 sleep 45
 geom cal-window200 datemenu
+# From 125% back to 100% with the dock hidden behind a maximized window,
+# then the window closed: the dock, made again for the new scale, slides
+# in with its glass in step (DOCKSTEP- lines below; on #132 the check saw
+# the dock 80 px high over a 64 px glass for one frame).
+scale 1.25
+runuser -u test -- env $session_vars ptyxis --new-window --maximize -- sleep 40 >>/tmp/ptyxis.log 2>&1 &
+sleep 15
 gdctl set --logical-monitor --primary --monitor "$connector" --scale 1 2>&1 | sed s,^,SCALE-,
 sleep 10
 gdctl show 2>&1 | grep -iE 'scale|current' | sed s,^,SCALE-back-,

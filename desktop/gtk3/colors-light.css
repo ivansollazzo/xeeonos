@@ -1,0 +1,22 @@
+/* XeeonOS colours for GTK 3 applications in light mode: the values of
+ * gtk-4.0/xeeonos.css under the named colours of adw-gtk3
+ * (https://github.com/lassekongo83/adw-gtk3, LGPL-2.1), which this theme
+ * is made of (README.md). Text is opaque here: the colour that zinc at 80%
+ * gives on the window (GTK 3 mixes many colours from it, and a translucent
+ * one makes them slow and wrong). */
+@define-color window_bg_color #fafafa;
+@define-color window_fg_color #454548;
+@define-color view_bg_color #ffffff;
+@define-color view_fg_color #464649;
+@define-color headerbar_bg_color #ffffff;
+@define-color headerbar_fg_color #464649;
+@define-color headerbar_backdrop_color #fafafa;
+@define-color sidebar_bg_color #f0f0f1;
+@define-color sidebar_fg_color #434346;
+@define-color sidebar_backdrop_color #f4f4f5;
+@define-color card_bg_color #ffffff;
+@define-color card_fg_color #464649;
+@define-color dialog_bg_color #fafafa;
+@define-color dialog_fg_color #454548;
+@define-color popover_bg_color #ffffff;
+@define-color popover_fg_color #464649;

@@ -18,6 +18,10 @@ favorite-apps=['org.gnome.Nautilus.desktop', 'org.mozilla.firefox.desktop', 'org
 # Colours: GNOME's slate accent with the zinc greys of the logo.
 [org.gnome.desktop.interface]
 accent-color='slate'
+# GTK 3 applications: adw-gtk3 in the XeeonOS colours (desktop/gtk3).
+# XeeonOS Shell sets the one for the user's accent colour and dark mode,
+# which GTK 3 does not follow by itself.
+gtk-theme='XeeonOS-slate'
 # Fonts of the XeeonOS look: IBM Plex Sans and JetBrains Mono (both SIL Open
 # Font License 1.1, packages ttf-ibm-plex and ttf-jetbrains-mono).
 font-name='IBM Plex Sans 11'

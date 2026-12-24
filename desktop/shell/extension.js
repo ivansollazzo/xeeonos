@@ -794,7 +794,6 @@ class DockGlass extends Clutter.Actor {
         this._shape = '';
         this._wallKey = '';
         this._outOfStep = 0;
-        this._born = GLib.get_monotonic_time();
         // Every actor between the dock's background and the shell's top
         // layer: the dock moves by moving them (intellihide slides it).
         this._chain = [];
@@ -907,8 +906,7 @@ class DockGlass extends Clutter.Actor {
             return;
         }
         const f = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const [x, y] = bg.get_transformed_position();
-        const [w, h] = bg.get_transformed_size();
+        const [x, y, w, h] = this._dockPlace();
         // Not allocated yet.
         if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
             this.hide();
@@ -951,7 +949,6 @@ class DockGlass extends Clutter.Actor {
             this.allocate(Clutter.ActorBox.new(gx, gy, gx + gw, gy + gh));
         this.opacity = this._container.opacity;
         this.show();
-        this._placedFrom = this._laidOut();
         const below = this.get_next_sibling() === this._container;
         const kind = `shown ${Math.round(w)}x${Math.round(h)} opacity ${this.opacity}${below ? '' : ' NOT under the dock'}`;
         this._state(`shown ${Math.round(w)}x${Math.round(h)}+${Math.round(x)}+${Math.round(y)}` +
@@ -987,56 +984,34 @@ class DockGlass extends Clutter.Actor {
         this._wall.set_position(at.left - gx, at.top - gy);
     }
 
-    // The dock's layout as it stands, read without asking for a new one
-    // (the `allocation` property, unlike get_allocation_box() and the
-    // transformed position and size, never lays out the stage first).
-    _laidOut() {
-        return this._chain.map(a => {
-            const b = a.allocation;
-            return `${b.x1},${b.y1},${b.x2},${b.y2},${a.translation_x},${a.translation_y},` +
-                `${a.scale_x},${a.scale_y}`;
-        }).join(' ');
-    }
-
-    // How far the glass is from the dock, in pixels.
-    _offBy() {
-        const m = this._margin();
+    // Where the dock is drawn: [x, y, width, height] on the stage. The size
+    // is the one the dock was laid out with (`allocation`), not
+    // get_transformed_size(): while a dock waits for a new layout (made
+    // again for a new screen scale, it asks for one while being laid out)
+    // that gives the size its background would like, 64 px and not the 80
+    // of the dock, and the glass was drawn so for one frame (#132 CI).
+    _dockPlace() {
         const [x, y] = this._background.get_transformed_position();
-        const [w, h] = this._background.get_transformed_size();
-        const [gx, gy] = this.get_transformed_position();
-        const [gw, gh] = this.get_transformed_size();
-        return Math.max(Math.abs(gx + m - x), Math.abs(gy + m - y),
-            Math.abs(gw - 2 * m - w), Math.abs(gh - 2 * m - h));
+        const box = this._background.allocation;
+        let w = box.x2 - box.x1, h = box.y2 - box.y1;
+        for (const a of this._chain) {
+            w *= a.scale_x;
+            h *= a.scale_y;
+        }
+        return [x, y, w, h];
     }
 
     // After a frame: was the glass where the dock was?
     _check() {
         if (!this.visible || !this._background.mapped || this._outOfStep >= 5)
             return;
-        // The dock's first second (turned on, or rebuilt after a new scale)
-        // is not counted: it puts itself together over a few frames, in
-        // layouts the glass is told of only afterwards. In #115 CI the glass
-        // was one frame behind there, twice, and in place the frame after.
-        if (GLib.get_monotonic_time() - this._born < 1000000) {
-            if (this._offBy() > 0.5)
-                this._sync();
-            return;
-        }
-        // Placed from the very layout the dock was drawn with: in step in
-        // this frame. Measuring then would only lay out the next frame
-        // early: a dock that asked for a new size while it was drawn (made
-        // again for a new scale, from 125% to 100%) got it right here, and
-        // the check compared the next frame's dock with this frame's glass
-        // (#132 CI: "out of step by 16 px", 80 px dock over a 64 px glass).
-        // The next frame places the glass again before it is drawn.
-        if (this._placedFrom === this._laidOut())
-            return;
         const m = this._margin();
-        const [x, y] = this._background.get_transformed_position();
-        const [w, h] = this._background.get_transformed_size();
-        const [gx, gy] = this.get_transformed_position();
-        const [gw, gh] = this.get_transformed_size();
-        const off = this._offBy();
+        const [x, y, w, h] = this._dockPlace();
+        const box = this.allocation;
+        const [gx, gy] = [box.x1 + m, box.y1 + m];
+        const [gw, gh] = [box.x2 - box.x1 - 2 * m, box.y2 - box.y1 - 2 * m];
+        const off = Math.max(Math.abs(gx - x), Math.abs(gy - y),
+            Math.abs(gw - w), Math.abs(gh - h));
         if (off > 0.5) {
             this._outOfStep++;
             console.log(`XeeonOS Shell: dock glass out of step by ${off.toFixed(1)} px` +
@@ -1076,6 +1051,7 @@ class DockGlasses {
     constructor(wallpaper) {
         this._wallpaper = wallpaper;
         this._glasses = new Map(); // container -> DockGlass
+        this._gone = new WeakSet(); // docks being destroyed
         Main.uiGroup.connectObject(
             'child-added', () => this._find(),
             'child-removed', () => this._find(),
@@ -1103,7 +1079,8 @@ class DockGlasses {
 
     _findDocks() {
         for (const actor of Main.uiGroup.get_children()) {
-            if (actor.name !== 'dashtodockContainer' || this._glasses.has(actor))
+            if (actor.name !== 'dashtodockContainer' || this._glasses.has(actor) ||
+                this._gone.has(actor))
                 continue;
             if (!actor.dash?._background)
                 continue;
@@ -1111,6 +1088,10 @@ class DockGlasses {
             const glass = new DockGlass(this._wallpaper, actor);
             this._glasses.set(actor, glass);
             actor.connectObject('destroy', () => {
+                // Still in the top layer while it goes: finding it again
+                // left a hidden glass behind for good, one more for each
+                // new screen scale.
+                this._gone.add(actor);
                 this._glasses.get(actor)?.destroy();
                 this._glasses.delete(actor);
             }, this);

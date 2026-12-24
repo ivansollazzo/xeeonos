@@ -92,6 +92,23 @@ function words() {
     return WORDS.en;
 }
 
+// The name people read, the same rule as xctl's version::display:
+// 27.1-2T3 and 26.12-testing.481 -> "27.1 (testing build)", 27.1.1-1S25 and
+// 26.12.7 -> "27.1.1", 27.1-2D7 -> "27.1 (development build)".
+function displayVersion(version) {
+    const m = /^(\d+\.\d+)(\.\d+)?(?:-(?:(\d+)([A-Z])\d+|(testing)\.\d+))?$/.exec(version ?? '');
+    if (!m)
+        return version;
+    const [, month, fix, , letter, oldTesting] = m;
+    if (!fix && (letter === 'T' || oldTesting))
+        return `${month} (testing build)`;
+    if (fix && (letter === 'S' || (!letter && !oldTesting)))
+        return `${month}${fix}`;
+    if (!fix && letter === 'D')
+        return `${month} (development build)`;
+    return version;
+}
+
 function readText(path) {
     try {
         const [ok, bytes] = GLib.file_get_contents(path);
@@ -2564,11 +2581,12 @@ class UpdateIndicator extends PanelMenu.Button {
             return {icon: busyIcon(update), title: w.update};
         if (extension && BUSY_PHASES.includes(extension.phase) && runs('xeeonos-extension-*'))
             return {icon: busyIcon(extension), title: w.extensions};
-        const installed = readText(`${STATE_DIR}/${INSTALLED_UPDATE}`);
+        // The note files: the version on the first line, its build code after.
+        const installed = readText(`${STATE_DIR}/${INSTALLED_UPDATE}`)?.split('\n')[0];
         if (installed && installed !== this._version)
-            return {icon: 'system-reboot-symbolic', title: `XeeonOS ${installed}`, subtitle: w.restart};
+            return {icon: 'system-reboot-symbolic', title: `XeeonOS ${displayVersion(installed)}`, subtitle: w.restart};
         if (update?.phase === 'done' && update.version && update.version !== this._version && !update.detail)
-            return {icon: 'system-reboot-symbolic', title: `XeeonOS ${update.version}`, subtitle: w.restart};
+            return {icon: 'system-reboot-symbolic', title: `XeeonOS ${displayVersion(update.version)}`, subtitle: w.restart};
         if (readText(EXT_RESTART)) {
             return {icon: 'system-reboot-symbolic', title: w.extensions, subtitle: w.restartThem};
         }
@@ -2576,7 +2594,7 @@ class UpdateIndicator extends PanelMenu.Button {
         const system = readText(`${STATE_DIR}/${SYSTEM_UPDATE}`);
         if (system) {
             return {icon: 'software-update-available-symbolic', title: w.update,
-                subtitle: w.ready.replace('%s', system.split('\n')[0])};
+                subtitle: w.ready.replace('%s', displayVersion(system.split('\n')[0]))};
         }
         if (readText(`${STATE_DIR}/${EXTENSIONS_UPDATE}`))
             return {icon: 'software-update-available-symbolic', title: w.extensions, subtitle: w.newer};

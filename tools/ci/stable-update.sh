@@ -91,7 +91,7 @@ step 2 "XeeonOS $old updates to $VERSION" "
 systemctl start network-online.target
 xctl update --from http://10.0.2.2:8080 --keyring /run/credentials/@system/xctl.keyring
 " --http "$new" --credential "xctl.keyring=$RUNNER_TEMP/test-keyring.gpg" \
-    --expect "XeeonOS $VERSION is installed"
+    --expect "XeeonOS $VERSION(, build number [0-9A-Z]+)?,? is installed"
 
 step 3 "XeeonOS $VERSION starts" "
 xctl status
@@ -101,7 +101,7 @@ xeeonos-hello | sed s,^,HELLO-,
 xctl extensions list --offline
 xctl status --check
 " \
-    --expect "XeeonOS $VERSION \(build" \
+    --expect "Version: +$VERSION[[:cntrl:]]*$" \
     --expect "$VERSION +good, running" \
     --expect "VAR-kept" \
     --expect "ETC-kept" \

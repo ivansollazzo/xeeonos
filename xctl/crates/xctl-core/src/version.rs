@@ -58,6 +58,45 @@ pub fn code_of(version: &str) -> Option<&str> {
     BuildCode::parse(code).map(|_| code)
 }
 
+/// The name people read (Settings, notifications, xctl): the technical name
+/// (`27.1-2T3`, `26.12-testing.481`) becomes `27.1 (testing build)`, a
+/// stable (`27.1.1-1S25`, `26.12.7`) `27.1.1`, a development build with a
+/// code (`27.1-2D7`) `27.1 (development build)`. Builds made before the
+/// codes for tests (`26.12-dev.3`, `26.12.8-rc.4`) keep their name. The
+/// build number goes on its own line or after a comma (`labeled`).
+///
+/// The same rule is in tools/display-name.sh (os-release PRETTY_NAME, the
+/// titles of the releases), Settings (xe-updates.c), XeeonOS Shell
+/// (extension.js), the update notifier and the assistant: change them
+/// together.
+pub fn display(version: &str) -> String {
+    let (base, _) = version.split_once('-').unwrap_or((version, ""));
+    match (channel_of(version).as_deref(), code_of(version)) {
+        (Some("testing"), _) => format!("{base} (testing build)"),
+        (Some("stable"), _) => base.to_string(),
+        (None, Some(code)) if code.contains('D') => format!("{base} (development build)"),
+        _ => version.to_string(),
+    }
+}
+
+/// The readable name with the build number, when it is known:
+/// `27.1 (testing build), build number 2T3`.
+pub fn labeled(version: &str, code: Option<&str>) -> String {
+    match code.or(code_of(version)) {
+        Some(code) => format!("{}, build number {code}", display(version)),
+        None => display(version),
+    }
+}
+
+/// `labeled` as the subject of a sentence: `XeeonOS {subject} is installed`
+/// reads "XeeonOS 27.1 (testing build), build number 2T3, is installed".
+pub fn subject(version: &str, code: Option<&str>) -> String {
+    match code.or(code_of(version)) {
+        Some(_) => format!("{},", labeled(version, code)),
+        None => display(version),
+    }
+}
+
 /// The build code of `version` as the manifest tells it: in its name, or
 /// in a marker file (`build_in`).
 pub fn code_in(names: &[String], version: &str) -> Option<String> {
@@ -376,6 +415,19 @@ mod tests {
     #[test]
     fn codes_in_names() {
         use Ordering::{Greater, Less};
+        assert_eq!(display("27.1-2T3"), "27.1 (testing build)");
+        assert_eq!(display("27.1.1-1S25"), "27.1.1");
+        assert_eq!(display("27.1-2D7"), "27.1 (development build)");
+        assert_eq!(display("26.12-testing.481"), "26.12 (testing build)");
+        assert_eq!(display("26.12.7"), "26.12.7");
+        assert_eq!(display("26.12-dev.4"), "26.12-dev.4");
+        assert_eq!(display("26.12.8-rc.4"), "26.12.8-rc.4");
+        assert_eq!(
+            subject("26.12-testing.481", Some("1T5")),
+            "26.12 (testing build), build number 1T5,"
+        );
+        assert_eq!(labeled("27.1.1-1S25", None), "27.1.1, build number 1S25");
+        assert_eq!(subject("26.12-dev.4", None), "26.12-dev.4");
         assert_eq!(code_of("27.1-2T3"), Some("2T3"));
         assert_eq!(code_of("26.12-testing.3"), None);
         // The code in the name decides, also against an old name.

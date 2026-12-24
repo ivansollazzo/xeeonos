@@ -494,7 +494,7 @@ jobs:
   # through workflow_call), after every test passed.
   publish:
     name: Publish update to ghcr.io
-    needs: [test, stable-update]
+    needs: [code, test, stable-update]
     if: >-
       !cancelled() && (github.event_name == 'push' || inputs.version != '') &&
       needs.test.result == 'success' &&
@@ -629,7 +629,10 @@ jobs:
         if: env.CHANNEL != '' && env.SIGNING_KEY != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          BUILD_CODE: ${{ needs.code.outputs.code }}
         run: |
+          # The title people read: "XeeonOS 27.1 (testing build), build 2T3".
+          title="XeeonOS $(tools/display-name.sh "$VERSION" "$BUILD_CODE")"
           cd out/iso
           iso=xeeonos-$VERSION-net.iso
           size=$(stat -c %s "$iso")
@@ -645,12 +648,12 @@ jobs:
             echo
             echo "## Download"
             echo
-            echo "XeeonOS $VERSION (channel $CHANNEL). Network ISO: it starts the live system and downloads XeeonOS while installing, so it needs the Internet. Check the download: \`gpgv --keyring <XeeonOS key> SHA256SUMS.gpg SHA256SUMS && sha256sum -c SHA256SUMS\`"
+            echo "$title (channel $CHANNEL, version $VERSION). Network ISO: it starts the live system and downloads XeeonOS while installing, so it needs the Internet. Check the download: \`gpgv --keyring <XeeonOS key> SHA256SUMS.gpg SHA256SUMS && sha256sum -c SHA256SUMS\`"
           } > "$RUNNER_TEMP/notes.md"
           flags=(--latest)
           [[ $CHANNEL == testing ]] && flags=(--prerelease --latest=false)
           gh release create "v$VERSION" "$iso" SHA256SUMS SHA256SUMS.gpg \
-            --target "$TARGET" --title "XeeonOS $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
+            --target "$TARGET" --title "$title" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
           if [[ $CHANNEL == testing ]]; then
             # Only the newest testing pre-release stays: older ones go, with their tags.
             gh release list --limit 100 --json tagName \

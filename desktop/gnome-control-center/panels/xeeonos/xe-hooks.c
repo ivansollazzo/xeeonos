@@ -624,9 +624,9 @@ xeeonos_about_page_extend (AdwNavigationPage *page)
     gtk_widget_add_css_class (rows->channel, "property");
     adw_preferences_group_add (group, rows->channel);
 
-    /* The build code, like macOS's (2T15: cycle 2, testing, build 15): it
+    /* The build number, like macOS's (2T15: cycle 2, testing, build 15): it
      * decides which build is newer when changing channel. */
-    rows->build = xe_row (XE_("Build Code"), "…", NULL);
+    rows->build = xe_row (XE_("Build Number"), "…", NULL);
     gtk_widget_add_css_class (rows->build, "property");
     adw_preferences_group_add (group, rows->build);
 

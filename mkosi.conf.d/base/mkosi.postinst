@@ -5,10 +5,12 @@
 set -euo pipefail
 
 version=${IMAGE_VERSION:?}
+# The name people read (hostnamectl, GNOME, the boot messages): 27.1 (testing build), 27.1.1.
+pretty=$("$SRCDIR/tools/display-name.sh" "$version")
 cat >>"$BUILDROOT/usr/lib/os-release" <<EOS
 VERSION="$version"
 VERSION_ID="${version%%-*}"
-PRETTY_NAME="XeeonOS $version"
+PRETTY_NAME="XeeonOS $pretty"
 BUILD_ID="$(date -u +%Y%m%d)"
 SYSEXT_LEVEL="$version"
 EOS

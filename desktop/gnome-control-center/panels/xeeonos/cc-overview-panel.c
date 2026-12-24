@@ -142,9 +142,11 @@ load_computer (CcOverviewPanel *self)
     gtk_label_set_label (self->name, name != NULL && *name != '\0' ? name : "");
     if (os == NULL)
         os = g_get_os_info (G_OS_INFO_KEY_NAME);
-    if (version != NULL && *version != '\0' && (os == NULL || strstr (os, version) == NULL))
-        system = g_strdup_printf ("%s %s", os ? os : "XeeonOS", version);
-    else
+    if (version != NULL && *version != '\0') {
+        /* The name people read: "XeeonOS 27.1 (testing build)", "XeeonOS 27.1.1". */
+        g_autofree char *readable = xe_version_display (version);
+        system = g_strdup_printf ("XeeonOS %s", readable);
+    } else
         system = g_strdup (os ? os : "XeeonOS");
     if (model != NULL && *model != '\0')
         /* Translators: "Lenovo ThinkPad T14 · XeeonOS 26.12.6". */

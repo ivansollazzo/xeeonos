@@ -300,6 +300,19 @@ pub fn rollback(args: &[String]) -> Result<()> {
         )));
     }
 
+    // The names people read; two builds that read the same are told apart
+    // by the build number, or by the technical name when there is none.
+    let current_name =
+        crate::version::labeled(&current, crate::version::running_build().as_deref());
+    let target_name = if crate::version::display(&target.version)
+        == crate::version::display(&current)
+        && crate::version::code_of(&target.version).is_none()
+    {
+        target.version.clone()
+    } else {
+        crate::version::labeled(&target.version, None)
+    };
+
     if !yes {
         if !crate::ui::interactive() {
             return Err(err(
@@ -307,10 +320,9 @@ pub fn rollback(args: &[String]) -> Result<()> {
             ));
         }
         let question = format!(
-            "Go back to XeeonOS {}?\n\nXeeonOS {current} will be turned off until the next \
-             `sudo xctl update`, which installs it again. Your files and settings are not \
-             touched.",
-            target.version
+            "Go back to XeeonOS {target_name}?\n\nXeeonOS {current_name} will be turned off until \
+             the next `sudo xctl update`, which installs it again. Your files and settings are \
+             not touched."
         );
         if !crate::ui::yes_no(&tr("Rollback"), &question, true)? {
             println!("Nothing changed.");
@@ -329,10 +341,7 @@ pub fn rollback(args: &[String]) -> Result<()> {
     // left behind.
     clear_preferred()?;
 
-    println!(
-        "XeeonOS {current} is disabled. Restart to go back to XeeonOS {}.",
-        target.version
-    );
+    println!("XeeonOS {current_name} is disabled. Restart to go back to XeeonOS {target_name}.");
     Ok(())
 }
 

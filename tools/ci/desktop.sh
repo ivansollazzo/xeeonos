@@ -517,8 +517,8 @@ journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|d
 echo "LOOK-GLASSES-$glasses"
 # The bar's black part and the dock slid with the workspaces (SHOW-SWITCH).
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS (Shell: bar strips|Dock: followed)' | head -5 | sed s,^,SWITCH-,
-# The bar faded and the dock went with the overview, opened and closed (SHOW- steps above).
-journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS (Shell: bar fades|Dock: followed the overview)' | head -6 | sed s,^,OVERVIEW-,
+# The bar changed and the dock went with the overview, opened and closed (SHOW- steps above).
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS (Shell: bar (clear|fades) with|Dock: followed the overview)' | head -6 | sed s,^,OVERVIEW-,
 # Any window that covers the dock keeps it hidden, not only the one in front.
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock intellihide-mode | sed s,^,DOCK-hides-for-,
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'JS ERROR|JS WARNING|Gjs-WARNING|Exception' \
@@ -878,7 +878,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "FLASH-bar-stayed-clear" \
     --expect "SWITCH-XeeonOS Shell: bar strips while switching workspace: 1" \
     --expect "SWITCH-XeeonOS Dock: followed the workspaces \(0 1" \
-    --expect "OVERVIEW-XeeonOS Shell: bar fades with the overview" \
+    --expect "OVERVIEW-XeeonOS Shell: bar clear with the overview" \
     --expect "OVERVIEW-XeeonOS Dock: followed the overview" \
     --expect "DOCK-hides-for-'ALL_WINDOWS'" \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on dark\)" \

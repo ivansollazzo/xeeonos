@@ -195,9 +195,10 @@ the defaults are in `zz-xeeonos.gschema.override`.
     frame.
 
     As the overview opens and closes (three fingers up or down, the Super
-    key), the bar stays in its place and fades, as in GNOME (its own style
-    change, 250 ms, or as long as a gesture takes to settle); the clear
-    bar's veil fades in the same time. The dock moves with the overview, and
+    key), the bar stays in its place. The solid bar fades, as in GNOME (its
+    own style change, 250 ms, or as long as a gesture takes to settle);
+    behind the clear bar the overview's back shows at once, until the
+    desktop is back, with white text. The dock moves with the overview, and
     with a window dragged over it.
 
     It also closes the login overview when XeeonOS Dock was enabled after

@@ -551,11 +551,12 @@ class BarInk extends Clutter.ShaderEffect {
 // which hid the veil for the whole slide: each picture whose workspace has
 // a clear bar gets a veil of its own, which slides with it.
 //
-// While the overview opens or closes the bar stays where it is and fades, as
-// in GNOME: its panel changes style ("showing", "hiding"; 250 ms, or as long
-// as the gesture takes to settle), so the solid bar and the text are GNOME's
-// own fade. GNOME knows nothing of the clear bar's veil: a copy of it over
-// the overview's back fades in the same time (_fade*).
+// While the overview opens or closes the bar stays where it is, as in GNOME.
+// Solid (a maximized window), it fades: that is GNOME's own change of style
+// ("showing", "hiding"; 250 ms, or as long as the gesture takes to settle).
+// Clear, it has nothing of its own to show: the overview's back is behind it
+// from the first moment to the last, with white text (update()). Only the
+// veil's lower half, on the wallpaper below the bar, fades (_fade*).
 class TopBar {
     constructor(wallpaper) {
         this._wallpaper = wallpaper;
@@ -753,51 +754,29 @@ class TopBar {
         this._unswitchId = 0;
     }
 
-    // The clear bar's veil goes with the overview: from `opacity` (255
-    // opening, 0 closing) to the other end. A copy of the bar's own strip
-    // of the desktop (wallpaper and veil) over the overview's back, under
-    // everything else in it.
+    // The clear bar's veil on the wallpaper: from `opacity` (255 opening, 0
+    // closing) to the other end.
     _fadeBegin(opacity) {
         const monitor = Main.layoutManager.primaryMonitor;
         const clear = monitor && this.light !== null && !this._covered();
         if (!this._fadeLogged) {
             this._fadeLogged = true;
-            console.log(`XeeonOS Shell: bar fades with the overview (${clear ? 'clear' : 'solid'})`);
+            console.log(`XeeonOS Shell: bar ${clear ? 'clear' : 'fades'} with the overview`);
         }
-        if (!clear)
+        const veil = clear ? this._fadeVeil(monitor, opacity) : null;
+        if (!veil)
             return;
-        const back = new Clutter.Actor({
-            name: 'xeeonosBarFade',
-            reactive: false,
-            clip_to_allocation: true,
-            opacity,
-        });
-        back.set_position(monitor.x, monitor.y);
-        back.set_size(monitor.width, Main.panel.height);
-        const desktop = new Clutter.Clone({source: Main.layoutManager._backgroundGroup});
-        desktop.set_position(-monitor.x, -monitor.y);
-        back.add_child(desktop);
-        const group = Main.layoutManager.overviewGroup;
-        const glass = group.get_children().find(a => a.name === 'xeeonosOverviewGlass') ?? null;
-        if (glass)
-            group.insert_child_above(back, glass);
-        else
-            group.insert_child_at_index(back, 0);
-        const fade = {back, veil: this._fadeVeil(monitor, opacity)};
-        this._fade = fade;
+        this._fade = veil;
         // A moment later: GNOME sets how long the bar's fade takes right
         // after "hiding", when a gesture ends.
         Promise.resolve().then(() => {
-            if (this._fade !== fade)
+            if (this._fade !== veil)
                 return;
-            const duration = Main.panel.get_theme_node().get_transition_duration();
-            for (const actor of [fade.back, fade.veil]) {
-                actor?.ease({
-                    opacity: 255 - opacity,
-                    duration,
-                    mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD,
-                });
-            }
+            veil.ease({
+                opacity: 255 - opacity,
+                duration: Main.panel.get_theme_node().get_transition_duration(),
+                mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD,
+            });
         }).catch(logError);
     }
 
@@ -840,8 +819,8 @@ class TopBar {
         place();
         // GNOME may destroy the picture (and this with it) before the end.
         holder.connect('destroy', () => {
-            if (this._fade?.veil === holder)
-                this._fade.veil = null;
+            if (this._fade === holder)
+                this._fade = null;
         });
         return holder;
     }
@@ -849,8 +828,7 @@ class TopBar {
     _fadeEnd() {
         const fade = this._fade;
         this._fade = null;
-        fade?.veil?.destroy();
-        fade?.back.destroy();
+        fade?.destroy();
         if (!this._state.startsWith('on '))
             this._veil.hide();
     }
@@ -948,14 +926,15 @@ class TopBar {
         if (Main.overview.visibleTarget)
             state = 'overview';
         else if (monitor && (this._switch || !this._covered()))
-            state = light ? 'on light' : 'on dark';
+            // Until the overview is gone its dark back is behind the bar.
+            state = light && !Main.overview.visible ? 'on light' : 'on dark';
         if (state === this._state && !again)
             return;
         const changed = state !== this._state;
         this._state = state;
         if (state.startsWith('on ') && monitor)
             this._veil.place(monitor, light);
-        else if (!this._fade) // its copies need it until they have faded
+        else if (!this._fade) // its copy needs it until it has faded
             this._veil.hide();
         if (!changed)
             return;

@@ -978,6 +978,7 @@ class DockGlass extends Clutter.Actor {
         this._shape = '';
         this._wallKey = '';
         this._outOfStep = 0;
+        this._movedSincePaint = false;
         // Every actor between the dock's background and the shell's top
         // layer: the dock moves by moving them (intellihide slides it).
         this._chain = [];
@@ -1044,6 +1045,7 @@ class DockGlass extends Clutter.Actor {
     // Something that carries the dock moved: in place now, and on every
     // frame for a second.
     _moved() {
+        this._movedSincePaint = true;
         this._sync();
         this._wake();
     }
@@ -1054,7 +1056,10 @@ class DockGlass extends Clutter.Actor {
         if (!this._awake) {
             this._awake = true;
             global.stage.connectObject(
-                'before-paint', () => this._sync(),
+                'before-paint', () => {
+                    this._sync();
+                    this._movedSincePaint = false;
+                },
                 'after-paint', () => this._check(),
                 this);
         }
@@ -1188,6 +1193,12 @@ class DockGlass extends Clutter.Actor {
     // After a frame: was the glass where the dock was?
     _check() {
         if (!this.visible || !this._background.mapped || this._outOfStep >= 5)
+            return;
+        // Moved after this frame was drawn, by who heard of the frame before
+        // us: a dock just turned on puts itself together right then, and
+        // slides out behind a window. That is the next frame's place; the
+        // glass gets there before that one is drawn, and is checked then.
+        if (this._movedSincePaint)
             return;
         const m = this._margin();
         const [x, y, w, h] = this._dockPlace();

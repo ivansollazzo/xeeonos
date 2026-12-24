@@ -3,6 +3,7 @@
 import {
     GLib,
     Meta,
+    St,
 } from './dependencies/gi.js';
 
 import {
@@ -44,6 +45,10 @@ const handledWindowTypes = [
 
 // List of applications, ignore windows of these applications in considering intellihide
 const ignoreApps = ['com.rastersoft.ding', 'com.desktop.ding'];
+
+// XeeonOS Desktop Icons: the size of the desktop, and an ordinary window for
+// the moment before its extension makes it a part of the desktop.
+const DESKTOP_ICONS = 'io.github.xeeonos.DesktopIcons';
 
 /**
  * A rough and ugly implementation of the intellihide behaviour.
@@ -250,14 +255,15 @@ export class Intellihide {
     // (docking.js). The same rules as _doCheckOverlap, with that
     // workspace's own top window in place of the focus (mutter focuses it
     // when the workspace becomes active).
-    overlapsOn(workspace) {
+    // `except`: a window left out.
+    overlapsOn(workspace, except = null) {
         if (!this._targetBox || !workspace)
             return false;
         const box = this._targetBox;
         const windows = global.get_window_actors()
             .filter(wa => this._handledWindow(wa))
             .map(wa => wa.get_meta_window())
-            .filter(w => w.get_monitor() === this._monitorIndex &&
+            .filter(w => w !== except && w.get_monitor() === this._monitorIndex &&
                 w.located_on_workspace(workspace) &&
                 w.showing_on_its_workspace() && !w.minimized);
         const top = windows.at(-1);
@@ -282,6 +288,31 @@ export class Intellihide {
             return rect.x < box.x2 && rect.x + rect.width > box.x1 &&
                 rect.y < box.y2 && rect.y + rect.height > box.y1;
         });
+    }
+
+    // XeeonOS: how deep `win` reaches into the place of the dock, which
+    // slides out over `side`: 0 not at all, 1 so deep that no dock is left.
+    // In step with the window: a dock moved out by this much keeps its
+    // distance from the window's edge, pixel by pixel. From the dock's
+    // ends the same way, so it never jumps.
+    depthOf(win, side) {
+        const box = this._targetBox;
+        if (!box)
+            return 0;
+        const rect = win.get_frame_rect();
+        // How far each edge of the window is past the facing edge of the box.
+        const past = {
+            [St.Side.TOP]: box.y2 - rect.y,
+            [St.Side.BOTTOM]: rect.y + rect.height - box.y1,
+            [St.Side.LEFT]: box.x2 - rect.x,
+            [St.Side.RIGHT]: rect.x + rect.width - box.x1,
+        };
+        const size = side === St.Side.TOP || side === St.Side.BOTTOM
+            ? box.y2 - box.y1 : box.x2 - box.x1;
+        if (size <= 0)
+            return 0;
+        const depth = Math.min(...Object.values(past));
+        return Math.clamp(depth / size, 0, 1);
     }
 
     // Filter interesting windows to be considered for intellihide.
@@ -356,7 +387,8 @@ export class Intellihide {
         // The DING extension desktop window needs to be excluded
         // so we match its window by application id and window property.
         const wmApp = metaWindow.get_gtk_application_id();
-        if (ignoreApps.includes(wmApp) && metaWindow.is_skip_taskbar())
+        if (wmApp === DESKTOP_ICONS ||
+            (ignoreApps.includes(wmApp) && metaWindow.is_skip_taskbar()))
             return false;
 
         // The DropDownTerminal extension uses the POPUP_MENU window type hint

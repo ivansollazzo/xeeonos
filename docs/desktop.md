@@ -189,9 +189,16 @@ the defaults are in `zz-xeeonos.gschema.override`.
 
     Light on the CPU: what moves is checked once per frame (not once per
     signal), the wallpaper's brightness is read once per wallpaper, the
-    dock's glass is drawn by the GPU (the CPU only moves it), and the
+    dock's glass is drawn by the GPU (the CPU only moves it, and only when
+    the dock moved), nothing runs while nothing moves, and the
     journal gets a line only when something changes state, never one per
     frame.
+
+    As the overview opens and closes (three fingers up or down, the Super
+    key), the bar's back goes with the picture of the workspace and fades
+    on the way, and the text changes colour as it leaves it, so the bar has
+    its colours when the desktop is back. The dock moves with it too, and
+    with a window dragged over it.
 
     It also closes the login overview when XeeonOS Dock was enabled after
     the start (GNOME loads extensions asynchronously; with the dock turned

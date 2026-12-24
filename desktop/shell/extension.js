@@ -483,17 +483,26 @@ class BarVeil extends St.DrawingArea {
 // cancelled gesture), and the bar itself clear. Over a strip, the bar's
 // text and icons take the solid bar's colours: this shader turns the grey
 // pixels of the bar (text, symbolic icons) to the opposite grey inside the
+// `box` or everywhere around it (opening the overview, below), or inside the
 // `spans` (two, from x to x, in the bar's pixels; empty when x1 <= x0),
 // when the clear bar's text would not show on the strip (dark text over a
 // dark strip, or light over light). Coloured pixels (app icons) stay.
 const INK_DECLARATIONS = `
 uniform float width;
 uniform vec4 spans;
+uniform float height;
+uniform vec4 box;
+uniform float around;
 `;
 const INK_CODE = `
 float x = cogl_tex_coord_in[0].x * width;
 float inside = max(clamp(min(x - spans.x, spans.y - x) + 0.5, 0.0, 1.0),
                    clamp(min(x - spans.z, spans.w - x) + 0.5, 0.0, 1.0));
+if (around > 0.5) {
+    float y = cogl_tex_coord_in[0].y * height;
+    float over = clamp(min(min(x - box.x, box.y - x), min(y - box.z, box.w - y)) + 0.5, 0.0, 1.0);
+    inside = around > 1.5 ? over : 1.0 - over;
+}
 float a = cogl_color_out.a;
 if (inside > 0.0 && a > 0.0) {
     vec3 c = cogl_color_out.rgb / a;
@@ -519,6 +528,18 @@ class BarInk extends Clutter.ShaderEffect {
         });
         this.set_uniform_float('width', 1, [width]);
         this.set_uniform_float('spans', 4, flat);
+        this.set_uniform_float('around', 1, [0]);
+        this.queue_repaint();
+    }
+
+    // Opposite greys outside the box [x0, x1, y0, y1] (in the bar's
+    // pixels), or inside it.
+    placeBox(width, height, box, inside) {
+        this.set_uniform_float('width', 1, [width]);
+        this.set_uniform_float('height', 1, [height]);
+        this.set_uniform_float('spans', 4, [-1, -1, -1, -1]);
+        this.set_uniform_float('box', 4, box);
+        this.set_uniform_float('around', 1, [inside ? 2 : 1]);
         this.queue_repaint();
     }
 });
@@ -533,6 +554,14 @@ class BarInk extends Clutter.ShaderEffect {
 // window a picture of each workspace with its own copy of the wallpaper,
 // which hid the veil for the whole slide: each picture whose workspace has
 // a clear bar gets a veil of its own, which slides with it.
+//
+// While the overview opens or closes (three fingers up or down, the Super
+// key), GNOME shrinks the workspace into its picture, 1:1 with the fingers,
+// and only the bar changed on its own, in a fade. The bar's back now goes
+// with that picture: a strip as it was on the desktop (the solid colour, or
+// the wallpaper with its veil) right above the picture, as wide as it,
+// fading out on the way. The text takes the overview's white as the strip
+// leaves it (BarInk).
 class TopBar {
     constructor(wallpaper) {
         this._wallpaper = wallpaper;
@@ -554,10 +583,21 @@ class TopBar {
             'restacked', () => this._frame.queue(),
             this);
         global.window_manager.connectObject('switch-workspace', () => this._frame.queue(), this);
+        this._lift = null;
         Main.overview.connectObject(
-            'showing', () => this.update(),
-            'hidden', () => this.update(),
+            'showing', () => {
+                this._liftMoved();
+                this.update();
+            },
+            'hidden', () => {
+                this._liftEnd();
+                this.update();
+            },
             this);
+        // GNOME's place between desktop (0), overview (1) and app grid (2).
+        this._overviewState = Main.overview.isDummy ? null
+            : Main.overview._overview?.controls?._stateAdjustment ?? null;
+        this._overviewState?.connectObject('notify::value', () => this._liftMoved(), this);
         Main.layoutManager.connectObject('monitors-changed', () => this.update(true), this);
         Main.panel.connectObject('notify::height', () => this.update(true), this);
         for (const actor of global.get_window_actors())
@@ -696,6 +736,12 @@ class TopBar {
         for (const {strip} of sw.strips)
             strip.destroy();
         this.update(true);
+        this._unswitch();
+    }
+
+    // The bar's own fades again, a moment after a change made without them.
+    _unswitch() {
+        this._cancelUnswitch();
         // Without the fade only once the new look is in place (St may
         // compute the style later, and then both changes together faded).
         this._unswitchId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
@@ -709,6 +755,158 @@ class TopBar {
         if (this._unswitchId)
             GLib.source_remove(this._unswitchId);
         this._unswitchId = 0;
+    }
+
+    // The overview is on its way in or out, or has arrived.
+    _liftMoved() {
+        const value = this._overviewState?.value ?? 1;
+        if (!Main.overview.visible || value >= 1) {
+            if (this._lift) {
+                this._liftEnd();
+                this.update();
+            }
+            return;
+        }
+        if (!this._lift)
+            this._liftBegin();
+        // Placed right before each frame is drawn, after GNOME has laid out
+        // the picture (_liftPlace); this asks for that frame.
+        global.stage.queue_redraw();
+    }
+
+    _liftBegin() {
+        const monitor = Main.layoutManager.primaryMonitor;
+        const ws = global.workspace_manager.get_active_workspace();
+        // Not from a full-screen window: it covers the bar.
+        if (!monitor || this._switch || this.light === null ||
+            ws.list_windows().some(w => w.get_monitor() === monitor.index &&
+                w.is_fullscreen() && !w.minimized))
+            return;
+        // Not while the bar is already the overview's (GNOME's :overview
+        // comes before us when it opens): it is transparent then.
+        if (this._state === 'solid' && !Main.panel.has_style_pseudo_class('overview'))
+            this._solidColor = Main.panel.get_theme_node().get_background_color();
+        const solid = this._covered(ws);
+        const height = Main.panel.height;
+        const strip = new Clutter.Actor({
+            name: 'xeeonosBarLift',
+            reactive: false,
+            clip_to_allocation: true,
+        });
+        strip.set_position(monitor.x, monitor.y);
+        // One pixel over the wallpaper's picture: no gap between the two when
+        // they meet inside a pixel.
+        strip.set_size(monitor.width, height + (solid ? 0 : 1));
+        if (solid) {
+            strip.background_color = this._solidColor;
+        } else {
+            // The background layer itself: the wallpaper and the veil.
+            const back = new Clutter.Clone({source: Main.layoutManager._backgroundGroup});
+            back.set_position(-monitor.x, -monitor.y);
+            strip.add_child(back);
+        }
+        // Not hidden: a hidden strip would miss this frame's layout.
+        strip.opacity = 0;
+        Main.uiGroup.insert_child_below(strip, Main.layoutManager.panelBox);
+        this._lift = {strip, solid, ink: null, veil: null, steps: 0};
+        this._cancelUnswitch();
+        Main.panel.add_style_class_name('xeeonos-switching');
+        global.stage.connectObject('before-paint', () => this._liftPlace(), this);
+        this.update(true);
+    }
+
+    // The strip on top of the workspace's picture as this frame shows it.
+    _liftPlace() {
+        const lift = this._lift;
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!lift || !monitor)
+            return;
+        const views = Main.overview._overview?.controls?._workspacesDisplay?._workspacesViews;
+        const back = views?.[monitor.index]?.getActiveWorkspace?.()?._background;
+        if (!back?.has_allocation() || !(back.width > 0)) {
+            // No picture yet: as on the desktop.
+            lift.strip.opacity = 255;
+            return;
+        }
+        const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
+        const [px, py] = back.get_transformed_position();
+        const box = back.allocation;
+        const zoom = (box.x2 - box.x1) / area.width;
+        const height = Main.panel.height;
+        const x = px - (area.x - monitor.x) * zoom;
+        const y = py - (area.y - monitor.y) * zoom;
+        const {strip} = lift;
+        const part = Math.clamp(this._overviewState.value, 0, 1);
+        strip.set_scale(zoom, zoom);
+        strip.translation_x = x - monitor.x;
+        strip.translation_y = y - monitor.y;
+        // Whole while it is under the bar, gone halfway: the picture gets
+        // GNOME's round corners on the way, and has no bar in the overview.
+        strip.opacity = Math.round(255 * Math.max(0, 1 - (part / 0.5) ** 2));
+        if (part > 0 && part < 1)
+            lift.steps++;
+
+        // The veil is twice as high as the bar: its lower half on the
+        // picture itself, under the pictures of the windows.
+        if (!lift.solid) {
+            if (lift.veil && lift.veil.get_parent() !== back._bin) {
+                lift.veil.destroy();
+                lift.veil = null;
+            }
+            if (!lift.veil && back._bin) {
+                const veil = new Clutter.Clone({source: this._veil, reactive: false});
+                lift.veil = veil;
+                veil.connect('destroy', () => {
+                    if (lift.veil === veil)
+                        lift.veil = null;
+                });
+                veil.set_position(0, 0);
+                back._bin.add_child(veil);
+            }
+            if (lift.veil) {
+                lift.veil.set_scale(zoom, zoom);
+                lift.veil.translation_x = -(area.x - monitor.x) * zoom;
+                lift.veil.translation_y = -(area.y - monitor.y) * zoom;
+                lift.veil.opacity = strip.opacity;
+            }
+        }
+
+        // The overview's text is white. Dark text (a clear bar on a light
+        // wallpaper) turns white around the strip and the picture under it;
+        // over a light solid strip, the white text turns dark.
+        const darkText = !lift.solid && this.light;
+        const lightStrip = lift.solid && luminance(this._solidColor) >= LIGHT;
+        if (darkText || lightStrip) {
+            if (!lift.ink) {
+                lift.ink = new BarInk();
+                Main.panel.add_effect(lift.ink);
+            }
+            const left = x - monitor.x, top = y - monitor.y;
+            lift.ink.placeBox(monitor.width, height, [
+                left <= 0 ? -1 : left,
+                left + monitor.width * zoom + (left <= 0 ? 1 : 0),
+                top <= 0 ? -1 : top,
+                lightStrip ? top + height * zoom : 1e6,
+            ], lightStrip);
+        }
+    }
+
+    // Arrived, in the overview or back on the desktop.
+    _liftEnd() {
+        const lift = this._lift;
+        if (!lift)
+            return;
+        this._lift = null;
+        global.stage.disconnectObject(this);
+        if (lift.ink)
+            Main.panel.remove_effect(lift.ink);
+        lift.veil?.destroy();
+        lift.strip.destroy();
+        if (!this._liftLogged) {
+            this._liftLogged = true;
+            console.log(`XeeonOS Shell: bar went with the overview (${lift.solid ? 'solid' : 'clear'}, ${lift.steps} steps)`);
+        }
+        this._unswitch();
     }
 
     // `shown`: a window that was there before us counts as shown.
@@ -801,8 +999,10 @@ class TopBar {
             again = true;
         }
         let state = 'solid';
-        if (Main.overview.visible)
+        if (Main.overview.visible && !this._lift)
             state = 'overview';
+        else if (this._lift)
+            state = this._lift.solid ? 'solid' : light ? 'on light' : 'on dark';
         else if (monitor && (this._switch || !this._covered()))
             state = light ? 'on light' : 'on dark';
         if (state === this._state && !again)
@@ -835,6 +1035,8 @@ class TopBar {
     }
 
     destroy() {
+        this._overviewState?.disconnectObject(this);
+        this._liftEnd();
         this._switchEnd();
         this._cancelUnswitch();
         Main.panel.remove_style_class_name('xeeonos-switching');
@@ -1104,6 +1306,14 @@ class DockGlass extends Clutter.Actor {
             this._state('hidden (dock not allocated)');
             return;
         }
+        // Already there: several signals of one layout, or a frame in which
+        // the dock did not move.
+        const placed = `${x} ${y} ${w} ${h} ${f} ${this._container.opacity}`;
+        if (this.visible && placed === this._placed &&
+            this._placedOn === Main.layoutManager.monitors &&
+            this.get_next_sibling() === this._container)
+            return;
+        this._placed = '';
         // Intellihide slides the dock out of the screen: hide the glass too,
         // or its shadow peeks out at the screen edge.
         const monitor = Main.layoutManager.findMonitorForActor(bg);
@@ -1140,6 +1350,8 @@ class DockGlass extends Clutter.Actor {
             this.allocate(Clutter.ActorBox.new(gx, gy, gx + gw, gy + gh));
         this.opacity = this._container.opacity;
         this.show();
+        this._placed = placed;
+        this._placedOn = Main.layoutManager.monitors;
         const below = this.get_next_sibling() === this._container;
         const kind = `shown ${Math.round(w)}x${Math.round(h)} opacity ${this.opacity}${below ? '' : ' NOT under the dock'}`;
         this._state(`shown ${Math.round(w)}x${Math.round(h)}+${Math.round(x)}+${Math.round(y)}` +
@@ -1222,6 +1434,7 @@ class DockGlass extends Clutter.Actor {
 
     wallpaperChanged() {
         this._wallKey = '';
+        this._placed = '';
         this._sync();
     }
 

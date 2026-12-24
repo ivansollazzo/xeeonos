@@ -6,6 +6,10 @@
 #   xeeonos_<v>.usr-x86-64.<uuid>.raw.zst        /usr partition
 #   xeeonos_<v>.usr-x86-64-verity.<uuid>.raw.zst verity hash partition
 #   xeeonos_<v>.manifest                         list of packages (if built)
+#   xeeonos_<v>.build-<code>                     the build code (XEEONOS_BUILD
+#                                                in os-release), in the file
+#                                                name: `xctl update` reads it
+#                                                from the signed manifest alone
 #   SHA256SUMS, SHA256SUMS.gpg                   manifest + detached signature
 #
 # and, for delta updates (mkdelta, docs/updates.md), the same /usr
@@ -31,6 +35,17 @@ mkdir -p "$out"
 cp "$src/xeeonos_$version.efi" "$out/"
 if [[ -e $src/xeeonos_$version.manifest ]]; then
     cp "$src/xeeonos_$version.manifest" "$out/"
+fi
+# The build code, from the os-release inside the kernel (UKI), if it has one
+# (CI builds: tools/build-code.sh).
+osrel=$(mktemp)
+objcopy -O binary --only-section=.osrel "$src/xeeonos_$version.efi" "$osrel"
+build=$(sed -n 's/^XEEONOS_BUILD="\{0,1\}\([0-9]*[A-Z][0-9]*\)"\{0,1\}$/\1/p' "$osrel")
+rm -f "$osrel" "$out/xeeonos_$version".build-*
+if [[ -n $build ]]; then
+    echo "$build" > "$out/xeeonos_$version.build-$build"
+else
+    echo "note: xeeonos_$version.efi has no build code (XEEONOS_BUILD)" >&2
 fi
 for part in "$src/xeeonos_$version".usr-x86-64.*.raw "$src/xeeonos_$version".usr-x86-64-verity.*.raw; do
     [[ -e $part ]] || { echo "missing partition file in $src: $part" >&2; exit 1; }

@@ -13,6 +13,15 @@ BUILD_ID="$(date -u +%Y%m%d)"
 SYSEXT_LEVEL="$version"
 EOS
 
+# The build code (tools/build-code.sh, given by the CI): `xctl update`
+# installs a build only if its code is newer than the running one's,
+# whatever the channel (docs/updates.md). tools/mkupdate.sh copies it into
+# the signed manifest. Local builds have none.
+if [[ -n ${XEEONOS_BUILD:-} ]]; then
+    [[ $XEEONOS_BUILD =~ ^[0-9]+[A-Z][0-9]+$ ]] || { echo "bad XEEONOS_BUILD: $XEEONOS_BUILD" >&2; exit 1; }
+    echo "XEEONOS_BUILD=\"$XEEONOS_BUILD\"" >>"$BUILDROOT/usr/lib/os-release"
+fi
+
 # The Arch Linux snapshot the packages come from (shown by `xctl status`).
 snapshot=$(sed -n 's/^Snapshot=//p' "$SRCDIR/mkosi.conf")
 echo "XEEONOS_ARCH_SNAPSHOT=\"$snapshot\"" >>"$BUILDROOT/usr/lib/os-release"

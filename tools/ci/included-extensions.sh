@@ -43,6 +43,10 @@ flatpak preinstall --help >/dev/null && echo PREINSTALL-supported
 test -e /var/lib/xeeonos/flatpak-preinstall-off && echo OFF-chosen
 /usr/lib/xeeonos/flatpak-preinstall && echo SCRIPT-quiet
 xctl status | grep '^Apps:' | sed s,^,STATUS-,
+# Browser connectors: permission for Firefox only and its setting (the
+# proxy itself needs a desktop session: tools/ci/desktop.sh).
+flatpak override --system --show org.mozilla.firefox | sed s,^,OVERRIDE-,
+cat /var/lib/flatpak/extension/org.mozilla.firefox.systemconfig/x86_64/stable/defaults/pref/xeeonos-browser-connectors.js | sed s,^,FFPREF-,
 # --- printing
 # Started by the extension at boot (xctl extensions activate), and pulled in by
 # sockets.target through the link the extension carries in /usr.
@@ -92,6 +96,8 @@ tools/boot-test.sh \
     --expect "OFF-chosen" \
     --expect "SCRIPT-quiet" \
     --expect "STATUS-Apps: +not installed \(chosen at the first start\)" \
+    --expect "OVERRIDE-org.freedesktop.NativeMessagingProxy=talk" \
+    --expect "FFPREF-pref\(\"widget.use-xdg-desktop-portal.native-messaging-proxy\", 2\);" \
     --expect "SOCKET-active" \
     --expect "WANTS-link" \
     --expect "ETC-writable" \

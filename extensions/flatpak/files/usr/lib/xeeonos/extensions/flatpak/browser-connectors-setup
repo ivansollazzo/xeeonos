@@ -1,0 +1,9 @@
+#!/bin/sh
+# Setup= of the extension flatpak: the browsers from Flathub that may use
+# the browser connectors (xdg-native-messaging-proxy, docs/flatpak.md) get
+# permission to talk to it. Only browsers: other applications do not.
+# Once (a permission the user takes away later is not given back).
+set -e
+for app in $(cat /usr/share/xeeonos/browser-connectors/browsers); do
+    flatpak override --system --talk-name=org.freedesktop.NativeMessagingProxy "$app"
+done

@@ -2,7 +2,8 @@
  * What our patches add to GNOME's own panels (patches/):
  * - System: Updates and Extensions at the top; Snapshots, Disk Health,
  *   Startup & Recovery after GNOME's rows; About alone at the end;
- * - Privacy & Security: Disk Encryption and Firewall;
+ * - Privacy & Security: Disk Encryption and Firewall; the switch for the
+ *   browser connectors (extension flatpak, docs/flatpak.md);
  * - Power: the Hibernation group;
  * - Multitasking: the workspace indicator switch (XeeonOS Shell);
  * - About: channel, sealed system, Arch snapshot, packages;
@@ -190,6 +191,104 @@ first_group (GtkWidget *w)
     return NULL;
 }
 
+/* Browsers: the browser connectors (extension flatpak, docs/flatpak.md).
+ * The browsers listed in BROWSERS may talk to xdg-native-messaging-proxy
+ * (a system override, given when the extension is set up). The switch is
+ * for this user only, so it needs no password: off writes "none" for that
+ * D-Bus name in the user's own override of each browser (it wins over the
+ * system one), on takes the line away again. Hidden without the extension. */
+#define BROWSERS "/usr/share/xeeonos/browser-connectors/browsers"
+#define NMP_NAME "org.freedesktop.NativeMessagingProxy"
+#define BUS_POLICY "Session Bus Policy"
+
+static char **
+connector_browsers (void)
+{
+    g_autofree char *text = NULL;
+
+    if (!g_file_get_contents (BROWSERS, &text, NULL, NULL))
+        return NULL;
+    return g_strsplit_set (g_strstrip (text), "\n \t", -1);
+}
+
+static char *
+user_override (const char *app)
+{
+    return g_build_filename (g_get_user_data_dir (), "flatpak", "overrides", app, NULL);
+}
+
+static gboolean
+connectors_on (char **apps)
+{
+    for (char **app = apps; *app != NULL; app++) {
+        g_autoptr(GKeyFile) kf = g_key_file_new ();
+        g_autofree char *path = NULL;
+        g_autofree char *value = NULL;
+
+        if (**app == '\0')
+            continue;
+        path = user_override (*app);
+        if (!g_key_file_load_from_file (kf, path, G_KEY_FILE_KEEP_COMMENTS, NULL))
+            continue;
+        value = g_key_file_get_string (kf, BUS_POLICY, NMP_NAME, NULL);
+        if (g_strcmp0 (value, "none") == 0)
+            return FALSE;
+    }
+    return TRUE;
+}
+
+static void
+connectors_toggled (AdwSwitchRow *row, GParamSpec *pspec, gpointer data)
+{
+    g_auto(GStrv) apps = connector_browsers ();
+    gboolean on = adw_switch_row_get_active (row);
+
+    if (apps == NULL)
+        return;
+    for (char **app = apps; *app != NULL; app++) {
+        g_autoptr(GKeyFile) kf = g_key_file_new ();
+        g_autoptr(GError) error = NULL;
+        g_autofree char *path = NULL;
+        g_autofree char *dir = NULL;
+
+        if (**app == '\0')
+            continue;
+        path = user_override (*app);
+        g_key_file_load_from_file (kf, path, G_KEY_FILE_KEEP_COMMENTS, NULL);
+        if (on)
+            g_key_file_remove_key (kf, BUS_POLICY, NMP_NAME, NULL);
+        else
+            g_key_file_set_string (kf, BUS_POLICY, NMP_NAME, "none");
+        dir = g_path_get_dirname (path);
+        g_mkdir_with_parents (dir, 0755);
+        if (!g_key_file_save_to_file (kf, path, &error))
+            g_warning ("XeeonOS: could not write %s: %s", path, error->message);
+    }
+}
+
+static void
+add_browser_connectors (AdwPreferencesPage *prefs)
+{
+    g_auto(GStrv) apps = connector_browsers ();
+    AdwPreferencesGroup *group;
+    GtkWidget *row;
+
+    if (apps == NULL)
+        return;
+    group = ADW_PREFERENCES_GROUP (adw_preferences_group_new ());
+    adw_preferences_group_set_title (group, XE_("Browsers"));
+    row = adw_switch_row_new ();
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), XE_("_App Connections"));
+    adw_preferences_row_set_use_underline (ADW_PREFERENCES_ROW (row), TRUE);
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (row),
+                                 XE_("Compatible browsers can talk to installed apps, for example password managers."));
+    adw_switch_row_set_active (ADW_SWITCH_ROW (row), connectors_on (apps));
+    g_signal_connect (row, "notify::active", G_CALLBACK (connectors_toggled), NULL);
+    adw_preferences_group_add (group, row);
+    /* After GNOME's first group (System), before Devices. */
+    adw_preferences_page_insert (prefs, group, 1);
+}
+
 void
 xeeonos_privacy_panel_extend (CcPanel *panel)
 {
@@ -218,6 +317,7 @@ xeeonos_privacy_panel_extend (CcPanel *panel)
     row = xe_link_row (XE_("_Firewall"), NULL, "xeeonos-firewall-symbolic", "xeeonos-firewall");
     g_object_set_data (G_OBJECT (panel), "xe-firewall-row", row);
     adw_preferences_group_add (group, row);
+    add_browser_connectors (prefs);
 
     g_signal_connect (panel, "map", G_CALLBACK (privacy_refresh), NULL);
 }

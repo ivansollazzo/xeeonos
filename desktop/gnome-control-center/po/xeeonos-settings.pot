@@ -1677,3 +1677,15 @@ msgstr[1] ""
 #, c-format
 msgid "%s · %s from the next restart"
 msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
+msgid "Browsers"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
+msgid "_App Connections"
+msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
+msgid "Compatible browsers can talk to installed apps, for example password managers."
+msgstr ""

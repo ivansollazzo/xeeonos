@@ -1759,5 +1759,17 @@ msgstr[1] "%u falharam"
 msgid "%s · %s from the next restart"
 msgstr "%s · %s a partir da próxima reinicialização"
 
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
+msgid "Browsers"
+msgstr "Navegadores"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
+msgid "_App Connections"
+msgstr "_Conexão com os aplicativos"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
+msgid "Compatible browsers can talk to installed apps, for example password managers."
+msgstr "Navegadores compatíveis podem se comunicar com os aplicativos instalados, por exemplo gerenciadores de senhas."
+
 #~ msgid "XeeonOS"
 #~ msgstr "XeeonOS"

@@ -343,6 +343,24 @@ settings_page multitasking
 echo SHOW-SETTINGS-multitasking
 sleep 25
 as_test gsettings get io.github.xeeonos.desktop workspace-popup | sed s,^,WSPOPUP-default-,
+# Privacy & Security: Disk Encryption, Firewall and the Browsers group with
+# the switch for the browser connectors (extension flatpak), on.
+settings_page privacy
+echo SHOW-SETTINGS-privacy
+sleep 25
+# The proxy behind it, on the session bus of the user (started on demand):
+# a helper registered for Chromium only is not found (it looks only in the
+# Firefox folders of the home), the same one registered for Firefox is.
+as_test mkdir -p /home/test/.mozilla/native-messaging-hosts /home/test/.config/chromium/NativeMessagingHosts
+printf '{"name": "org.xeeonos.ci", "description": "CI", "path": "/bin/cat", "type": "stdio", "allowed_extensions": ["ci@xeeonos.org"]}' \
+    | as_test tee /home/test/.config/chromium/NativeMessagingHosts/org.xeeonos.ci.json >/dev/null
+nmp() {
+    as_test gdbus call --session --dest org.freedesktop.NativeMessagingProxy --object-path /org/freedesktop/nativemessagingproxy \
+        --method org.freedesktop.NativeMessagingProxy.GetManifest "$@" 2>&1
+}
+nmp org.xeeonos.ci chromium {} | sed s,^,NMP-chromium-,
+as_test cp /home/test/.config/chromium/NativeMessagingHosts/org.xeeonos.ci.json /home/test/.mozilla/native-messaging-hosts/
+nmp org.xeeonos.ci mozilla {} | sed s,^,NMP-mozilla-,
 settings_page dock
 echo SHOW-SETTINGS-dock
 sleep 25
@@ -661,6 +679,8 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-desktop" out/screen-settings-desktop.ppm \
     --wait "SHOW-SETTINGS-multitasking" 12 \
     --shot "SHOW-SETTINGS-multitasking" out/screen-settings-multitasking.ppm \
+    --wait "SHOW-SETTINGS-privacy" 12 \
+    --shot "SHOW-SETTINGS-privacy" out/screen-settings-privacy.ppm \
     --wait "SHOW-SETTINGS-dock" 12 \
     --shot "SHOW-SETTINGS-dock" out/screen-settings-dock.ppm \
     --wait "SHOW-SETTINGS-nodock" 12 \
@@ -700,6 +720,8 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "GTK3-FLATPAK-GTK_DATA_PREFIX=/var/lib/xeeonos/gtk3" \
     --expect "GTK3-FLATPAK-copied" \
     --expect "WSPOPUP-default-false" \
+    --expect "NMP-chromium-.*Could not find native messaging host" \
+    --expect "NMP-mozilla-.*org.xeeonos.ci.*/bin/cat" \
     --expect "GLASS-FLATPAK-GIO_EXTRA_MODULES=/var/lib/xeeonos/gio-modules" \
     --expect "GLASS-FLATPAK-module-copied" \
     --expect "LOOK-XeeonOS Shell: glass on: top-bar dock menus overview sidebars" \
@@ -796,7 +818,7 @@ for shot in greeter desktop window qs-window cal-window qs-window125 cal-window1
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
     glasswin-100 glasswin-125 glasswin-150 \
     settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-multitasking \
-    settings-nodock settings-glass gtk3-light gtk3-dark; do
+    settings-privacy settings-nodock settings-glass gtk3-light gtk3-dark; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi

@@ -19,7 +19,7 @@ rm out/esp.img
 tools/boot-test.sh \
     --disk out/other.raw \
     --run "/bin/sh -c '/usr/bin/xctl install-system --disk /dev/vda --free-space --yes || { echo DIAG; systemd-repart --version; sfdisk -d /dev/vda; SYSTEMD_LOG_LEVEL=debug /usr/bin/xctl install-system --disk /dev/vda --free-space --yes; }; lsblk -o NAME,SIZE,PARTTYPENAME,LABEL /dev/vda'" \
-    --expect "XeeonOS $VERSION is installed on /dev/vda" \
+    --expect "XeeonOS $(shown "$VERSION") is installed on /dev/vda" \
     "out/xeeonos-$VERSION.iso" out/serial-install-free.log
 tools/boot-test.sh \
     --run "/bin/sh -c 'bootctl --print-boot-path | sed s,^,BOOT-PATH-,; head -c 19 /dev/vda2; echo; lsblk -o NAME,SIZE,PARTTYPENAME,LABEL /dev/vda; xctl status --check'" \
@@ -63,7 +63,7 @@ tools/boot-test.sh \
     --disk out/manual.raw \
     --credential "xctl.plan=out/plan.json" \
     --run "/bin/sh -c 'p=/run/credentials/@system/xctl.plan; /usr/bin/xctl install-system --plan \$p --validate; /usr/bin/xctl install-system --plan \$p --status-file /run/status && grep -q ^overall=100 /run/status && echo STATUS-FILE-OK; lsblk -o NAME,SIZE,FSTYPE,PARTTYPENAME,LABEL /dev/vda'" \
-    --expect "XeeonOS $VERSION is installed on /dev/vda" \
+    --expect "XeeonOS $(shown "$VERSION") is installed on /dev/vda" \
     --expect "STATUS-FILE-OK" \
     "out/xeeonos-$VERSION.iso" out/serial-install-manual.log
 tools/boot-test.sh \

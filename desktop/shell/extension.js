@@ -90,7 +90,7 @@ function words() {
 // 27.1-2T3 and 26.12-testing.481 -> "27.1 (testing build)", 27.1.1-1S25 and
 // 26.12.7 -> "27.1.1", 27.1-2D7 -> "27.1 (development build)".
 function displayVersion(version) {
-    const m = /^(\d+\.\d+)(\.\d+)?(?:-(?:(\d+)([A-Z])\d+|(testing)\.\d+))?$/.exec(version ?? '');
+    const m = /^(\d+\.\d+)(\.\d+)?(?:-(?:(\d+)([A-Z])\d+|(testing)\.\d+(?:\.\d+)*))?$/.exec(version ?? '');
     if (!m)
         return version;
     const [, month, fix, , letter, oldTesting] = m;

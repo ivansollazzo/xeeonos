@@ -82,3 +82,12 @@ sudo systemctl disable --now xeeonos-scheduler.service             # back to the
 
 The optional extension `gaming` (xeeonos/extensions) adds GameMode and no
 split-lock slowdown on top; the scheduler is already here.
+
+## System files
+
+`/usr` (the erofs image of each slot) is compressed with lz4hc at level 12
+(`mkosi.conf.d/system/mkosi.repart/11-usr.conf`), not zstd: a little
+larger, but decompressed several times faster and with less CPU, and
+the system reads `/usr` at every start and at the first opening of every
+app. The font cache of the system's fonts is made in the build
+(`/usr/lib/fontconfig/cache`): no computer rebuilds it after an update.

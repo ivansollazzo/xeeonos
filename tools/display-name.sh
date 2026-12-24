@@ -16,7 +16,7 @@ set -euo pipefail
 v=${1:?usage: display-name.sh <version> [<build code>]}
 code=${2:-}
 base=${v%%-*}
-if [[ $v =~ ^[0-9]+\.[0-9]+-([0-9]+T[0-9]+|testing\.[0-9]+)$ ]]; then
+if [[ $v =~ ^[0-9]+\.[0-9]+-([0-9]+T[0-9]+|testing\.[0-9]+(\.[0-9]+)*)$ ]]; then
     name="$base (testing build)"
 elif [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+S[0-9]+)?$ ]]; then
     name=$base

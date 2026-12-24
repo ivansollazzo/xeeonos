@@ -103,7 +103,7 @@ xctl update --check \$X
 xctl update \$X
 $(in_menu "$VERSION") && echo INSTALLED-$VERSION || echo NOT-INSTALLED
 " --http out/channel-older "${keyring[@]}" \
-    --expect "The source has XeeonOS $VERSION(, build number [0-9A-Z]+)?, which is older than the running XeeonOS $NEXT(, build number [0-9A-Z]+)?: nothing to do" \
+    --expect "The source has XeeonOS $(shown "$VERSION"), which is older than the running XeeonOS $(shown "$NEXT"): nothing to do" \
     --expect "NOT-INSTALLED"
 [[ $(grep -c "which is older than the running" "out/serial-channels-2.log") -ge 2 ]]
 
@@ -112,8 +112,8 @@ $fetch
 xctl update --check \$X
 xctl update \$X
 " --http out/channel-newer "${keyring[@]}" \
-    --expect "XeeonOS $VERSION(, build number [0-9A-Z]+)?,? is available \\(running: $NEXT(, build number [0-9A-Z]+)?\\)" \
-    --expect "XeeonOS $VERSION(, build number [0-9A-Z]+)?,? is installed"
+    --expect "XeeonOS $(shown "$VERSION") is available \\(running: ([0-9]+[A-Z][0-9]+|$(shown "$NEXT"))\\)" \
+    --expect "XeeonOS $(shown "$VERSION") is installed"
 
 step 4 "XeeonOS $VERSION starts; the preference goes once it started correctly" "
 xctl status
@@ -133,12 +133,12 @@ step 5 "A build with a higher version but an older code: nothing installed" "
 $fetch
 xctl update \$X
 " --http out/channel-higher-version-older "${keyring[@]}" \
-    --expect "The source has XeeonOS $NEXT(, build number [0-9A-Z]+)?, which is older than the running XeeonOS $VERSION(, build number [0-9A-Z]+)?: nothing to do"
+    --expect "The source has XeeonOS $(shown "$NEXT"), which is older than the running XeeonOS $(shown "$VERSION"): nothing to do"
 
 step 6 "xctl rollback goes back to the version left, $NEXT" "
 xctl rollback --yes
 " \
-    --expect "XeeonOS $VERSION(, build number [0-9A-Z]+)? is disabled\. Restart to go back to XeeonOS $NEXT(, build number [0-9A-Z]+)?\."
+    --expect "XeeonOS $(shown "$VERSION") is disabled\. Restart to go back to XeeonOS $(shown "$NEXT")\."
 
 step 7 "XeeonOS $NEXT starts again" "xctl status; xctl status --check" \
     --expect "Version: +$NEXT[[:cntrl:]]*$" \

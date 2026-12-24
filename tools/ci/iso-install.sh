@@ -15,7 +15,7 @@ tools/boot-test.sh \
     --disk out/target.raw \
     --run "/bin/sh -c 'test -e /etc/arch-release || echo LIVE-NO-ARCH-RELEASE; /usr/bin/xctl install-system --disk /dev/vda --yes && exit 0; echo DIAG; ls -l /dev/disk/by-label; lsblk; ls /usr/lib/modules/*/kernel/drivers | head; journalctl -k -b --no-pager | grep -i -e sr0 -e sr_mod -e initramfs -e ahci -e ata; exit 1'" \
     --expect "LIVE-NO-ARCH-RELEASE" \
-    --expect "XeeonOS $VERSION is installed on /dev/vda" \
+    --expect "XeeonOS $(shown "$VERSION") is installed on /dev/vda" \
     "out/xeeonos-$VERSION.iso" out/serial-install.log
 echo "::endgroup::"
 
@@ -48,7 +48,7 @@ tools/boot-test.sh \
     --http out/net-source \
     --credential "xctl.keyring=$RUNNER_TEMP/net-keyring.gpg" \
     --run "/bin/sh -c 'systemctl start network-online.target && /usr/bin/xctl install-system --disk /dev/vda --yes --from http://10.0.2.2:8080 --keyring /run/credentials/@system/xctl.keyring'" \
-    --expect "XeeonOS $VERSION is installed on /dev/vda" \
+    --expect "XeeonOS $(shown "$VERSION") is installed on /dev/vda" \
     "out/xeeonos-$VERSION-net.iso" out/serial-install-net.log
 rm -r out/net-source
 tools/boot-test.sh \
@@ -83,7 +83,7 @@ tools/boot-test.sh \
     --usb-disk out/ventoy.raw \
     --run "/bin/sh -c 'test -e /dev/disk/by-label/XEEONOS || echo NO-LABEL; /usr/bin/xctl install-system --disk /dev/vda --yes; sed s,^,MEDIUM-, /run/xeeonos-medium; tail -n 3 /run/xeeonos-install.log | sed s,^,LOG-,'" \
     --expect "NO-LABEL" \
-    --expect "XeeonOS $VERSION is installed on /dev/vda" \
+    --expect "XeeonOS $(shown "$VERSION") is installed on /dev/vda" \
     --expect "MEDIUM-iso /dev/sd[a-z]+1 /dev/sd[a-z]+ ISO/xeeonos-$VERSION.iso" \
     out/other-label.iso out/serial-install-ventoy.log
 rm out/target.raw out/ventoy.raw out/other-label.iso

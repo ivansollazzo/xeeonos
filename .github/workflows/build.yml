@@ -344,6 +344,9 @@ jobs:
   test:
     name: Test ${{ matrix.test }}
     needs: build
+    # (Not the default success(): the job code, before build, is skipped on
+    # pull requests, and that would skip the tests too.)
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -460,7 +463,9 @@ jobs:
   stable-update:
     name: Test stable-update
     needs: build
-    if: github.base_ref == 'stable' || inputs.version != ''
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (github.base_ref == 'stable' || inputs.version != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:

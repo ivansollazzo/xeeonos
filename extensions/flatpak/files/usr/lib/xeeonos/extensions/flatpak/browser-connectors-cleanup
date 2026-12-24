@@ -1,7 +1,7 @@
 #!/bin/sh
 # Cleanup= of the extension flatpak: takes back what browser-connectors-setup
 # gave, and the Firefox setting that tmpfiles copied (docs/flatpak.md).
-for app in $(cat /usr/share/xeeonos/firefox/browsers); do
+for app in $(cat /usr/share/xeeonos/browser-connectors/browsers); do
     f=/var/lib/flatpak/overrides/$app
     [ -f "$f" ] && sed -i '/^org\.freedesktop\.NativeMessagingProxy=talk$/d' "$f"
 done

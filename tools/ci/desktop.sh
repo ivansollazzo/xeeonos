@@ -343,6 +343,11 @@ settings_page multitasking
 echo SHOW-SETTINGS-multitasking
 sleep 25
 as_test gsettings get io.github.xeeonos.desktop workspace-popup | sed s,^,WSPOPUP-default-,
+# Privacy & Security: Disk Encryption, Firewall and the Browsers group with
+# the switch for the browser connectors (extension flatpak), on.
+settings_page privacy
+echo SHOW-SETTINGS-privacy
+sleep 25
 settings_page dock
 echo SHOW-SETTINGS-dock
 sleep 25
@@ -625,6 +630,8 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-desktop" out/screen-settings-desktop.ppm \
     --wait "SHOW-SETTINGS-multitasking" 12 \
     --shot "SHOW-SETTINGS-multitasking" out/screen-settings-multitasking.ppm \
+    --wait "SHOW-SETTINGS-privacy" 12 \
+    --shot "SHOW-SETTINGS-privacy" out/screen-settings-privacy.ppm \
     --wait "SHOW-SETTINGS-dock" 12 \
     --shot "SHOW-SETTINGS-dock" out/screen-settings-dock.ppm \
     --wait "SHOW-SETTINGS-nodock" 12 \
@@ -748,7 +755,7 @@ for shot in greeter desktop window qs-window cal-window qs-window125 cal-window1
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
     glasswin-100 glasswin-125 glasswin-150 \
     settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-multitasking \
-    settings-nodock settings-glass; do
+    settings-privacy settings-nodock settings-glass; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi

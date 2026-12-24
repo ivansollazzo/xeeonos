@@ -4,6 +4,6 @@
 # permission to talk to it. Only browsers: other applications do not.
 # Once (a permission the user takes away later is not given back).
 set -e
-for app in $(cat /usr/share/xeeonos/firefox/browsers); do
+for app in $(cat /usr/share/xeeonos/browser-connectors/browsers); do
     flatpak override --system --talk-name=org.freedesktop.NativeMessagingProxy "$app"
 done

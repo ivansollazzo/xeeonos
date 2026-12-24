@@ -79,7 +79,7 @@ registers such a helper, not only KeePassXC:
   finds the helper and starts it for the browser.
 - **Only browsers may talk to it**: `browser-connectors-setup` (the
   extension's `Setup=`) gives the browsers listed in
-  `/usr/share/xeeonos/firefox/browsers` (today Firefox, `org.mozilla.firefox`)
+  `/usr/share/xeeonos/browser-connectors/browsers` (today Firefox, `org.mozilla.firefox`)
   the permission `--talk-name=org.freedesktop.NativeMessagingProxy`, as a
   system override (`flatpak override --system --show org.mozilla.firefox`).
   No other application gets it. It is given once: taken away later (for
@@ -89,12 +89,19 @@ registers such a helper, not only KeePassXC:
   by default. Firefox from Flathub reads default settings from
   `/var/lib/flatpak/extension/org.mozilla.firefox.systemconfig/x86_64/stable/defaults/pref/`
   on the host: a `tmpfiles.d` line copies
-  `/usr/share/xeeonos/firefox/xeeonos-browser-connectors.js` there at boot.
+  `/usr/share/xeeonos/browser-connectors/xeeonos-browser-connectors.js` there at boot.
 - **Helpers only from the home**: the proxy looks only in
   `~/.mozilla/native-messaging-hosts` and
   `~/.config/mozilla/native-messaging-hosts` (`XNMP_HOST_LOCATIONS`, in a
   drop-in of its user service). KeePassXC from Flathub registers its helper
   there by itself (Settings, Browser Integration, Firefox).
+- **A switch for each user**: Settings, Privacy & Security, Browsers, "App
+  Connections" (on by default). Off writes
+  `org.freedesktop.NativeMessagingProxy=none` in the user's own override of
+  each listed browser (`~/.local/share/flatpak/overrides/`, it wins over the
+  system one), on takes that line away; no password needed. The browser
+  sees the change at its next start. The group is not shown without the
+  extension.
 - Turning the extension off takes the permission and the setting back
   (`browser-connectors-cleanup`, its `Cleanup=`).
 

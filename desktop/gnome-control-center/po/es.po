@@ -675,6 +675,10 @@ msgstr "Ninguno (una compilación de desarrollo)"
 msgid "Update Channel"
 msgstr "Canal de actualización"
 
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
+msgid "Build Code"
+msgstr "Código de compilación"
+
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:525
 msgid "System"
 msgstr "Sistema"

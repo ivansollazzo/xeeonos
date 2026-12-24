@@ -168,7 +168,17 @@ fn download_and_install(
         .ok_or_else(|| err("the source contains no XeeonOS version"))?;
     // Whatever the outcome, the "update available" note is refreshed below.
     set_available(None);
-    match compare(&new, &current) {
+    // Newer or not is decided by the build codes (version::compare_builds),
+    // not by the version names: after a change of channel the newer build
+    // can have a version that sorts lower (26.12.7 -> 26.12-testing.481).
+    let new_build = crate::version::build_in(&names, &new);
+    let current_build = crate::version::running_build();
+    match crate::version::compare_builds(
+        &new,
+        new_build.as_deref(),
+        &current,
+        current_build.as_deref(),
+    ) {
         Ordering::Equal => {
             set_installed(None);
             progress::status("up-to-date", Some(&current), "");
@@ -179,11 +189,21 @@ fn download_and_install(
             set_installed(None);
             progress::status("up-to-date", Some(&current), "");
             println!(
-                "The source has XeeonOS {new}, older than the running {current}: nothing to do."
+                "The source has XeeonOS {new}, built before the running {current}: nothing to do."
             );
+            if let Some(note) = channel_note(&current) {
+                println!("{note}");
+            }
             return Ok(());
         }
         Ordering::Greater => {}
+    }
+    if let (Some(c), Some(n)) = (
+        crate::version::channel_of(&current),
+        crate::version::channel_of(&new),
+    ) && c != n
+    {
+        println!("Change of channel: from {c} (XeeonOS {current}) to {n} (XeeonOS {new}).");
     }
     // A version turned off here (it failed to start 3 times, or the
     // administrator went back from it with `xctl rollback`): `sudo xctl
@@ -264,6 +284,7 @@ fn download_and_install(
                 && !file.ends_with(".conf")
                 && !file.ends_with(".pkgdb.tar.zst")
                 && !file.ends_with(".build.txt")
+                && !file.contains(".build-")
                 && !file.ends_with(".chunks")
                 && !file.ends_with(".chunks-index")
         })
@@ -308,6 +329,21 @@ fn download_and_install(
             &new,
         ],
     )?;
+    // systemd-boot starts the version with the highest number: after a
+    // change of channel that may be the running one. The new version is
+    // preferred until it has started correctly (xctl boot-menu --sync then
+    // forgets it); if it fails to start 3 times, systemd-boot skips it and
+    // starts the running one again, as for any failed update.
+    if let Err(e) = boot::prefer(&new) {
+        if compare(&new, &current) == Ordering::Less {
+            return Err(err(format!(
+                "XeeonOS {new} is written to the disk, but the boot menu cannot be told to \
+                 start it ({e}): it would not start. Please report this problem."
+            )));
+        }
+        // It starts anyway: its number is the highest in the boot menu.
+        println!("Note: no preferred version in the boot menu ({e}).");
+    }
     for name in &wanted {
         crate::ext::store(&ext_dir, &new, name)?;
         println!("Extension {name}: installed for XeeonOS {new}.");
@@ -323,6 +359,21 @@ fn download_and_install(
     progress::status("done", Some(&new), "");
     println!("XeeonOS {new} is installed. Restart to start using it.");
     Ok(())
+}
+
+/// After "built before the running version": when the channel chosen is not
+/// the one of the running version (xctl channel set), say why nothing is
+/// installed yet.
+fn channel_note(current: &str) -> Option<String> {
+    let chosen = channel::current().ok().flatten()?;
+    let running = crate::version::channel_of(current)?;
+    (chosen != running).then(|| {
+        format!(
+            "The channel is now {chosen}, but its latest build is older than XeeonOS {current} \
+             ({running}): XeeonOS installs only newer builds. You stay on {current} until \
+             {chosen} publishes a newer one, then it is installed as a normal update."
+        )
+    })
 }
 
 /// Only one `xctl update` at a time: an exclusive lock on a file in /run,

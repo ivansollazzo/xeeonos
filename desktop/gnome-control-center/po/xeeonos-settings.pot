@@ -664,6 +664,10 @@ msgstr ""
 msgid "Update Channel"
 msgstr ""
 
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
+msgid "Build Code"
+msgstr ""
+
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:525
 msgid "System"
 msgstr ""

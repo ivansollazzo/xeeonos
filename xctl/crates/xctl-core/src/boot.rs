@@ -28,7 +28,6 @@
 //! itself (docs/rollback.md).
 
 use crate::i18n::tr;
-use std::cmp::Ordering;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -159,13 +158,45 @@ pub fn bad_versions() -> Vec<String> {
         .collect()
 }
 
-/// The version to go back to from `current`: the newest one that is older
-/// and not bad.
+/// The version to go back to from `current`: the other one that has started
+/// correctly here (no counter: not bad, not still waiting for its first
+/// start). Not by version number: after a change of channel (xctl channel)
+/// the version left can have a higher number than the running one
+/// (26.12.7 -> 26.12-testing.481).
 pub fn previous<'a>(entries: &'a [Entry], current: &str) -> Option<&'a Entry> {
     entries
         .iter()
-        .filter(|e| !e.is_bad() && compare(&e.version, current) == Ordering::Less)
+        .filter(|e| e.version != current && e.tries_left.is_none())
         .max_by(|a, b| compare(&a.version, &b.version))
+}
+
+/// The UEFI variable that makes systemd-boot start one version first
+/// (`bootctl set-preferred`), whatever its number, as long as it has
+/// attempts left: once they are used up, systemd-boot skips it and starts
+/// the version before, as for any failed update.
+const PREFERRED_VAR: &str =
+    "/sys/firmware/efi/efivars/LoaderEntryPreferred-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f";
+
+/// Start `version` at the next boots (see PREFERRED_VAR): `xctl update` sets
+/// it for the version it installs. systemd-boot itself sorts by version
+/// number, and after a change of channel the new version can have a lower
+/// number than the running one.
+pub fn prefer(version: &str) -> Result<()> {
+    crate::util::run(
+        "bootctl",
+        &["set-preferred", &format!("xeeonos_{version}.efi")],
+    )
+}
+
+/// Forget the preferred version, once it has started correctly (or when
+/// going back from it): from then on the menu holds only the running
+/// version, and the next update sets its own.
+pub fn clear_preferred() -> Result<bool> {
+    if !Path::new(PREFERRED_VAR).exists() {
+        return Ok(false);
+    }
+    crate::util::run("bootctl", &["set-preferred", ""])?;
+    Ok(true)
 }
 
 /// Is the /usr of this version still on the disk (its slot is labeled with
@@ -294,6 +325,9 @@ pub fn rollback(args: &[String]) -> Result<()> {
     // Mark the running version as bad: 0 attempts left.
     let bad = format!("xeeonos_{}+0-{}.efi", running.version, running.tries_done);
     move_file(&running.path(&esp), &running.path(&esp).with_file_name(bad))?;
+    // systemd-boot would skip it anyway (no attempts left): no preference
+    // left behind.
+    clear_preferred()?;
 
     println!(
         "XeeonOS {current} is disabled. Restart to go back to XeeonOS {}.",
@@ -344,7 +378,30 @@ mod tests {
         .filter_map(|f| parse_entry(f))
         .collect();
         assert_eq!(previous(&list, "1.0.2").unwrap().version, "1.0.1");
-        assert_eq!(previous(&list, "1.0.0"), None);
+        // Not by number: the other version that started here.
+        assert_eq!(previous(&list, "1.0.0").unwrap().version, "1.0.2");
+        // After a change of channel: the version left has a higher number.
+        let list: Vec<Entry> = [
+            "xeeonos_26.12.7.efi",               // left (stable)
+            "xeeonos_26.12-testing.481+2-1.efi", // running, on trial
+        ]
+        .iter()
+        .filter_map(|f| parse_entry(f))
+        .collect();
+        assert_eq!(
+            previous(&list, "26.12-testing.481").unwrap().version,
+            "26.12.7"
+        );
+        // A version installed but not started yet, or failed: never.
+        let list: Vec<Entry> = [
+            "xeeonos_26.12-testing.481+3-0.efi", // waits for the restart
+            "xeeonos_26.12-testing.470+0-3.efi", // failed
+            "xeeonos_26.12.7.efi",               // running
+        ]
+        .iter()
+        .filter_map(|f| parse_entry(f))
+        .collect();
+        assert_eq!(previous(&list, "26.12.7"), None);
     }
 
     #[test]

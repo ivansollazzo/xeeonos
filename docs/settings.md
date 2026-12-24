@@ -23,7 +23,10 @@ separate XeeonOS app.
 | Dock (after Desktop) | size, position, hide automatically, dots of open apps | none: the dock's own GSettings |
 
 Opened from its icon, Settings always starts on the **Overview**, not on
-the page used last; a page asked by name (below) opens that page. The
+the page used last; a page asked by name (below) opens that page. A page
+opened from the Overview slides in over it, like a GNOME subpage, and going
+back (two-finger swipe, the back arrow, Alt+Left, the mouse back button)
+slides back to the Overview, also from a subpage of System. The
 Overview says only what the pages say, in their words: Security is the
 disk password (Disk Encryption), the firewall (Firewall) and Secure Boot
 (the same EFI variable as GNOME's Device Security); Battery is GNOME's

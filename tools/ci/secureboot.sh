@@ -60,11 +60,11 @@ echo "::endgroup::"
 echo "::group::3. Update to the next version, which starts with Secure Boot and the TPM"
 tools/boot-test.sh "${sb[@]}" --http build/update-next "${keyring[@]}" \
     --run "/bin/sh -c 'systemctl start network-online.target && /usr/bin/xctl update --from http://10.0.2.2:8080 --keyring /run/credentials/@system/xctl.keyring'" \
-    --expect "XeeonOS $NEXT is installed" \
+    --expect "XeeonOS $NEXT(, build number [0-9A-Z]+)?,? is installed" \
     out/disk.raw out/serial-secureboot-3-update.log
 tools/boot-test.sh "${sb[@]}" \
     --run "/bin/sh -c 'xctl status; xctl status --check'" \
-    --expect "XeeonOS $NEXT \(build" \
+    --expect "Version: +$NEXT[[:cntrl:]]*$" \
     --expect "Encrypted: +yes, password on, opened by the TPM" \
     --expect "Secure Boot: on" \
     --expect "check: sealed system OK" \

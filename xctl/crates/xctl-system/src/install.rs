@@ -447,7 +447,10 @@ fn install(
     let payload = find_payload(&dir)?;
     progress.step(
         "verify",
-        &format!("Checking the files of XeeonOS {}...", payload.version),
+        &format!(
+            "Checking the files of XeeonOS {}...",
+            crate::version::display(&payload.version)
+        ),
     );
     check_hashes(&dir).map_err(|_| err("the installation files are damaged"))?;
 
@@ -536,7 +539,8 @@ fn install(
 
     Ok(format!(
         "XeeonOS {} is installed on {}. Remove the installation medium and restart.",
-        payload.version, disk.path
+        crate::version::display(&payload.version),
+        disk.path
     ))
 }
 

@@ -139,30 +139,33 @@ fn show(check: bool) -> Result<()> {
     let root_fs =
         output_opt("findmnt", &["--noheadings", "--output", "FSTYPE", "/"]).unwrap_or_default();
 
-    println!("XeeonOS {version} (build {build})");
-    if let Some(code) = os.get("XEEONOS_BUILD") {
-        // The code that decides which build is newer (xctl update).
-        println!("Build code:  {code}");
+    // The readable name (version::display), then the build number: the code
+    // that decides which build is newer (xctl update).
+    println!("XeeonOS {}", crate::version::display(version));
+    if let Some(code) = crate::version::running_build() {
+        println!("Build number: {code}");
     }
+    println!("Built on:     {}", built_on(build));
+    println!("Version:      {version}");
     if let Some(snapshot) = os.get("XEEONOS_ARCH_SNAPSHOT") {
-        println!("Based on:    Arch Linux (snapshot {snapshot})");
+        println!("Based on:     Arch Linux (snapshot {snapshot})");
     }
     println!(
-        "Channel:     {}",
+        "Channel:      {}",
         channel.as_deref().unwrap_or("none (development build)")
     );
     println!(
-        "/usr:        {usr_source} (read-only: {}, verity: {})",
+        "/usr:         {usr_source} (read-only: {}, verity: {})",
         yes_no(usr_read_only),
         yes_no(usr_verity)
     );
     if let Some(extensions) = crate::ext::summary() {
-        println!("Extensions:  {extensions} (xctl extensions)");
+        println!("Extensions:   {extensions} (xctl extensions)");
     }
     if let Some(apps) = crate::apps::summary() {
-        println!("Apps:        {apps} (default applications, Flathub)");
+        println!("Apps:         {apps} (default applications, Flathub)");
     }
-    println!("Data (/):    {root_fs}");
+    println!("Data (/):     {root_fs}");
     // Without root rights the LUKS header cannot be read: say only whether
     // the data partition is encrypted.
     let encryption = match crate::encryption::data_partition() {
@@ -177,28 +180,33 @@ fn show(check: bool) -> Result<()> {
         },
         Ok(_) => "yes".to_string(),
     };
-    println!("Encrypted:   {encryption}");
-    println!("Secure Boot: {}", crate::secureboot::describe());
+    println!("Encrypted:    {encryption}");
+    println!("Secure Boot:  {}", crate::secureboot::describe());
     for v in crate::boot::bad_versions() {
         if v != version {
             println!(
-                "Update:      XeeonOS {v} is turned off here (it did not start, or you went back from it); sudo xctl update installs it again"
+                "Update:       XeeonOS {} is turned off here (it did not start, or you went back from it); sudo xctl update installs it again",
+                crate::version::display(&v)
             );
         }
     }
-    if let Some(v) = crate::update::installed().filter(|v| v != version) {
-        println!("Update:      XeeonOS {v} is installed: restart to start using it");
-    } else if let Some(v) = crate::update::available() {
-        println!("Update:      XeeonOS {v} is available (sudo xctl update)");
+    let note = |path| {
+        crate::update::read_note(path)
+            .map(|(v, b)| (v.clone(), crate::version::subject(&v, b.as_deref())))
+    };
+    if let Some((_, name)) = note(crate::config::UPDATE_INSTALLED).filter(|(v, _)| v != version) {
+        println!("Update:       XeeonOS {name} is installed: restart to start using it");
+    } else if let Some((_, name)) = note(crate::config::UPDATE_AVAILABLE) {
+        println!("Update:       XeeonOS {name} is available (sudo xctl update)");
     }
     for problem in crate::health::problems() {
-        println!("Disk health: PROBLEM: {problem} (see xctl health)");
+        println!("Disk health:  PROBLEM: {problem} (see xctl health)");
     }
     if let Some(last) = crate::snapshots::list()
         .ok()
         .and_then(|l| l.last().cloned())
     {
-        println!("Snapshot:    {last} (newest; see xctl snapshots)");
+        println!("Snapshot:     {last} (newest; see xctl snapshots)");
     }
 
     let mut slots = Vec::new();
@@ -285,6 +293,15 @@ fn usr_mount(lines: &str) -> (String, bool) {
             .iter()
             .all(|m| m.1.trim().split(',').any(|o| o == "ro"));
     (source, read_only)
+}
+
+/// BUILD_ID (`20270104`, the day of the build) as `2027-01-04`.
+fn built_on(build: &str) -> String {
+    if build.len() == 8 && build.bytes().all(|b| b.is_ascii_digit()) {
+        format!("{}-{}-{}", &build[..4], &build[4..6], &build[6..])
+    } else {
+        build.to_string()
+    }
 }
 
 fn yes_no(b: bool) -> &'static str {

@@ -38,7 +38,7 @@ echo "::endgroup::"
 echo "::group::1b. The version check sees the next version, downloading only the manifest"
 tools/boot-test.sh --http out/manifest-only "${keyring[@]}" \
     --run "/bin/sh -c 'systemctl start network-online.target && /usr/bin/xctl update --check --from http://10.0.2.2:8080 --keyring /run/credentials/@system/xctl.keyring'" \
-    --expect "XeeonOS $NEXT is available \(running: $VERSION\)" \
+    --expect "XeeonOS $NEXT(, build number [0-9A-Z]+)?,? is available \\(running: $VERSION(, build number [0-9A-Z]+)?\\)" \
     out/disk.raw out/serial-1b-check.log
 echo "::endgroup::"
 
@@ -51,7 +51,7 @@ tools/boot-test.sh --http build/update-next "${keyring[@]}" \
     --run "/bin/sh -c 'systemctl start network-online.target && { (while sleep 0.5; do cat /run/xctl-status 2>/dev/null; done) > /run/status-samples & XCTL_STATUS=/run/xctl-status /usr/bin/xctl update --from http://10.0.2.2:8080 --keyring /run/credentials/@system/xctl.keyring; sed s,^,STATUS-, /run/xctl-status; grep percent= /run/status-samples | tail -n 1 | sed s,^,LASTPCT-,; grep -q phase=install /run/status-samples && echo SAW-INSTALL; grep -q phase=prepare /run/status-samples && echo SAW-PREPARE; }'" \
     --expect "Delta update: [0-9]+ of [0-9]+ MiB of /usr already here" \
     --expect "Delta update: the new /usr image is complete and verified" \
-    --expect "XeeonOS $NEXT is installed" \
+    --expect "XeeonOS $NEXT(, build number [0-9A-Z]+)?,? is installed" \
     --expect "STATUS-phase=done" \
     --expect "STATUS-version=$NEXT" \
     --expect "LASTPCT-percent=[1-9][0-9]*" \
@@ -62,7 +62,7 @@ echo "::endgroup::"
 
 echo "::group::3. The next version boots from slot B"
 tools/boot-test.sh \
-    --expect "XeeonOS $NEXT \(build" \
+    --expect "Version: +$NEXT[[:cntrl:]]*$" \
     --expect "xeeonos_$NEXT  \(running\)" \
     --expect "xeeonos_${VERSION}[[:space:]]*\$" \
     --expect "$NEXT +good, running" \
@@ -73,7 +73,7 @@ echo "::endgroup::"
 
 echo "::group::3b. Already up to date: nothing is downloaded"
 tools/boot-test.sh --http out/manifest-only "${keyring[@]}" --run "$check" \
-    --expect "XeeonOS $NEXT is up to date" \
+    --expect "XeeonOS $NEXT(, build number [0-9A-Z]+)? is up to date" \
     out/disk.raw out/serial-3b-up-to-date.log
 [[ $(grep -c "is up to date" out/serial-3b-up-to-date.log) -ge 2 ]]
 echo "::endgroup::"
@@ -86,14 +86,14 @@ echo "::group::4. The previous version out of the boot menu; xctl rollback"
 tools/boot-test.sh --run "/bin/sh -c 'B=\$(bootctl -p); systemctl start xeeonos-boot-menu.service; ls \$B/EFI/Linux | sed s,^,MENU-,; ls \$B/EFI/xeeonos/previous | sed s,^,KEPT-,; bootctl list --no-pager | grep -c title: | sed s,^,ENTRIES-,; /usr/bin/xctl rollback --yes; ls \$B/EFI/Linux | sed s,^,AFTER-,'" \
     --expect "MENU-xeeonos_$NEXT\.efi" \
     --expect "KEPT-xeeonos_$VERSION\.efi" \
-    --expect "XeeonOS $NEXT is disabled. Restart to go back to XeeonOS $VERSION\." \
+    --expect "XeeonOS $NEXT(, build number [0-9A-Z]+)? is disabled\. Restart to go back to XeeonOS $VERSION(, build number [0-9A-Z]+)?\." \
     --expect "AFTER-xeeonos_$VERSION\.efi" \
     out/disk.raw out/serial-4-rollback.log
 echo "::endgroup::"
 
 echo "::group::5. The previous version boots again"
 tools/boot-test.sh \
-    --expect "XeeonOS $VERSION \(build" \
+    --expect "Version: +$VERSION[[:cntrl:]]*$" \
     --expect "$VERSION +good, running" \
     --expect "$NEXT +bad" \
     --expect "check: sealed system OK" \
@@ -110,13 +110,13 @@ tools/boot-test.sh --http out/update-no-delta "${keyring[@]}" --run "$check" \
     --expect "XeeonOS $NEXT is turned off on this computer" \
     --expect "Delta update not possible \(.*\): downloading the whole image" \
     --expect "The copy of XeeonOS $NEXT on this computer was removed" \
-    --expect "XeeonOS $NEXT is installed" \
+    --expect "XeeonOS $NEXT(, build number [0-9A-Z]+)?,? is installed" \
     out/disk.raw out/serial-5b-reinstall.log
 echo "::endgroup::"
 
 echo "::group::5c. The version installed again boots"
 tools/boot-test.sh \
-    --expect "XeeonOS $NEXT \(build" \
+    --expect "Version: +$NEXT[[:cntrl:]]*$" \
     --expect "$NEXT +good, running" \
     --expect "check: sealed system OK" \
     out/disk.raw out/serial-5c-after-reinstall.log
@@ -131,7 +131,7 @@ echo "::endgroup::"
 # Back to the first version, so that the broken one replaces the next one.
 echo "::group::5d. xctl rollback again"
 tools/boot-test.sh --run "/usr/bin/xctl rollback --yes" \
-    --expect "XeeonOS $NEXT is disabled. Restart to go back to XeeonOS $VERSION\." \
+    --expect "XeeonOS $NEXT(, build number [0-9A-Z]+)? is disabled\. Restart to go back to XeeonOS $VERSION(, build number [0-9A-Z]+)?\." \
     out/disk.raw out/serial-5d-rollback-again.log
 echo "::endgroup::"
 
@@ -147,14 +147,14 @@ dd if=/dev/urandom of="$(echo "$src"/xeeonos_"$BROKEN".usr-x86-64.*.raw)" bs=1M 
 SIGNING_KEY="XeeonOS CI test key" tools/mkupdate.sh "$src" "$BROKEN" out/update-broken
 rm -rf "$src"
 tools/boot-test.sh --http out/update-broken "${keyring[@]}" --run "$update" \
-    --expect "XeeonOS $BROKEN is installed" \
+    --expect "XeeonOS $BROKEN(, build number [0-9A-Z]+)?,? is installed" \
     out/disk.raw out/serial-6-update-broken.log
 echo "::endgroup::"
 
 echo "::group::7. After 3 failed attempts, the previous version starts"
 TIMEOUT=900 tools/boot-test.sh --allow-reboot \
     --expect "XeeonOS: this version failed to start; restarting" \
-    --expect "XeeonOS $VERSION \(build" \
+    --expect "Version: +$VERSION[[:cntrl:]]*$" \
     --expect "$VERSION +good, running" \
     --expect "$BROKEN +bad" \
     --expect "check: sealed system OK" \

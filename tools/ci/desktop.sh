@@ -301,8 +301,8 @@ sleep 45
 geom cal-window200 datemenu
 # From 125% back to 100% with the dock hidden behind a maximized window,
 # then the window closed: the dock, made again for the new scale, slides
-# in with its glass in step (DOCKSTEP- lines below; on #132 the check saw
-# the dock 80 px high over a 64 px glass for one frame).
+# in with its glass in step (DOCKSTEP- lines below; on #132 the dock was
+# drawn 80 px high over a 64 px glass for one frame).
 scale 1.25
 runuser -u test -- env $session_vars ptyxis --new-window --maximize -- sleep 40 >>/tmp/ptyxis.log 2>&1 &
 sleep 15
@@ -423,6 +423,8 @@ sleep 5
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|glass on|window glass|icon labels)' \
     | uniq | sed s,^,LOOK-,
 echo "LOOK-GLASSES-$glasses"
+# The bar's black part and the dock slid with the workspaces (SHOW-SWITCH).
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS (Shell: bar strips|Dock: followed)' | head -5 | sed s,^,SWITCH-,
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'JS ERROR|JS WARNING|Gjs-WARNING|Exception' \
     | tail -30 | cut -c1-300 | sed s,^,JSERR-,
 as_test gsettings get org.gnome.desktop.interface font-name | sed s,^,FONT-,
@@ -748,6 +750,8 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on light\)" \
     --expect "LOOK-XeeonOS Shell: top bar solid" \
     --expect "FLASH-bar-stayed-clear" \
+    --expect "SWITCH-XeeonOS Shell: bar strips while switching workspace: 1" \
+    --expect "SWITCH-XeeonOS Dock: followed the workspaces \(0 1" \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on dark\)" \
     --expect "LOOK-XeeonOS Shell: look light \(luminance 0\.[5-9]" \
     --expect "LOOK-XeeonOS Shell: look dark \(luminance 0\.[0-4]" \

@@ -16,7 +16,7 @@ What XeeonOS changed:
 - the name, UUID, settings schema and gettext domain (`xeeonos-dock`), so
   it never mixes with a Dash to Dock that someone installs;
 - its own preferences window is gone (prefs.js, Settings.ui): the dock has
-  a page in Settings ("Dock": size, position, hiding, running indicators,
+  a page in Settings ("Dock": size, position, hiding, running indicators, trash,
   `desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c`), and the
   menu of the app grid button opens it ("Dock Settings…");
 - the XeeonOS defaults are the defaults of the schema: bottom, hides when a
@@ -27,6 +27,9 @@ What XeeonOS changed:
 - the hidden dock shows only when the pointer pushes against the part of
   the screen edge where the dock is, not anywhere along the edge
   (`_edgeSpan()` in `docking.js`);
+- while the workspaces slide, the dock slides out or in with them, also
+  under the fingers on the touchpad (`_followSwitch()` in `docking.js`,
+  `overlapsOn()` in `intellihide.js`);
 - what XeeonOS never uses is removed, with its settings: Dash to Dock's
   built-in theme is always on (its `dashtodock` class and the
   `dashtodockContainer` name are what XeeonOS Shell's glass styles) and

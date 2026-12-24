@@ -5,7 +5,8 @@
 //   and veiled, both fading out downwards; light veil and dark text over a
 //   light wallpaper, dark veil and white text otherwise (one threshold on
 //   the brightness of the strip under the bar); GNOME's black bar as soon
-//   as a window touches it;
+//   as a window touches it; while workspaces slide, the black part slides
+//   with the workspaces whose bar is black, following the touchpad;
 // - the dock as dark glass: the wallpaper blurred behind it under the
 //   bar's dark veil, always (also over a light wallpaper), a soft shadow.
 // - the menus (quick settings, calendar, every popup menu) as dark glass:
@@ -377,6 +378,14 @@ class SmallWallpaper {
 // linear luminance of the (blurred) wallpaper under the bar. Above LIGHT:
 // light veil and dark text and icons; below: dark veil and white.
 const LIGHT = 0.5;
+// The linear luminance of a Cogl.Color (0-255 channels), as the rule above.
+function luminance(color) {
+    const lin = v => {
+        v /= 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * lin(color.red) + 0.7152 * lin(color.green) + 0.0722 * lin(color.blue);
+}
 // The settings of XeeonOS Desktop Icons (desktop/desktop-icons).
 const ICONS_SCHEMA = 'org.gnome.shell.extensions.xeeonos-desktop-icons';
 // The veils, as [r, g, b, alpha at their strongest].
@@ -465,6 +474,53 @@ class BarVeil extends St.DrawingArea {
     }
 });
 
+// While workspaces slide, the bar's solid part slides with the workspaces
+// whose bar is solid (a window touches it): a strip of the solid bar's
+// colour on top of the picture of each such workspace, in the pictures
+// GNOME slides (so it follows the touchpad 1:1 and comes back with a
+// cancelled gesture), and the bar itself clear. Over a strip, the bar's
+// text and icons take the solid bar's colours: this shader turns the grey
+// pixels of the bar (text, symbolic icons) to the opposite grey inside the
+// `spans` (two, from x to x, in the bar's pixels; empty when x1 <= x0),
+// when the clear bar's text would not show on the strip (dark text over a
+// dark strip, or light over light). Coloured pixels (app icons) stay.
+const INK_DECLARATIONS = `
+uniform float width;
+uniform vec4 spans;
+`;
+const INK_CODE = `
+float x = cogl_tex_coord_in[0].x * width;
+float inside = max(clamp(min(x - spans.x, spans.y - x) + 0.5, 0.0, 1.0),
+                   clamp(min(x - spans.z, spans.w - x) + 0.5, 0.0, 1.0));
+float a = cogl_color_out.a;
+if (inside > 0.0 && a > 0.0) {
+    vec3 c = cogl_color_out.rgb / a;
+    float grey = 1.0 - smoothstep(0.08, 0.2, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)));
+    vec3 ink = vec3(1.0) - c;
+    cogl_color_out.rgb = mix(c, ink, inside * grey) * a;
+}
+`;
+
+const BarInk = GObject.registerClass(
+class BarInk extends Clutter.ShaderEffect {
+    vfunc_get_static_snippet() {
+        return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, INK_DECLARATIONS, INK_CODE);
+    }
+
+    // `spans`: up to two [x0, x1] in the bar's pixels.
+    place(width, spans) {
+        const flat = [-1, -1, -1, -1];
+        spans.slice(0, 2).forEach(([x0, x1], i) => {
+            // From the bar's own edge: no soft edge on its first pixel.
+            flat[2 * i] = x0 <= 0 ? -1 : x0;
+            flat[2 * i + 1] = x1;
+        });
+        this.set_uniform_float('width', 1, [width]);
+        this.set_uniform_float('spans', 4, flat);
+        this.queue_repaint();
+    }
+});
+
 // Over the wallpaper the bar is clear, over the veil above, its text and
 // icons dark or white, with a soft shadow like the dock's (stylesheet.css:
 // classes xeeonos-clear + xeeonos-on-light or xeeonos-on-dark). As soon as
@@ -480,6 +536,8 @@ class TopBar {
         this._wallpaper = wallpaper;
         this._state = '';
         this.light = null;
+        // Until the bar was solid once: GNOME's dark bar.
+        this._solidColor = new Cogl.Color({red: 0, green: 0, blue: 0, alpha: 255});
         this._veil = new BarVeil(wallpaper);
         this._windows = new Set();
         // Windows shown at least once. A new window is known (window-created)
@@ -502,6 +560,13 @@ class TopBar {
         Main.panel.connectObject('notify::height', () => this.update(true), this);
         for (const actor of global.get_window_actors())
             this._watch(actor.meta_window, true);
+        // A workspace switch: GNOME's pictures of the workspaces, one group
+        // per monitor, added to the top layer while they slide.
+        this._switch = null;
+        Main.uiGroup.connectObject('child-added', (_g, actor) => {
+            if (actor instanceof WorkspaceAnimation.MonitorGroup)
+                this._switchBegin(actor);
+        }, this);
         this._injections = new InjectionManager();
         const bar = this;
         this._injections.overrideMethod(WorkspaceAnimation.WorkspaceBackground.prototype,
@@ -531,6 +596,117 @@ class TopBar {
             this._switchLogged = true;
             console.log('XeeonOS Shell: bar veil while switching workspace');
         }
+    }
+
+    // The workspaces start to slide (a gesture, or a keyboard switch that
+    // GNOME animates): a strip of the solid bar on the picture of each
+    // workspace whose bar is solid, the bar clear while they slide. Not
+    // over a workspace with a full-screen window (it covers the bar).
+    _switchBegin(group) {
+        const primary = Main.layoutManager.primaryMonitor;
+        if (this._switch || !primary || group.index !== primary.index || Main.overview.visible)
+            return;
+        // Read again: the light or dark style may have changed since.
+        if (this._state === 'solid')
+            this._solidColor = Main.panel.get_theme_node().get_background_color();
+        const strips = [];
+        for (const picture of group._workspaceGroups ?? []) {
+            const ws = picture.workspace;
+            if (!ws || !this._covered(ws) ||
+                ws.list_windows().some(w => w.get_monitor() === primary.index && w.is_fullscreen()))
+                continue;
+            const strip = new Clutter.Actor({
+                name: 'xeeonosBarStrip',
+                reactive: false,
+                background_color: this._solidColor,
+            });
+            strip.set_position(0, 0);
+            strip.set_size(primary.width, Main.panel.height);
+            picture.add_child(strip);
+            strips.push({picture, strip});
+        }
+        this._switch = {group, strips, ink: null};
+        this._cancelUnswitch();
+        // The bar changes at once, also when the switch ends: no fade.
+        Main.panel.add_style_class_name('xeeonos-switching');
+        group.connectObject(
+            'notify::progress', () => this._switchMoved(),
+            'destroy', () => this._switchEnd(),
+            this);
+        this.update(true);
+        this._switchMoved();
+        if (!this._switchLoggedBar) {
+            this._switchLoggedBar = true;
+            console.log(`XeeonOS Shell: bar strips while switching workspace: ${strips.length}`);
+        }
+    }
+
+    // Where the strips are now, for the bar's text over them. The dark gap
+    // that GNOME leaves between two pictures counts as a dark strip.
+    _switchMoved() {
+        const sw = this._switch;
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!sw || !monitor)
+            return;
+        const width = monitor.width;
+        const from = sw.group._container.x;
+        const solidDark = luminance(this._solidColor) < LIGHT;
+        let spans = [];
+        if (this.light && solidDark) {
+            // Dark text: everything but the pictures with a clear bar.
+            const solid = new Set(sw.strips.map(({picture}) => picture));
+            const clear = sw.group._workspaceGroups
+                .filter(picture => !solid.has(picture))
+                .map(picture => from + picture.x)
+                .filter(x => x < width && x + width > 0)
+                .sort((a, b) => a - b);
+            let x = 0;
+            for (const at of clear) {
+                if (at > x)
+                    spans.push([x, at]);
+                x = at + width;
+            }
+            if (x < width)
+                spans.push([x, width + 1]);
+        } else if (!this.light && !solidDark) {
+            // Light text over a light solid bar.
+            spans = sw.strips.map(({picture}) => from + picture.x)
+                .filter(x => x < width && x + width > 0)
+                .map(x => [x, x + width]);
+        }
+        if (spans.length && !sw.ink) {
+            sw.ink = new BarInk();
+            Main.panel.add_effect(sw.ink);
+        }
+        sw.ink?.place(Main.panel.width, spans);
+    }
+
+    // The pictures are gone (GNOME destroys them at the end): the bar as
+    // the workspace now shown wants it, in the same frame.
+    _switchEnd() {
+        const sw = this._switch;
+        if (!sw)
+            return;
+        this._switch = null;
+        sw.group.disconnectObject(this);
+        if (sw.ink)
+            Main.panel.remove_effect(sw.ink);
+        for (const {strip} of sw.strips)
+            strip.destroy();
+        this.update(true);
+        // Without the fade only once the new look is in place (St may
+        // compute the style later, and then both changes together faded).
+        this._unswitchId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+            this._unswitchId = 0;
+            Main.panel.remove_style_class_name('xeeonos-switching');
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _cancelUnswitch() {
+        if (this._unswitchId)
+            GLib.source_remove(this._unswitchId);
+        this._unswitchId = 0;
     }
 
     // `shown`: a window that was there before us counts as shown.
@@ -625,7 +801,7 @@ class TopBar {
         let state = 'solid';
         if (Main.overview.visible)
             state = 'overview';
-        else if (monitor && !this._covered())
+        else if (monitor && (this._switch || !this._covered()))
             state = light ? 'on light' : 'on dark';
         if (state === this._state && !again)
             return;
@@ -650,9 +826,17 @@ class TopBar {
             else
                 panel.remove_style_class_name(name);
         }
+        // GNOME's solid bar colour (light or dark with the style), for the
+        // strips that slide while switching workspace.
+        if (state === 'solid')
+            this._solidColor = panel.get_theme_node().get_background_color();
     }
 
     destroy() {
+        this._switchEnd();
+        this._cancelUnswitch();
+        Main.panel.remove_style_class_name('xeeonos-switching');
+        Main.uiGroup.disconnectObject(this);
         this._injections.clear();
         this._frame.cancel();
         for (const win of this._windows)
@@ -1016,7 +1200,7 @@ class DockGlass extends Clutter.Actor {
             this._outOfStep++;
             console.log(`XeeonOS Shell: dock glass out of step by ${off.toFixed(1)} px` +
                 ` (dock ${Math.round(w)}x${Math.round(h)}+${Math.round(x)}+${Math.round(y)},` +
-                ` glass ${Math.round(gw - 2 * m)}x${Math.round(gh - 2 * m)}+${Math.round(gx + m)}+${Math.round(gy + m)},` +
+                ` glass ${Math.round(gw)}x${Math.round(gh)}+${Math.round(gx)}+${Math.round(gy)},` +
                 ` last state: ${this._lastState})`);
             // Back in place for the next frame whatever was missed.
             this._sync();

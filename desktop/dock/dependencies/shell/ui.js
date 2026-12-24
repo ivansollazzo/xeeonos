@@ -13,6 +13,7 @@ export * as SearchController from 'resource:///org/gnome/shell/ui/searchControll
 export * as ShellMountOperation from 'resource:///org/gnome/shell/ui/shellMountOperation.js';
 export * as SwitcherPopup from 'resource:///org/gnome/shell/ui/switcherPopup.js';
 export * as Workspace from 'resource:///org/gnome/shell/ui/workspace.js';
+export * as WorkspaceAnimation from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 export * as WorkspaceSwitcherPopup from 'resource:///org/gnome/shell/ui/workspaceSwitcherPopup.js';
 export * as WorkspaceThumbnail from 'resource:///org/gnome/shell/ui/workspaceThumbnail.js';
 export * as WorkspacesView from 'resource:///org/gnome/shell/ui/workspacesView.js';

@@ -24,7 +24,7 @@ tools/boot-test.sh \
     --run "/bin/sh -c 'xctl status; xctl status --check; sed s,^,LOADER-, \$(bootctl -p)/loader/loader.conf'" \
     --expect "LOADER-timeout menu-hidden" \
     --expect "LOADER-editor no" \
-    --expect "XeeonOS $VERSION \(build" \
+    --expect "Version: +$VERSION[[:cntrl:]]*$" \
     --expect "check: sealed system OK" \
     out/target.raw out/serial-installed.log
 rm out/target.raw
@@ -52,7 +52,7 @@ tools/boot-test.sh \
     "out/xeeonos-$VERSION-net.iso" out/serial-install-net.log
 rm -r out/net-source
 tools/boot-test.sh \
-    --expect "XeeonOS $VERSION \(build" \
+    --expect "Version: +$VERSION[[:cntrl:]]*$" \
     --expect "check: sealed system OK" \
     out/target.raw out/serial-installed-net.log
 rm out/target.raw

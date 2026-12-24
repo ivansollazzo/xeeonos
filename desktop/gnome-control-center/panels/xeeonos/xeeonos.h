@@ -97,6 +97,7 @@ gboolean      xe_update_wants_attention (void);
 GtkWidget    *xeeonos_update_dot_new    (void);
 /* "XeeonOS is up to date" / "XeeonOS 27.1.1 is ready" for the row. */
 char         *xe_update_summary         (void);
+char         *xe_version_display        (const char *version);
 
 /* ---- pages ---- */
 

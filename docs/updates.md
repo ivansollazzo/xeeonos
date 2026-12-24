@@ -79,6 +79,18 @@ compared.
   repeated build leaves a gap, which does no harm. Pull requests take the
   next count without reserving it.
 
+**Names people read.** Settings, notifications, `xctl` and os-release's
+`PRETTY_NAME` show `XeeonOS 27.1 (testing build)` for a testing build and
+`XeeonOS 27.1.1` for a stable one; the code is shown apart as the **build
+number** ("Numero build" in Italian). Where two testing builds of the same
+month meet, the build number tells them apart ("Build number 2T4 · installed
+now 2T3"), and notifications say "A new testing build is available". The
+rule is in `version::display` (xctl), `tools/display-name.sh` (PRETTY_NAME,
+release titles), `xe_version_display` (Settings), `displayVersion` (XeeonOS
+Shell) and the update notifier: change them together. The files
+`/var/lib/xeeonos/update-available` and `update-installed` hold the version
+on the first line and its build code on the second.
+
 | Build | Code |
 |---|---|
 | last testing of cycle 1 | 1T24 |

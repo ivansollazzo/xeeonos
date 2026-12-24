@@ -93,8 +93,8 @@ echo "::group::1. A disk with XeeonOS $NEXT"
 WORK=$RUNNER_TEMP tools/ext/mkdisk.sh "$next" "$NEXT" out/disk.raw
 echo "::endgroup::"
 step 1 "XeeonOS $NEXT starts" "xctl status" \
-    --expect "XeeonOS $NEXT \(build" \
-    --expect "Build code: +$c_next" \
+    --expect "Version: +$NEXT[[:cntrl:]]*$" \
+    --expect "Build number: +$c_next" \
     --expect "$NEXT +good, running"
 
 step 2 "The other channel has an older build: nothing installed" "
@@ -103,17 +103,17 @@ xctl update --check \$X
 xctl update \$X
 $(in_menu "$VERSION") && echo INSTALLED-$VERSION || echo NOT-INSTALLED
 " --http out/channel-older "${keyring[@]}" \
-    --expect "The source has XeeonOS $VERSION, built before the running $NEXT: nothing to do" \
+    --expect "The source has XeeonOS $VERSION(, build number [0-9A-Z]+)?, which is older than the running XeeonOS $NEXT(, build number [0-9A-Z]+)?: nothing to do" \
     --expect "NOT-INSTALLED"
-[[ $(grep -c "built before the running" "out/serial-channels-2.log") -ge 2 ]]
+[[ $(grep -c "which is older than the running" "out/serial-channels-2.log") -ge 2 ]]
 
 step 3 "The other channel has a newer build, with a lower version: installed" "
 $fetch
 xctl update --check \$X
 xctl update \$X
 " --http out/channel-newer "${keyring[@]}" \
-    --expect "XeeonOS $VERSION is available \(running: $NEXT\)" \
-    --expect "XeeonOS $VERSION is installed"
+    --expect "XeeonOS $VERSION(, build number [0-9A-Z]+)?,? is available \\(running: $NEXT(, build number [0-9A-Z]+)?\\)" \
+    --expect "XeeonOS $VERSION(, build number [0-9A-Z]+)?,? is installed"
 
 step 4 "XeeonOS $VERSION starts; the preference goes once it started correctly" "
 xctl status
@@ -123,7 +123,7 @@ ls \$B/EFI/xeeonos/previous | sed s,^,KEPT-,
 ls /sys/firmware/efi/efivars | grep -q '^LoaderEntryPreferred-' && echo PREFERRED-LEFT || echo PREFERRED-NONE
 xctl status --check
 " \
-    --expect "XeeonOS $VERSION \(build" \
+    --expect "Version: +$VERSION[[:cntrl:]]*$" \
     --expect "$VERSION +good, running" \
     --expect "KEPT-xeeonos_$NEXT\.efi" \
     --expect "PREFERRED-NONE" \
@@ -133,15 +133,15 @@ step 5 "A build with a higher version but an older code: nothing installed" "
 $fetch
 xctl update \$X
 " --http out/channel-higher-version-older "${keyring[@]}" \
-    --expect "The source has XeeonOS $NEXT, built before the running $VERSION: nothing to do"
+    --expect "The source has XeeonOS $NEXT(, build number [0-9A-Z]+)?, which is older than the running XeeonOS $VERSION(, build number [0-9A-Z]+)?: nothing to do"
 
 step 6 "xctl rollback goes back to the version left, $NEXT" "
 xctl rollback --yes
 " \
-    --expect "XeeonOS $VERSION is disabled. Restart to go back to XeeonOS $NEXT\."
+    --expect "XeeonOS $VERSION(, build number [0-9A-Z]+)? is disabled\. Restart to go back to XeeonOS $NEXT(, build number [0-9A-Z]+)?\."
 
 step 7 "XeeonOS $NEXT starts again" "xctl status; xctl status --check" \
-    --expect "XeeonOS $NEXT \(build" \
+    --expect "Version: +$NEXT[[:cntrl:]]*$" \
     --expect "$NEXT +good, running" \
     --expect "$VERSION +bad" \
     --expect "check: sealed system OK"

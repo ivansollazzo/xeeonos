@@ -660,7 +660,7 @@ jobs:
             echo
             echo "## Download"
             echo
-            echo "XeeonOS $VERSION (channel $CHANNEL). Network ISO: it starts the live system and downloads XeeonOS while installing, so it needs the Internet. Check the download: \`gpgv --keyring <XeeonOS key> SHA256SUMS.gpg SHA256SUMS && sha256sum -c SHA256SUMS\`"
+            echo "$title (channel $CHANNEL, version $VERSION). Network ISO: it starts the live system and downloads XeeonOS while installing, so it needs the Internet. Check the download: \`gpgv --keyring <XeeonOS key> SHA256SUMS.gpg SHA256SUMS && sha256sum -c SHA256SUMS\`"
           } > "$RUNNER_TEMP/notes.md"
           flags=(--latest)
           [[ $CHANNEL == testing ]] && flags=(--prerelease --latest=false)

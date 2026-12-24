@@ -825,8 +825,7 @@ class DockGlass extends Clutter.Actor {
             return;
         }
         const f = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const [x, y] = bg.get_transformed_position();
-        const [w, h] = bg.get_transformed_size();
+        const [x, y, w, h] = this._dockPlace();
         // Not allocated yet.
         if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
             this.hide();
@@ -904,11 +903,26 @@ class DockGlass extends Clutter.Actor {
         this._wall.set_position(at.left - gx, at.top - gy);
     }
 
+    // Where the dock's background is, in stage pixels. Its size comes from
+    // its allocation: while the dock waits for a new layout (a new screen
+    // scale), get_transformed_size() returns the size it would like, not
+    // the one drawn (measured in GNOME Shell 51.2: an 80 px dock over a
+    // 64 px glass from 125% to 100%).
+    _dockPlace() {
+        const [x, y] = this._background.get_transformed_position();
+        const box = this._background.allocation;
+        let w = box.x2 - box.x1, h = box.y2 - box.y1;
+        for (const a of this._chain) {
+            w *= a.scale_x;
+            h *= a.scale_y;
+        }
+        return [x, y, w, h];
+    }
+
     // How far the glass is from the dock, in pixels.
     _offBy() {
         const m = this._margin();
-        const [x, y] = this._background.get_transformed_position();
-        const [w, h] = this._background.get_transformed_size();
+        const [x, y, w, h] = this._dockPlace();
         const [gx, gy] = this.get_transformed_position();
         const [gw, gh] = this.get_transformed_size();
         return Math.max(Math.abs(gx + m - x), Math.abs(gy + m - y),
@@ -929,8 +943,7 @@ class DockGlass extends Clutter.Actor {
             return;
         }
         const m = this._margin();
-        const [x, y] = this._background.get_transformed_position();
-        const [w, h] = this._background.get_transformed_size();
+        const [x, y, w, h] = this._dockPlace();
         const [gx, gy] = this.get_transformed_position();
         const [gw, gh] = this.get_transformed_size();
         const off = this._offBy();
@@ -1472,14 +1485,19 @@ class OverviewGlass {
 const GLASS_DIR = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'xeeonos', 'glass']);
 const WINDOW_RADIUS = 15; // libadwaita's --window-radius
 
+// `start` and `span`: where the texture lies in the glass's pixels (see
+// offscreenSpan); `origin` and `box`: the window's frame in them.
 const WINDOW_DECLARATIONS = `
-uniform vec2 size;
+uniform vec2 start;
+uniform vec2 span;
+uniform vec2 origin;
+uniform vec2 box;
 uniform float radius;
 ${GLASS_GLSL}
 `;
 const WINDOW_CODE = `
-vec2 p = cogl_tex_coord_in[0].xy * size;
-float inside = clamp(0.5 - xeeonos_box(p, vec2(0.0), size, radius), 0.0, 1.0);
+vec2 p = start + cogl_tex_coord_in[0].xy * span;
+float inside = clamp(0.5 - xeeonos_box(p, origin, box, radius), 0.0, 1.0);
 cogl_color_out *= inside;
 `;
 
@@ -1489,11 +1507,30 @@ class WindowMask extends Clutter.ShaderEffect {
         return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, WINDOW_DECLARATIONS, WINDOW_CODE);
     }
 
-    shape(width, height, radius) {
-        this.set_uniform_float('size', 2, [width, height]);
+    shape(width, height, origin, box, radius) {
+        const [startX, spanX] = offscreenSpan(width);
+        const [startY, spanY] = offscreenSpan(height);
+        this.set_uniform_float('start', 2, [startX, startY]);
+        this.set_uniform_float('span', 2, [spanX, spanY]);
+        this.set_uniform_float('origin', 2, origin);
+        this.set_uniform_float('box', 2, box);
         this.set_uniform_float('radius', 1, [radius]);
     }
 });
+
+// Where the texture of a Clutter offscreen effect (the shader's 0..1
+// coordinates) lies along one side of an actor `length` pixels long, in
+// the actor's pixels: [start, span]. Mutter pads the actor's box before it
+// draws it into the texture (_clutter_actor_box_enlarge_for_effects: end
+// at ceil(length + 0.75), start 3 pixels before the rounded length), so the
+// texture is not the actor: taken as the actor, the window's rounded
+// corners came out 2 pixels up and left of the window's (26.12.6: a
+// crescent of clear glass past the top-left and bottom-left corners).
+function offscreenSpan(length) {
+    const end = Math.ceil(length + 0.75);
+    const start = end - Math.round(length) - 3;
+    return [start, end - start];
+}
 
 // The application id of a window, as the module writes it: the Flatpak id
 // or the GApplication id (Wayland's app id).
@@ -1517,6 +1554,13 @@ class WindowGlass extends Clutter.Actor {
             'position-changed', () => this._sync(),
             'size-changed', () => this._sync(),
             'notify::fullscreen', () => this._sync(),
+            // A closing window: its actor (and we in it) stays for GNOME's
+            // close animation, but the window has no monitor any more, and
+            // asking for its work area then aborts the whole shell (26.12
+            // testing.481: Files closed on its Trash). The glass stays as it
+            // is until the actor goes.
+            'unmanaging', () => this._close(),
+            'unmanaged', () => this._close(),
             this);
         // Also when the window's actor goes, taking us with it.
         this.connect('destroy', () => {
@@ -1526,8 +1570,19 @@ class WindowGlass extends Clutter.Actor {
         this._sync();
     }
 
+    _close() {
+        if (this.closing)
+            return;
+        this.closing = true;
+        this._win.disconnectObject(this);
+    }
+
     _sync() {
         const win = this._win;
+        // Not for a closing window, nor one without a monitor (mutter
+        // asserts on its work area, and has no scale for monitor -1).
+        if (this.gone || this.closing || win.get_monitor() < 0)
+            return;
         const frame = win.get_frame_rect();
         const buffer = win.get_buffer_rect();
         if (frame.width <= 0 || frame.height <= 0)
@@ -1538,12 +1593,18 @@ class WindowGlass extends Clutter.Actor {
         const area = win.get_work_area_current_monitor();
         const square = win.fullscreen || frame.height >= area.height;
         const radius = square ? 0 : WINDOW_RADIUS * f;
+        // At a fractional scale GTK's outermost device pixel is only partly
+        // drawn (the window's edge falls inside it): the glass stays one
+        // device pixel inside the frame there, its corners concentric.
+        const scale = global.display.get_monitor_scale(win.get_monitor());
+        const inset = scale % 1 ? 1 / scale : 0;
         this.set_position(frame.x - buffer.x, frame.y - buffer.y);
         this.set_size(frame.width, frame.height);
-        const shape = `${frame.width}x${frame.height} ${radius}`;
+        const shape = `${frame.width}x${frame.height} ${radius} ${inset}`;
         if (shape !== this._shape) {
             this._shape = shape;
-            this._mask.shape(frame.width, frame.height, radius);
+            this._mask.shape(frame.width, frame.height, [inset, inset],
+                [frame.width - 2 * inset, frame.height - 2 * inset], Math.max(0, radius - inset));
         }
         const monitor = Main.layoutManager.monitors[win.get_monitor()] ?? Main.layoutManager.primaryMonitor;
         const at = this._wallpaper.placement(monitor);

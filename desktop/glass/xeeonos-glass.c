@@ -166,9 +166,13 @@ has_sidebar (gpointer widget)
     if (!fn.get_mapped (widget))
         return FALSE;
     if (is_split_view (widget)) {
-        gboolean collapsed = TRUE;
+        gboolean collapsed = TRUE, shown = TRUE;
         g_object_get (widget, "collapsed", &collapsed, NULL);
-        if (!collapsed)
+        /* An overlay split view can hide its sidebar without collapsing
+         * (Image Viewer opens with its properties hidden): not a sidebar. */
+        if (G_TYPE_CHECK_INSTANCE_TYPE (widget, fn.overlay_type ()))
+            g_object_get (widget, "show-sidebar", &shown, NULL);
+        if (!collapsed && shown)
             return TRUE;
     }
     for (gpointer child = fn.first_child (widget); child; child = fn.next_sibling (child))

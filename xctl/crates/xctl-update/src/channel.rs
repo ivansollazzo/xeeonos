@@ -125,5 +125,9 @@ fn set(name: &str) -> Result<()> {
     fs::create_dir_all(Path::new(config::CHANNEL_FILE).parent().unwrap())?;
     fs::write(config::CHANNEL_FILE, format!("{name}\n"))?;
     println!("Channel: {name} (takes effect at the next xctl update)");
+    println!(
+        "XeeonOS installs a build of {name} only when it is newer than the running one: \
+         if {name}'s latest build is older, you stay on this version until a newer one is out."
+    );
     Ok(())
 }

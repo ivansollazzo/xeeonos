@@ -481,6 +481,10 @@ journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|d
 echo "LOOK-GLASSES-$glasses"
 # The bar's black part and the dock slid with the workspaces (SHOW-SWITCH).
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS (Shell: bar strips|Dock: followed)' | head -5 | sed s,^,SWITCH-,
+# They went with the overview too, opened and closed (SHOW- steps above).
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS (Shell: bar went|Dock: followed the overview)' | head -6 | sed s,^,OVERVIEW-,
+# Any window that covers the dock keeps it hidden, not only the one in front.
+as_test gsettings get org.gnome.shell.extensions.xeeonos-dock intellihide-mode | sed s,^,DOCK-hides-for-,
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'JS ERROR|JS WARNING|Gjs-WARNING|Exception' \
     | tail -30 | cut -c1-300 | sed s,^,JSERR-,
 as_test gsettings get org.gnome.desktop.interface font-name | sed s,^,FONT-,
@@ -511,6 +515,11 @@ for app in gnome-software simple-scan gnome-control-center; do
         sed "s,^,DIAG-$app: ," /tmp/$app.log | tail -20
     fi
 done
+# The system's fonts are cached in /usr (made in the build): the session
+# and its apps found no font folder to scan again, so nothing of the
+# system's fonts landed in the user's or the system's writable cache.
+echo "FONTCACHE-usr-$(ls /usr/lib/fontconfig/cache | wc -l)"
+echo "FONTCACHE-rebuilt-$(ls /var/cache/fontconfig "/home/test/.cache/fontconfig" 2>/dev/null | grep -c 'cache-')"
 # The dock's glass kept in step with the dock in every frame, also while
 # the dock grew and shrank for the windows of the applications above.
 echo "DOCKSTEP-out-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass out of step')"
@@ -753,6 +762,8 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "LOOK-XeeonOS Shell: window glass under the sidebar of org.gnome.Settings" \
     --expect "LOOK-XeeonOS Shell: window glass under the sidebar of org.gnome.DiskUtility" \
     --expect "APP-gnome-software-starts" \
+    --expect "FONTCACHE-usr-[1-9]" \
+    --expect "FONTCACHE-rebuilt-0" \
     --expect "APP-simple-scan-starts" \
     --expect "APP-gnome-control-center-starts" \
     --expect "SETTINGS-icon-up-to-date" \
@@ -826,6 +837,9 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "FLASH-bar-stayed-clear" \
     --expect "SWITCH-XeeonOS Shell: bar strips while switching workspace: 1" \
     --expect "SWITCH-XeeonOS Dock: followed the workspaces \(0 1" \
+    --expect "OVERVIEW-XeeonOS Shell: bar went with the overview" \
+    --expect "OVERVIEW-XeeonOS Dock: followed the overview" \
+    --expect "DOCK-hides-for-'ALL_WINDOWS'" \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on dark\)" \
     --expect "LOOK-XeeonOS Shell: look light \(luminance 0\.[5-9]" \
     --expect "LOOK-XeeonOS Shell: look dark \(luminance 0\.[0-4]" \

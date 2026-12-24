@@ -147,8 +147,8 @@ msgid "_Hide the Dock"
 msgstr "_Masquer le dock"
 
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
-msgid "When a Window Covers It"
-msgstr "Quand une fenêtre le recouvre"
+msgid "Automatic"
+msgstr "Automatique"
 
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
 msgid "Always"
@@ -677,6 +677,71 @@ msgstr "Aucun (une version de développement)"
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:521
 msgid "Update Channel"
 msgstr "Canal de mise à jour"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
+msgid "Build Number"
+msgstr "Numéro de build"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "%s (testing build)"
+msgstr "%s (build testing)"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "%s (development build)"
+msgstr "%s (build de développement)"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "The new testing build is ready"
+msgstr "La nouvelle build testing est prête"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "A new testing build is available"
+msgstr "Une nouvelle build testing est disponible"
+
+#: apps/update-notifier/src/main.rs
+msgid "Installing it moves this computer to the {channel} channel. Open Settings to install it."
+msgstr "En l’installant, cet ordinateur passe au canal {channel}. Ouvrez Paramètres pour l’installer."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "XeeonOS %s · %s channel"
+msgstr "XeeonOS %s · Canal %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "Build number %s"
+msgstr "Numéro de build %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now %s"
+msgstr "installée actuellement : %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now XeeonOS %s, %s"
+msgstr "installée actuellement : XeeonOS %s, %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now XeeonOS %s"
+msgstr "installée actuellement : XeeonOS %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "Installing it moves this computer to the %s channel. It installs while you use the computer and starts with the next restart."
+msgstr "En l’installant, cet ordinateur passe au canal %s. Elle s’installe pendant que vous utilisez l’ordinateur et démarre au prochain redémarrage."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "It installs while you use the computer and starts with the next restart, together with the system extensions turned on."
+msgstr "La mise à jour s’installe pendant que vous utilisez l’ordinateur et démarre au prochain redémarrage, avec les extensions système activées."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "You chose the %s channel, but its latest version is older than this build. You will move to it as soon as a newer one comes out."
+msgstr "Vous avez choisi le canal %s, mais sa dernière version est plus ancienne que cette build. Vous y passerez dès qu’une plus récente sortira."
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:525
 msgid "System"
@@ -1788,12 +1853,12 @@ msgid "Browsers"
 msgstr "Navigateurs"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
-msgid "_App Connections"
-msgstr "_Connexion aux applications"
+msgid "_Flatpak App Connections"
+msgstr "_Connexion entre applications Flatpak"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
-msgid "Compatible browsers can talk to installed apps, for example password managers."
-msgstr "Les navigateurs compatibles peuvent communiquer avec les applications installées, par exemple les gestionnaires de mots de passe."
+msgid "Compatible Flatpak browsers can talk to installed Flatpak apps, for example password managers."
+msgstr "Les navigateurs Flatpak compatibles peuvent communiquer avec les applications Flatpak installées, par exemple les gestionnaires de mots de passe."
 
 #~ msgid "XeeonOS"
 #~ msgstr "XeeonOS"

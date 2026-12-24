@@ -168,22 +168,58 @@ fn download_and_install(
         .ok_or_else(|| err("the source contains no XeeonOS version"))?;
     // Whatever the outcome, the "update available" note is refreshed below.
     set_available(None);
-    match compare(&new, &current) {
+    // Newer or not is decided by the build codes (version::compare_builds),
+    // not by the version names: after a change of channel the newer build
+    // can have a version that sorts lower (26.12.7 -> 26.12-testing.481).
+    let new_build = crate::version::code_in(&names, &new);
+    let current_build = crate::version::running_build();
+    // What people read: "27.1 (testing build), build number 2T3".
+    let (new_name, current_name) = (
+        crate::version::subject(&new, new_build.as_deref()),
+        crate::version::labeled(&current, current_build.as_deref()),
+    );
+    // "(running: ...)": the build number alone when the two names read the
+    // same (two testing builds of the same month).
+    let running_name = match &current_build {
+        Some(code) if crate::version::display(&new) == crate::version::display(&current) => {
+            code.clone()
+        }
+        _ => current_name.clone(),
+    };
+    match crate::version::compare_builds(
+        &new,
+        new_build.as_deref(),
+        &current,
+        current_build.as_deref(),
+    ) {
         Ordering::Equal => {
             set_installed(None);
             progress::status("up-to-date", Some(&current), "");
-            println!("XeeonOS {current} is up to date.");
+            println!("XeeonOS {current_name} is up to date.");
             return Ok(());
         }
         Ordering::Less => {
             set_installed(None);
             progress::status("up-to-date", Some(&current), "");
+            let source = crate::version::labeled(&new, new_build.as_deref());
             println!(
-                "The source has XeeonOS {new}, older than the running {current}: nothing to do."
+                "The source has XeeonOS {source}, which is older than the running XeeonOS \
+                 {current_name}: nothing to do."
             );
+            if let Some(note) = channel_note(&current, current_build.as_deref()) {
+                println!("{note}");
+            }
             return Ok(());
         }
         Ordering::Greater => {}
+    }
+    if let (Some(c), Some(n)) = (
+        crate::version::channel_of(&current),
+        crate::version::channel_of(&new),
+    ) && c != n
+    {
+        println!("Change of channel: from {c} to {n}.");
+        println!("XeeonOS {new_name} is newer than the running XeeonOS {current_name}.");
     }
     // A version turned off here (it failed to start 3 times, or the
     // administrator went back from it with `xctl rollback`): `sudo xctl
@@ -192,21 +228,22 @@ fn download_and_install(
     let turned_off = boot::bad_versions().contains(&new);
     if check && turned_off && !offer_failed() {
         println!(
-            "XeeonOS {new} is turned off on this computer (it did not start, or you went back \
+            "XeeonOS {new_name} is turned off on this computer (it did not start, or you went back \
              from it): not offered again. To install it again: sudo xctl update"
         );
         return Ok(());
     }
     // Installed already, waiting for the restart: nothing to offer.
     if check && waits_for_restart(&new) {
-        set_installed(Some(&new));
-        println!("XeeonOS {new} is installed. Restart to start using it.");
+        set_installed(Some((&new, new_build.as_deref())));
+        println!("XeeonOS {new_name} is installed. Restart to start using it.");
         return Ok(());
     }
     if check {
-        set_available(Some(&new));
+        set_available(Some((&new, new_build.as_deref())));
         println!(
-            "XeeonOS {new} is available (running: {current}). Install it with: sudo xctl update"
+            "XeeonOS {new_name} is available (running: {running_name}). Install it with: sudo \
+             xctl update"
         );
         return Ok(());
     }
@@ -240,7 +277,7 @@ fn download_and_install(
         if !missing.is_empty() {
             progress::status("waiting", Some(&new), &missing.join(", "));
             println!(
-                "XeeonOS {new} is out, but the extension(s) {} turned on here are not \
+                "XeeonOS {new_name} is out, but the extension(s) {} turned on here are not \
                  published for it yet (they are built right after every version): \
                  nothing installed. Try again later, or turn them off \
                  (sudo xctl extensions disable <name>) to update without them.",
@@ -264,6 +301,7 @@ fn download_and_install(
                 && !file.ends_with(".conf")
                 && !file.ends_with(".pkgdb.tar.zst")
                 && !file.ends_with(".build.txt")
+                && !file.contains(".build-")
                 && !file.ends_with(".chunks")
                 && !file.ends_with(".chunks-index")
         })
@@ -292,7 +330,7 @@ fn download_and_install(
     // The version kept for rollback (out of the boot menu) uses the /usr
     // slot the new one goes into: its kernel goes too.
     boot::drop_parked(&boot::esp())?;
-    println!("Installing XeeonOS {new} (running: {current})...");
+    println!("Installing XeeonOS {new_name} (running: {running_name})...");
     // The files were verified above against the signed manifest. While
     // they are written, turning the computer off waits (GNOME says why):
     // the running system would be safe, but the update would start over.
@@ -308,9 +346,27 @@ fn download_and_install(
             &new,
         ],
     )?;
+    // systemd-boot starts the version with the highest number: after a
+    // change of channel that may be the running one. The new version is
+    // preferred until it has started correctly (xctl boot-menu --sync then
+    // forgets it); if it fails to start 3 times, systemd-boot skips it and
+    // starts the running one again, as for any failed update.
+    if let Err(e) = boot::prefer(&new) {
+        if compare(&new, &current) == Ordering::Less {
+            return Err(err(format!(
+                "XeeonOS {new_name} is written to the disk, but the boot menu cannot be told to \
+                 start it ({e}): it would not start. Please report this problem."
+            )));
+        }
+        // It starts anyway: its number is the highest in the boot menu.
+        println!("Note: no preferred version in the boot menu ({e}).");
+    }
     for name in &wanted {
         crate::ext::store(&ext_dir, &new, name)?;
-        println!("Extension {name}: installed for XeeonOS {new}.");
+        println!(
+            "Extension {name}: installed for XeeonOS {}.",
+            crate::version::display(&new)
+        );
     }
     // Downloaded extensions of versions that are gone from the boot menu.
     if let Ok(entries) = boot::entries(&boot::esp()) {
@@ -319,10 +375,29 @@ fn download_and_install(
     }
     // The extensions of the new version are installed with it.
     crate::ext::set_update_note(&[]);
-    set_installed(Some(&new));
+    set_installed(Some((&new, new_build.as_deref())));
     progress::status("done", Some(&new), "");
-    println!("XeeonOS {new} is installed. Restart to start using it.");
+    println!("XeeonOS {new_name} is installed. Restart to start using it.");
     Ok(())
+}
+
+/// After "older than the running version": when the channel chosen is not
+/// the one of the running version (xctl channel set), say why nothing is
+/// installed yet.
+fn channel_note(current: &str, build: Option<&str>) -> Option<String> {
+    let chosen = channel::current().ok().flatten()?;
+    let running = crate::version::channel_of(current)?;
+    let here = match build {
+        Some(code) => format!("build {code}"),
+        None => format!("XeeonOS {}", crate::version::display(current)),
+    };
+    (chosen != running).then(|| {
+        format!(
+            "The channel is now {chosen}, but its latest build is older: XeeonOS installs only \
+             newer builds. You stay on {here} until {chosen} publishes a newer one, then it is \
+             installed as a normal update."
+        )
+    })
 }
 
 /// Only one `xctl update` at a time: an exclusive lock on a file in /run,
@@ -498,14 +573,14 @@ fn fits(need: u64, free: u64) -> bool {
 /// Remember (or forget) that a newer version is available, for the message
 /// at login and `xctl status`. Only root can write it (the daily check runs as
 /// root); for others this does nothing.
-fn set_available(version: Option<&str>) {
+fn set_available(version: Option<(&str, Option<&str>)>) {
     let file = Path::new(config::UPDATE_AVAILABLE);
     match version {
         Some(v) => {
             if let Some(dir) = file.parent() {
                 let _ = fs::create_dir_all(dir);
             }
-            let _ = fs::write(file, format!("{v}\n"));
+            let _ = fs::write(file, noted(v));
         }
         None => {
             let _ = fs::remove_file(file);
@@ -515,18 +590,27 @@ fn set_available(version: Option<&str>) {
 
 /// Remember (or forget) the version installed that waits for a restart.
 /// Only root can write it; for others this does nothing.
-fn set_installed(version: Option<&str>) {
+fn set_installed(version: Option<(&str, Option<&str>)>) {
     let file = Path::new(config::UPDATE_INSTALLED);
     match version {
         Some(v) => {
             if let Some(dir) = file.parent() {
                 let _ = fs::create_dir_all(dir);
             }
-            let _ = fs::write(file, format!("{v}\n"));
+            let _ = fs::write(file, noted(v));
         }
         None => {
             let _ = fs::remove_file(file);
         }
+    }
+}
+
+/// The note files: the version on the first line, its build code (if it has
+/// one) on the second. Settings, XeeonOS Shell and the notifier read them.
+fn noted((version, build): (&str, Option<&str>)) -> String {
+    match build {
+        Some(code) => format!("{version}\n{code}\n"),
+        None => format!("{version}\n"),
     }
 }
 
@@ -541,16 +625,24 @@ fn waits_for_restart(version: &str) -> bool {
 
 /// The version installed that waits for a restart, if any.
 pub fn installed() -> Option<String> {
-    let v = fs::read_to_string(config::UPDATE_INSTALLED).ok()?;
-    let v = v.trim();
-    (!v.is_empty()).then(|| v.to_string())
+    read_note(config::UPDATE_INSTALLED).map(|(v, _)| v)
 }
 
 /// The version noted by the last check, if a newer one is available.
 pub fn available() -> Option<String> {
-    let v = fs::read_to_string(config::UPDATE_AVAILABLE).ok()?;
-    let v = v.trim();
-    (!v.is_empty()).then(|| v.to_string())
+    read_note(config::UPDATE_AVAILABLE).map(|(v, _)| v)
+}
+
+/// A note file (`noted`): the version and its build code, if any.
+pub fn read_note(path: &str) -> Option<(String, Option<String>)> {
+    let text = fs::read_to_string(path).ok()?;
+    let mut lines = text.lines().map(str::trim);
+    let version = lines.next().filter(|v| !v.is_empty())?.to_string();
+    let build = lines
+        .next()
+        .filter(|b| crate::version::BuildCode::parse(b).is_some())
+        .map(str::to_string);
+    Some((version, build))
 }
 
 #[cfg(test)]

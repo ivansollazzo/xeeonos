@@ -37,7 +37,7 @@ echo "::group::1. Keys enrolled, Secure Boot on; password and TPM unlock on"
 tools/boot-test.sh "${sb[@]}" --allow-reboot \
     --run "/bin/sh -c 'xctl status | grep Secure.Boot | sed s,^,SB-,; printf test-disk-pw | xctl encryption on --password-stdin; printf test-disk-pw | xctl encryption tpm on --password-stdin; xctl encryption status | sed s,^,STATUS-,'" \
     --expect "Custom Secure Boot keys successfully enrolled" \
-    --expect "SB-Secure Boot: on" \
+    --expect "SB-Secure Boot: +on" \
     --expect "Recovery key" \
     --expect "TPM unlock is on" \
     --expect "STATUS-tpm: on" \
@@ -48,7 +48,7 @@ echo "::group::2. The TPM opens the disk: no password asked"
 tools/boot-test.sh "${sb[@]}" \
     --run "/bin/sh -c 'xctl status; xctl status --check; systemctl start xeeonos-boot-menu.service; test -e \$(bootctl -p)/loader/keys/auto || echo KEYS-REMOVED; grep -q enroll \$(bootctl -p)/loader/loader.conf || echo NO-ENROLL-LINE; systemctl is-active tpm2.target | sed s,^,TPM2-TARGET-,; systemctl show -P Before xeeonos-extensions.service | grep -q udev-trigger || echo EXTENSIONS-NOT-BEFORE-UDEV; journalctl -b _PID=1 -o cat | grep -q ^Timed.out.waiting.for.device || echo NO-DEVICE-TIMEOUT'" \
     --expect "Encrypted: +yes, password on, opened by the TPM" \
-    --expect "Secure Boot: on" \
+    --expect "Secure Boot: +on" \
     --expect "check: sealed system OK" \
     --expect "KEYS-REMOVED" \
     --expect "NO-ENROLL-LINE" \
@@ -60,13 +60,13 @@ echo "::endgroup::"
 echo "::group::3. Update to the next version, which starts with Secure Boot and the TPM"
 tools/boot-test.sh "${sb[@]}" --http build/update-next "${keyring[@]}" \
     --run "/bin/sh -c 'systemctl start network-online.target && /usr/bin/xctl update --from http://10.0.2.2:8080 --keyring /run/credentials/@system/xctl.keyring'" \
-    --expect "XeeonOS $NEXT is installed" \
+    --expect "XeeonOS $(shown "$NEXT") is installed" \
     out/disk.raw out/serial-secureboot-3-update.log
 tools/boot-test.sh "${sb[@]}" \
     --run "/bin/sh -c 'xctl status; xctl status --check'" \
-    --expect "XeeonOS $NEXT \(build" \
+    --expect "Version: +$NEXT[[:cntrl:]]*$" \
     --expect "Encrypted: +yes, password on, opened by the TPM" \
-    --expect "Secure Boot: on" \
+    --expect "Secure Boot: +on" \
     --expect "check: sealed system OK" \
     out/disk.raw out/serial-secureboot-3-next.log
 echo "::endgroup::"

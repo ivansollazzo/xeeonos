@@ -147,8 +147,8 @@ msgid "_Hide the Dock"
 msgstr "_Nascondi il dock"
 
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
-msgid "When a Window Covers It"
-msgstr "Quando una finestra lo copre"
+msgid "Automatic"
+msgstr "Automatico"
 
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
 msgid "Always"
@@ -674,6 +674,71 @@ msgstr "Nessuno (una build di sviluppo)"
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:521
 msgid "Update Channel"
 msgstr "Canale di aggiornamento"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
+msgid "Build Number"
+msgstr "Numero build"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "%s (testing build)"
+msgstr "%s (testing build)"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "%s (development build)"
+msgstr "%s (build di sviluppo)"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "The new testing build is ready"
+msgstr "La nuova build di testing è pronta"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "A new testing build is available"
+msgstr "È disponibile una nuova build di testing"
+
+#: apps/update-notifier/src/main.rs
+msgid "Installing it moves this computer to the {channel} channel. Open Settings to install it."
+msgstr "Installandola passi al canale {channel}. Apri Impostazioni per installarla."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "XeeonOS %s · %s channel"
+msgstr "XeeonOS %s · Canale %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "Build number %s"
+msgstr "Numero build %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now %s"
+msgstr "installata ora %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now XeeonOS %s, %s"
+msgstr "installata ora XeeonOS %s, %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now XeeonOS %s"
+msgstr "installata ora XeeonOS %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "Installing it moves this computer to the %s channel. It installs while you use the computer and starts with the next restart."
+msgstr "Installandola passi al canale %s. Si installa mentre usi il computer e parte al prossimo riavvio."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "It installs while you use the computer and starts with the next restart, together with the system extensions turned on."
+msgstr "Si installa mentre usi il computer e parte al prossimo riavvio, insieme alle estensioni di sistema attive."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "You chose the %s channel, but its latest version is older than this build. You will move to it as soon as a newer one comes out."
+msgstr "Hai scelto %s, ma la sua ultima versione è precedente a questa build. Ci passerai appena ne esce una più recente."
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:525
 msgid "System"
@@ -1770,12 +1835,12 @@ msgid "Browsers"
 msgstr "Browser"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
-msgid "_App Connections"
-msgstr "_Collegamento con le app"
+msgid "_Flatpak App Connections"
+msgstr "_Collegamento tra app Flatpak"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
-msgid "Compatible browsers can talk to installed apps, for example password managers."
-msgstr "I browser compatibili possono comunicare con le app installate, per esempio i gestori di password."
+msgid "Compatible Flatpak browsers can talk to installed Flatpak apps, for example password managers."
+msgstr "I browser Flatpak compatibili possono comunicare con le app Flatpak installate, per esempio i gestori di password."
 
 #~ msgid "XeeonOS"
 #~ msgstr "XeeonOS"

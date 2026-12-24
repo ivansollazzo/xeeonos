@@ -147,8 +147,8 @@ msgid "_Hide the Dock"
 msgstr "_Ocultar el dock"
 
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
-msgid "When a Window Covers It"
-msgstr "Cuando una ventana lo cubre"
+msgid "Automatic"
+msgstr "Automático"
 
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
 msgid "Always"
@@ -674,6 +674,71 @@ msgstr "Ninguno (una compilación de desarrollo)"
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:521
 msgid "Update Channel"
 msgstr "Canal de actualización"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
+msgid "Build Number"
+msgstr "Número de compilación"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "%s (testing build)"
+msgstr "%s (compilación testing)"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "%s (development build)"
+msgstr "%s (compilación de desarrollo)"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "The new testing build is ready"
+msgstr "La nueva compilación testing está lista"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "A new testing build is available"
+msgstr "Hay una nueva compilación testing disponible"
+
+#: apps/update-notifier/src/main.rs
+msgid "Installing it moves this computer to the {channel} channel. Open Settings to install it."
+msgstr "Al instalarla, este equipo pasa al canal {channel}. Abre Configuración para instalarla."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "XeeonOS %s · %s channel"
+msgstr "XeeonOS %s · Canal %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "Build number %s"
+msgstr "Número de compilación %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now %s"
+msgstr "instalada ahora: %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now XeeonOS %s, %s"
+msgstr "instalada ahora: XeeonOS %s, %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "installed now XeeonOS %s"
+msgstr "instalada ahora: XeeonOS %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "Installing it moves this computer to the %s channel. It installs while you use the computer and starts with the next restart."
+msgstr "Al instalarla, este equipo pasa al canal %s. Se instala mientras usas el equipo y se inicia con el próximo reinicio."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "It installs while you use the computer and starts with the next restart, together with the system extensions turned on."
+msgstr "La actualización se instala mientras usas el equipo y se inicia con el próximo reinicio, junto con las extensiones del sistema activadas."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "You chose the %s channel, but its latest version is older than this build. You will move to it as soon as a newer one comes out."
+msgstr "Elegiste el canal %s, pero su última versión es anterior a esta compilación. Pasarás a él en cuanto salga una más reciente."
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:525
 msgid "System"
@@ -1776,12 +1841,12 @@ msgid "Browsers"
 msgstr "Navegadores"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
-msgid "_App Connections"
-msgstr "_Conexión con las aplicaciones"
+msgid "_Flatpak App Connections"
+msgstr "_Conexión entre aplicaciones Flatpak"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
-msgid "Compatible browsers can talk to installed apps, for example password managers."
-msgstr "Los navegadores compatibles pueden comunicarse con las aplicaciones instaladas, por ejemplo con los gestores de contraseñas."
+msgid "Compatible Flatpak browsers can talk to installed Flatpak apps, for example password managers."
+msgstr "Los navegadores Flatpak compatibles pueden comunicarse con las aplicaciones Flatpak instaladas, por ejemplo con los gestores de contraseñas."
 
 #~ msgid "XeeonOS"
 #~ msgstr "XeeonOS"

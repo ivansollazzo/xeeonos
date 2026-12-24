@@ -338,6 +338,14 @@ const DockedDash = GObject.registerClass({
             'child-added',
             (_group, actor) => this._followSwitch(actor),
         ], [
+            global.display,
+            'grab-op-begin',
+            (_display, window) => this._followWindow(window),
+        ], [
+            global.display,
+            'grab-op-end',
+            () => this._unfollowWindow(),
+        ], [
             this.dash,
             'menu-opened',
             () => {
@@ -373,6 +381,10 @@ const DockedDash = GObject.registerClass({
                 Main.overview,
                 'showing',
                 this._onOverviewShowing.bind(this),
+            ], [
+                Main.overview,
+                'shown',
+                this._onOverviewShown.bind(this),
             ], [
                 Main.overview,
                 'hiding',
@@ -521,6 +533,10 @@ const DockedDash = GObject.registerClass({
     _onDestroy() {
         this._following?.disconnectObject(this);
         this._following = null;
+        this._overview?.state.disconnectObject(this);
+        this._overview = null;
+        this._dragged?.window.disconnectObject(this);
+        this._dragged = null;
         // The dash, intellihide and themeManager have global signals as well internally
         this.dash.destroy();
         this._intellihide.destroy();
@@ -853,7 +869,7 @@ const DockedDash = GObject.registerClass({
     // one monitor, added to the top layer for the time of the switch.
     _followSwitch(slider) {
         if (!(slider instanceof WorkspaceAnimation.MonitorGroup) ||
-            slider.index !== this.monitorIndex || this._following)
+            slider.index !== this.monitorIndex || this._following || this._dragged)
             return;
         // Only the dock that hides for windows; not while it is held open.
         if (!this.intellihideEnabled || DockManager.settings.dockFixed ||
@@ -904,6 +920,11 @@ const DockedDash = GObject.registerClass({
             return;
         this._following.disconnectObject(this);
         this._following = null;
+        this._settle();
+    }
+
+    // The dock was moved by hand: the state it ended in, then its usual rules.
+    _settle() {
         // A removal still waiting would take away the barrier made below.
         if (this._removeBarrierTimeoutId > 0) {
             GLib.source_remove(this._removeBarrierTimeoutId);
@@ -924,13 +945,143 @@ const DockedDash = GObject.registerClass({
         this.updateDashVisibility();
     }
 
+    // XeeonOS: a window dragged (or resized) into the place of the dock
+    // pushes it out, 1:1, and lets it back in the same way. When the window
+    // is let go, the usual rule: hidden while a window covers it.
+    _followWindow(window) {
+        if (!window || this._dragged || this._following || this._overview ||
+            !this.intellihideEnabled || DockManager.settings.dockFixed ||
+            DockManager.settings.manualhide || Main.overview.visible ||
+            this._menuOpened || this.dash.requiresVisibility)
+            return;
+        // Another window keeps it hidden anyway.
+        if (this._intellihide.overlapsOn(
+            global.workspace_manager.get_active_workspace(), window))
+            return;
+
+        const depth = () => this._intellihide.depthOf(window, this._position);
+        const first = depth();
+        const dragged = {
+            window,
+            // A dock hidden by a window that covers only a part of it: no
+            // jump, the difference goes away as the window moves.
+            offset: this._slider.slideX - (1 - first),
+            moved: false,
+        };
+        this._dragged = dragged;
+        const follow = () => {
+            const now = depth();
+            if (!dragged.moved) {
+                if (now === first)
+                    return;
+                dragged.moved = true;
+                this._removeAnimations();
+                this.dash.iconAnimator.start();
+            }
+            const rest = now <= first ? (first ? now / first : 0) : (1 - now) / (1 - first);
+            this._slider.slideX = Math.clamp(1 - now + dragged.offset * rest, 0, 1);
+        };
+        window.connectObject(
+            'position-changed', follow,
+            'size-changed', follow,
+            'unmanaged', () => this._unfollowWindow(),
+            this);
+    }
+
+    _unfollowWindow() {
+        const dragged = this._dragged;
+        if (!dragged)
+            return;
+        dragged.window.disconnectObject(this);
+        this._dragged = null;
+        if (dragged.moved)
+            this._settle();
+        else
+            this.updateDashVisibility();
+    }
+
     _onOverviewShowing() {
         this.add_style_class_name('overview');
 
         this._ignoreHover = true;
+        this._unfollowWindow();
         this._intellihide.disable();
         this._removeAnimations();
-        this._animateIn(DockManager.settings.animationTime, 0);
+        if (!this._followOverview())
+            this._animateIn(DockManager.settings.animationTime, 0);
+    }
+
+    // XeeonOS: the dock goes out with the overview, 1:1 with the fingers of
+    // the touchpad gesture (and with GNOME's own animation for a key or a
+    // click): from as far out as it was on the desktop, to all of it when
+    // the overview is open, and back the same way. How far the overview is:
+    // GNOME's overviewControls.js, OverviewAdjustment (0 the desktop, 1 the
+    // overview, 2 the app grid).
+    _followOverview() {
+        if (DockManager.settings.manualhide)
+            return false;
+        if (this._overview)
+            return true;
+        const state = Main.overview._overview?.controls?._stateAdjustment;
+        if (!state)
+            return false;
+
+        // `from`: how far out the dock is on the desktop; asked again when
+        // the overview, once open, begins to close (another workspace or
+        // window may be there then).
+        const overview = {state, from: this._slider.slideX, steps: 0};
+        this._overview = overview;
+        this.dockState = State.SHOWING;
+        this.dash.iconAnimator.start();
+        const follow = () => {
+            const part = Math.clamp(state.value, 0, 1);
+            if (part >= 1)
+                overview.from = null;
+            else
+                overview.from ??= this._shownOnDesktop();
+            const from = overview.from ?? 1;
+            this._slider.slideX = from + (1 - from) * part;
+            if (this._slider.slideX > 0 && this._slider.slideX < 1)
+                overview.steps++;
+        };
+        state.connectObject('notify::value', follow, this);
+        follow();
+        return true;
+    }
+
+    // How far out the dock belongs on the desktop now: 1 shown, 0 hidden.
+    _shownOnDesktop() {
+        const {settings} = DockManager;
+        if (settings.dockFixed || this.dash.requiresVisibility || this._menuOpened ||
+            (this.autohideEnabled && this._box.hover))
+            return 1;
+        if (this.intellihideEnabled) {
+            return this._intellihide.overlapsOn(
+                global.workspace_manager.get_active_workspace()) ? 0 : 1;
+        }
+        return 0;
+    }
+
+    _unfollowOverview() {
+        const overview = this._overview;
+        if (!overview)
+            return;
+        overview.state.disconnectObject(this);
+        this._overview = null;
+        // The first few only (CI).
+        this._overviewLogs = (this._overviewLogs ?? 0) + 1;
+        if (this._overviewLogs <= 5) {
+            console.log('XeeonOS Dock: followed the overview,' +
+                ` ${overview.steps} steps, ended at ${this._slider.slideX}`);
+        }
+        this._settle();
+    }
+
+    _onOverviewShown() {
+        if (!this._overview)
+            return;
+        this.dockState = State.SHOWN;
+        this._removeBarrier();
     }
 
     _onOverviewHiding() {
@@ -940,6 +1091,7 @@ const DockedDash = GObject.registerClass({
 
     _onOverviewHidden() {
         this.remove_style_class_name('overview');
+        this._unfollowOverview();
         this.updateDashVisibility();
     }
 
@@ -1003,8 +1155,10 @@ const DockedDash = GObject.registerClass({
     }
 
     _animateIn(time, delay) {
-        // XeeonOS: decided again when the workspaces stop (_unfollowSwitch).
-        if (this._following)
+        // XeeonOS: decided again when the workspaces, the overview or the
+        // window stop
+        // (_settle).
+        if (this._following || this._overview || this._dragged)
             return;
 
         if (this.dockState === State.SHOWN)
@@ -1041,7 +1195,7 @@ const DockedDash = GObject.registerClass({
     }
 
     _animateOut(time, delay) {
-        if (this._following)
+        if (this._following || this._overview || this._dragged)
             return;
 
         if (this.dockState === State.HIDDEN && this._slider.slideX === 0)

@@ -73,6 +73,10 @@ typedef struct {
     char *channel;
     char *interval;
     GDateTime *checked;
+    char *older;                 /* ST_UP_TO_DATE: the chosen channel's build, older */
+    char *older_channel;         /* ... and that channel (xctl channel set) */
+    char *switch_to;             /* ST_SYSTEM: installing it changes channel to this */
+    GtkLabel *note;
     guint follow_id;
     guint ticks;
     gboolean applying;
@@ -170,6 +174,107 @@ running_version (void)
     return g_strdup ("");
 }
 
+/* The build code (2T15, docs/updates.md), if this build has one. */
+static char *
+running_build (void)
+{
+    g_autofree char *text = NULL;
+    g_auto(GStrv) lines = NULL;
+
+    if (!g_file_get_contents ("/usr/lib/os-release", &text, NULL, NULL))
+        return NULL;
+    lines = g_strsplit (text, "\n", -1);
+    for (int i = 0; lines[i] != NULL; i++)
+        if (g_str_has_prefix (lines[i], "XEEONOS_BUILD=")) {
+            char *v = lines[i] + strlen ("XEEONOS_BUILD=");
+            return g_strdup (g_strstrip (g_strdelimit (v, "\"", ' ')));
+        }
+    return NULL;
+}
+
+/* The build code at the end of a technical name: "27.1-2T3" -> "2T3". */
+static char *
+code_of (const char *version)
+{
+    const char *dash = version != NULL ? strchr (version, '-') : NULL;
+    const char *c;
+
+    if (dash == NULL || !g_ascii_isdigit (dash[1]))
+        return NULL;
+    for (c = dash + 1; g_ascii_isdigit (*c); c++)
+        ;
+    if (!g_ascii_isupper (*c) || !g_ascii_isdigit (c[1]))
+        return NULL;
+    for (c++; g_ascii_isdigit (*c); c++)
+        ;
+    return *c == '\0' ? g_strdup (dash + 1) : NULL;
+}
+
+/* The name people read, the same rule as xctl's version::display:
+ * "27.1-2T3" and "26.12-testing.481" -> "27.1 (testing build)",
+ * "27.1.1-1S25" and "26.12.7" -> "27.1.1", "27.1-2D7" -> "27.1 (development
+ * build)", anything else unchanged. */
+char *
+xe_version_display (const char *version)
+{
+    g_autofree char *code = code_of (version);
+    g_autofree char *base = NULL;
+    const char *dash;
+    int dots = 0;
+
+    if (version == NULL)
+        return g_strdup ("");
+    dash = strchr (version, '-');
+    base = dash != NULL ? g_strndup (version, dash - version) : g_strdup (version);
+    for (const char *c = base; *c; c++) {
+        if (*c == '.')
+            dots++;
+        else if (!g_ascii_isdigit (*c))
+            return g_strdup (version);
+    }
+    if ((code != NULL && strchr (code, 'T') != NULL && dots == 1) ||
+        (dash != NULL && dots == 1 && g_str_has_prefix (dash + 1, "testing.")))
+        /* Translators: "27.1 (testing build)". */
+        return g_strdup_printf (XE_("%s (testing build)"), base);
+    if (dots == 2 && (dash == NULL || (code != NULL && strchr (code, 'S') != NULL)))
+        return g_strdup (base);
+    if (code != NULL && strchr (code, 'D') != NULL)
+        /* Translators: "27.1 (development build)". */
+        return g_strdup_printf (XE_("%s (development build)"), base);
+    return g_strdup (version);
+}
+
+static gboolean
+is_testing (const char *version)
+{
+    g_autofree char *code = code_of (version);
+    const char *dash = version != NULL ? strchr (version, '-') : NULL;
+
+    return (code != NULL && strchr (code, 'T') != NULL) ||
+           (dash != NULL && g_str_has_prefix (dash + 1, "testing."));
+}
+
+/* The build code of a version: in its name, or on the second line of the
+ * note file xctl wrote for it (update-available, update-installed). */
+static char *
+build_of (const char *version)
+{
+    const char *files[] = { AVAILABLE, INSTALLED };
+    char *code = code_of (version);
+
+    for (guint i = 0; code == NULL && i < G_N_ELEMENTS (files); i++) {
+        g_autofree char *text = NULL;
+        g_auto(GStrv) lines = NULL;
+        if (!g_file_get_contents (files[i], &text, NULL, NULL))
+            continue;
+        lines = g_strsplit (text, "\n", 3);
+        if (lines[0] != NULL && lines[1] != NULL && g_str_equal (g_strstrip (lines[0]), version) &&
+            *g_strstrip (lines[1]) != '\0')
+            code = g_strdup (lines[1]);
+    }
+    return code;
+}
+
 static char *
 read_trimmed (const char *path)
 {
@@ -177,6 +282,9 @@ read_trimmed (const char *path)
 
     if (!g_file_get_contents (path, &text, NULL, NULL))
         return NULL;
+    /* The version is on the first line (the build code may follow). */
+    if (strchr (text, '\n') != NULL)
+        *strchr (text, '\n') = '\0';
     g_strstrip (text);
     if (*text == '\0') {
         g_free (text);
@@ -219,11 +327,19 @@ xe_update_summary (void)
 
     if (xe_unit_running (SERVICE) || xe_unit_running (EXT_SERVICE))
         return g_strdup (XE_("Updating…"));
-    if (installed != NULL)
-        return g_strdup_printf (XE_("XeeonOS %s is ready"), installed);
+    if (installed != NULL && is_testing (installed))
+        return g_strdup (XE_("The new testing build is ready"));
+    if (installed != NULL) {
+        g_autofree char *name = xe_version_display (installed);
+        return g_strdup_printf (XE_("XeeonOS %s is ready"), name);
+    }
     available = read_trimmed (AVAILABLE);
-    if (available != NULL)
-        return g_strdup_printf (XE_("XeeonOS %s is available"), available);
+    if (available != NULL && is_testing (available))
+        return g_strdup (XE_("A new testing build is available"));
+    if (available != NULL) {
+        g_autofree char *name = xe_version_display (available);
+        return g_strdup_printf (XE_("XeeonOS %s is available"), name);
+    }
     if (g_file_test (EXT_AVAILABLE, G_FILE_TEST_EXISTS))
         return g_strdup (XE_("System extension updates available"));
     return g_strdup (XE_("XeeonOS is up to date"));
@@ -321,17 +437,26 @@ static char *
 version_line (Updates *u)
 {
     g_autofree char *current = running_version ();
+    g_autofree char *build = running_build ();
     GString *line = g_string_new (NULL);
 
+    g_autofree char *name = xe_version_display (current);
+
     if (u->channel != NULL)
-        /* Translators: "26.12.5 · Stable channel". */
-        g_string_printf (line, XE_("%s · %s channel"), current, channel_name (u->channel));
+        /* Translators: "XeeonOS 27.1.1 · Stable channel". */
+        g_string_printf (line, XE_("XeeonOS %s · %s channel"), name, channel_name (u->channel));
     else
-        g_string_printf (line, XE_("Version %s"), current);
+        g_string_printf (line, "XeeonOS %s", name);
     if (u->state == ST_UP_TO_DATE && u->checked != NULL) {
         g_autofree char *clock = g_date_time_format (u->checked, "%H:%M");
         g_string_append (line, " · ");
         g_string_append_printf (line, XE_("last checked at %s"), clock);
+    }
+    if (build != NULL) {
+        /* The build number on a line of its own. */
+        g_string_append_c (line, '\n');
+        /* Translators: "Build number 1S25". */
+        g_string_append_printf (line, XE_("Build number %s"), build);
     }
     return g_string_free (line, FALSE);
 }
@@ -430,6 +555,59 @@ set_state (Updates *u, State state, const char *version, const char *detail)
     show (u, state);
 }
 
+/* The title of an update: testing builds of the same month have the same
+ * name, so they are called "a new testing build" (the notifications say
+ * the same, apps/update-notifier). */
+static char *
+version_title (const char *version, gboolean ready)
+{
+    g_autofree char *name = xe_version_display (version);
+
+    if (is_testing (version))
+        return g_strdup (ready ? XE_("The new testing build is ready") : XE_("A new testing build is available"));
+    if (ready)
+        return g_strdup_printf (XE_("XeeonOS %s is ready"), name);
+    return g_strdup_printf (XE_("XeeonOS %s is available"), name);
+}
+
+/* "XeeonOS 27.1 (testing build) · Build number 2T4 · installed now 2T3":
+ * the line under the title, with the build numbers. */
+static char *
+build_line (const char *version, const char *current)
+{
+    g_autofree char *name = xe_version_display (version);
+    g_autofree char *code = build_of (version);
+    GString *line = g_string_new (NULL);
+
+    if (is_testing (version))
+        g_string_append_printf (line, "XeeonOS %s", name);
+    if (code != NULL) {
+        if (line->len > 0)
+            g_string_append (line, " · ");
+        g_string_append_printf (line, XE_("Build number %s"), code);
+    }
+    if (current != NULL) {
+        g_autofree char *now = xe_version_display (current);
+        g_autofree char *now_code = running_build ();
+        if (line->len > 0)
+            g_string_append (line, " · ");
+        if (now_code != NULL && g_str_equal (now, name))
+            /* Translators: "installed now 2T3" (the build number). */
+            g_string_append_printf (line, XE_("installed now %s"), now_code);
+        else if (now_code != NULL)
+            /* Translators: "installed now XeeonOS 27.1.1, 1S25". */
+            g_string_append_printf (line, XE_("installed now XeeonOS %s, %s"), now, now_code);
+        else
+            /* Translators: "installed now XeeonOS 26.12.7". */
+            g_string_append_printf (line, XE_("installed now XeeonOS %s"), now);
+    }
+    if (line->len == 0) {
+        g_string_free (line, TRUE);
+        return NULL;
+    }
+    return g_string_free (line, FALSE);
+}
+
 static void
 show (Updates *u, State state)
 {
@@ -440,6 +618,7 @@ show (Updates *u, State state)
     g_autofree char *text_owned = NULL;
     const char *button = NULL;
     const char *icon = "software-update-available-symbolic";
+    g_autofree char *detail = NULL;
     gboolean busy;
 
     u->state = state;
@@ -456,8 +635,13 @@ show (Updates *u, State state)
         icon = UP_TO_DATE;
         break;
     case ST_SYSTEM:
-        title = g_strdup_printf (XE_("XeeonOS %s is available"), u->version);
-        text_owned = g_strdup_printf (XE_("Installed now: %s. The update installs while you use the computer and starts with the next restart, together with the system extensions turned on."), current);
+        title = version_title (u->version, FALSE);
+        detail = build_line (u->version, current);
+        if (u->switch_to != NULL)
+            /* Translators: "Installing it moves this computer to the Testing channel. ..." */
+            text_owned = g_strdup_printf (XE_("Installing it moves this computer to the %s channel. It installs while you use the computer and starts with the next restart."), channel_name (u->switch_to));
+        else
+            text_owned = g_strdup (XE_("It installs while you use the computer and starts with the next restart, together with the system extensions turned on."));
         button = XE_("_Install");
         break;
     case ST_EXTENSIONS:
@@ -471,14 +655,16 @@ show (Updates *u, State state)
             title = g_strdup (XE_("Updating system extensions…"));
             icon = "application-x-addon-symbolic";
         } else if (u->version != NULL) {
-            title = g_strdup_printf (XE_("Downloading XeeonOS %s"), u->version);
+            g_autofree char *name = xe_version_display (u->version);
+            title = g_strdup_printf (XE_("Downloading XeeonOS %s"), name);
         } else {
             title = g_strdup (XE_("Updating XeeonOS…"));
         }
         text = XE_("You can keep using the computer, and close Settings too. When it is done, a restart is enough.");
         break;
     case ST_DONE_SYSTEM:
-        title = g_strdup_printf (XE_("XeeonOS %s is ready"), u->version);
+        title = version_title (u->version, TRUE);
+        detail = build_line (u->version, NULL);
         text = XE_("Restart the computer to start using it.");
         button = XE_("_Restart Now");
         icon = "system-reboot-symbolic";
@@ -500,7 +686,10 @@ show (Updates *u, State state)
         }
         break;
     case ST_WAITING:
-        title = g_strdup_printf (XE_("XeeonOS %s cannot be installed yet"), u->version);
+        {
+            g_autofree char *name = xe_version_display (u->version);
+            title = g_strdup_printf (XE_("XeeonOS %s cannot be installed yet"), name);
+        }
         text_owned = g_strdup_printf (XE_("The system extensions turned on (%s) are not ready for this version yet: they usually follow shortly. Try again later."), u->detail_text ? u->detail_text : "");
         button = XE_("_Try Again");
         break;
@@ -514,7 +703,21 @@ show (Updates *u, State state)
 
     gtk_image_set_from_icon_name (u->icon, icon);
     gtk_label_set_label (u->title, title);
-    gtk_label_set_label (u->text, text_owned ? text_owned : text);
+    if (detail != NULL) {
+        g_autofree char *both = g_strdup_printf ("%s\n%s", detail, text_owned ? text_owned : (text ? text : ""));
+        gtk_label_set_label (u->text, both);
+    } else {
+        gtk_label_set_label (u->text, text_owned ? text_owned : text);
+    }
+    /* Changed channel, but its newest build is older than this one. */
+    if (state == ST_UP_TO_DATE && u->older != NULL && u->older_channel != NULL) {
+        /* Translators: "You chose the Stable channel, but its latest version is older than this build. You will move to it as soon as a newer one comes out." */
+        g_autofree char *note = g_strdup_printf (XE_("You chose the %s channel, but its latest version is older than this build. You will move to it as soon as a newer one comes out."), channel_name (u->older_channel));
+        gtk_label_set_label (u->note, note);
+        gtk_widget_set_visible (gtk_widget_get_parent (GTK_WIDGET (u->note)), TRUE);
+    } else {
+        gtk_widget_set_visible (gtk_widget_get_parent (GTK_WIDGET (u->note)), FALSE);
+    }
     gtk_widget_set_visible (GTK_WIDGET (u->main), button != NULL);
     if (button != NULL)
         gtk_button_set_label (u->main, button);
@@ -536,9 +739,10 @@ show (Updates *u, State state)
     if (state == ST_FAILED && u->detail_text != NULL)
         gtk_label_set_label (u->detail, u->detail_text);
 
-    /* Release notes exist for stable versions (YY.MM.S) only. */
+    /* Release notes exist for stable versions (YY.MM.S, 27.1.1-1S25) only. */
     if ((state == ST_SYSTEM || state == ST_DONE_SYSTEM) && u->version != NULL &&
-        strchr (u->version, '-') == NULL) {
+        !is_testing (u->version) && strstr (u->version, "-dev.") == NULL &&
+        strstr (u->version, "-rc.") == NULL && strchr (u->version, 'D') == NULL) {
         g_autofree char *uri = g_strconcat (RELEASES, u->version, NULL);
         gtk_link_button_set_uri (u->notes, uri);
         gtk_widget_set_visible (GTK_WIDGET (u->notes), TRUE);
@@ -712,7 +916,38 @@ cancel_clicked (Updates *u)
 
 /* ---- checking ---- */
 
-/* "XeeonOS 26.12.2 is available (running: 26.12.1). ..." -> "26.12.2" */
+/* xctl writes the names people read ("27.1 (testing build), build number
+ * 2T4"): back to a name with the code in it ("27.1-2T4"), which
+ * xe_version_display and build_of understand. Technical names (development
+ * builds) come back unchanged. */
+static char *
+from_readable (const char *text)
+{
+    g_autofree char *name = g_strdup (text);
+    g_autofree char *code = NULL;
+    char *at = strstr (name, ", build number ");
+    char *paren;
+
+    g_strchomp (name);
+    if (g_str_has_suffix (name, ","))
+        name[strlen (name) - 1] = '\0';
+    if ((at = strstr (name, ", build number ")) != NULL) {
+        code = g_strdup (at + strlen (", build number "));
+        *at = '\0';
+    }
+    paren = strstr (name, " (");
+    if (paren == NULL && strchr (name, '-') != NULL)
+        return g_strdup (name);         /* a technical name (development build) */
+    if (paren != NULL)
+        *paren = '\0';
+    if (code != NULL)
+        return g_strdup_printf ("%s-%s", name, code);
+    if (paren != NULL && g_str_has_prefix (paren + 2, "testing build"))
+        return g_strdup_printf ("%s-testing.0", name);
+    return g_strdup (name);
+}
+
+/* "XeeonOS 26.12.2, build number 1S26, is available (running: ...)" -> "26.12.2-1S26" */
 static char *
 parse_line (const char *out, const char *marker)
 {
@@ -723,8 +958,10 @@ parse_line (const char *out, const char *marker)
         if (!g_str_has_prefix (lines[i], "XeeonOS "))
             continue;
         at = strstr (lines[i], marker);
-        if (at != NULL)
-            return g_strndup (lines[i] + strlen ("XeeonOS "), at - lines[i] - strlen ("XeeonOS "));
+        if (at != NULL) {
+            g_autofree char *text = g_strndup (lines[i] + strlen ("XeeonOS "), at - lines[i] - strlen ("XeeonOS "));
+            return from_readable (text);
+        }
     }
     return NULL;
 }
@@ -776,6 +1013,28 @@ checked (gboolean ok, const char *out, const char *err, gpointer data)
     }
     installed = parse_line (out, " is installed");
     available = parse_line (out, " is available");
+    /* Channel changes (xctl update, docs/updates.md):
+     * "Change of channel: from stable to testing."
+     * "The source has XeeonOS 27.1.2, build number 1S26, which is older than the running ..."
+     * "The channel is now stable, but its latest build is older: ..." */
+    g_clear_pointer (&u->switch_to, g_free);
+    g_clear_pointer (&u->older, g_free);
+    g_clear_pointer (&u->older_channel, g_free);
+    {
+        g_auto(GStrv) lines = g_strsplit (out, "\n", -1);
+        for (int i = 0; lines[i] != NULL; i++) {
+            const char *l = lines[i], *at;
+            if (g_str_has_prefix (l, "Change of channel: from ") && (at = strstr (l, " to ")) != NULL) {
+                const char *end = strchr (at + 4, '.');
+                if (end != NULL)
+                    u->switch_to = g_strndup (at + 4, end - (at + 4));
+            } else if (g_str_has_prefix (l, "The source has XeeonOS ") && strstr (l, " older than the running ") != NULL) {
+                u->older = g_strdup ("yes");
+            } else if (g_str_has_prefix (l, "The channel is now ") && (at = strchr (l + strlen ("The channel is now "), ',')) != NULL) {
+                u->older_channel = g_strndup (l + strlen ("The channel is now "), at - l - strlen ("The channel is now "));
+            }
+        }
+    }
     if (installed != NULL) {
         set_state (u, ST_DONE_SYSTEM, installed, NULL);
     } else if (available != NULL) {
@@ -984,6 +1243,9 @@ updates_free (Updates *u)
     g_free (u->interval);
     g_clear_pointer (&u->items, g_ptr_array_unref);
     g_clear_pointer (&u->checked, g_date_time_unref);
+    g_free (u->older);
+    g_free (u->older_channel);
+    g_free (u->switch_to);
     g_free (u);
 }
 
@@ -1033,6 +1295,27 @@ xe_updates_page_new (void)
     w = label_new (NULL, TRUE);
     u->text = GTK_LABEL (w);
     gtk_box_append (GTK_BOX (box), w);
+    /* After a change of channel, when that channel is older (see show). */
+    {
+        GtkWidget *card = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
+        gtk_widget_add_css_class (card, "card");
+        gtk_widget_set_margin_top (card, 6);
+        gtk_widget_set_halign (card, GTK_ALIGN_CENTER);
+        gtk_widget_set_size_request (card, 420, -1);
+        w = gtk_image_new_from_icon_name ("dialog-information-symbolic");
+        gtk_widget_set_valign (w, GTK_ALIGN_START);
+        g_object_set (w, "margin-start", 12, "margin-top", 14, NULL);
+        gtk_box_append (GTK_BOX (card), w);
+        w = label_new (NULL, TRUE);
+        gtk_label_set_justify (GTK_LABEL (w), GTK_JUSTIFY_LEFT);
+        gtk_label_set_xalign (GTK_LABEL (w), 0);
+        gtk_widget_set_hexpand (w, TRUE);
+        g_object_set (w, "margin-top", 12, "margin-bottom", 12, "margin-end", 12, NULL);
+        gtk_box_append (GTK_BOX (card), w);
+        gtk_widget_set_visible (card, FALSE);
+        u->note = GTK_LABEL (w);
+        gtk_box_append (GTK_BOX (box), card);
+    }
 
     column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 12);
     gtk_widget_set_halign (column, GTK_ALIGN_CENTER);

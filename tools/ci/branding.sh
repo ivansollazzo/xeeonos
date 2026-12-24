@@ -42,10 +42,13 @@ echo SHOW-BOOT-SCREEN; sleep 15
 localectl set-locale LANG=it_IT.UTF-8; localectl set-keymap it
 /usr/lib/xeeonos/boot-language | sed s,^,LANG-,
 printf test-disk-pw | xctl encryption on --password-stdin > /dev/null && echo PASSWORD-ON
-# A step that takes long (25 s), with the watcher started again in Italian.
+# A step that takes long (60 s), with the watcher started again in Italian:
+# no text after 20 s (at the start it waits 30 s), the text after 34 s.
 systemctl restart xeeonos-plymouth-slow.service
-systemd-run --no-block --unit=ci-slow-step --description=CI-slow-step -p Type=oneshot sleep 25; sleep 9
-echo SHOW-SLOW-BOOT; sleep 5; systemctl kill -s KILL ci-slow-step
+systemd-run --no-block --unit=ci-slow-step --description=CI-slow-step -p Type=oneshot sleep 60; sleep 20
+journalctl -b --no-pager -o cat -u xeeonos-plymouth-slow.service | grep -c ^Slow: | sed s,^,SLOW-EARLY-,
+sleep 14
+echo SHOW-SLOW-BOOT; sleep 8; systemctl kill -s KILL ci-slow-step
 journalctl -b --no-pager -o cat -u xeeonos-plymouth-slow.service | sed s,^,SLOW-,
 systemctl start xeeonos-boot-done.service; sleep 2
 echo SHOW-BAR-FULL; sleep 15
@@ -57,9 +60,13 @@ journalctl -b --no-pager -o cat -u plymouth-reboot.service | sed s,^,REBOOT-UNIT
 echo SHOW-SHUTDOWN-SCREEN; sleep 10
 # A stop that does not end (SIGCONT does not stop sleep): the shutdown text.
 systemctl is-active xeeonos-plymouth-slow.service | sed s,^,SLOW-WATCH-,
+# As at a usual shutdown, where the boot screen (and its watcher) ended at
+# the login screen: the watcher starts with the new Plymouth already there.
+systemctl restart xeeonos-plymouth-slow.service; systemctl is-active xeeonos-plymouth-slow.service | sed s,^,SLOW-WATCH-NEW-,
 systemd-run --unit=ci-slow-stop --description=CI-slow-stop -p KillSignal=SIGCONT -p TimeoutStopSec=90 sleep infinity
 systemctl stop --no-block ci-slow-stop; sleep 9
-echo SHOW-SLOW-SHUTDOWN; sleep 5; systemctl kill -s KILL ci-slow-stop
+echo SHOW-SLOW-SHUTDOWN; sleep 8; systemctl kill -s KILL ci-slow-stop
+journalctl -b --no-pager -o cat -u xeeonos-plymouth-slow.service | grep ^Slow: | sed s,^,STOP-,
 plymouth quit; echo SCREENS-DONE
 EOF
 
@@ -82,8 +89,11 @@ tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
     --expect "REBOOT-SPLASH-STARTED" \
     --expect "REBOOT-MODE-PLYMOUTH" \
     --expect "REBOOT-UNIT-The boot screen was still running" \
-    --expect "SLOW-Slow: ci-slow-step.service \(start\)" \
+    --expect "SLOW-EARLY-0" \
+    --expect "SLOW-Slow: ci-slow-step.service \(start\), mode boot" \
     --expect "SLOW-WATCH-active" \
+    --expect "SLOW-WATCH-NEW-active" \
+    --expect "STOP-Slow: ci-slow-stop.service \(stop\), mode reboot" \
     --expect "SCREENS-DONE" \
     --expect "reboot: Power down" \
     out/disk.raw out/serial-branding-1.log

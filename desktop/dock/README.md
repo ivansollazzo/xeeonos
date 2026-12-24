@@ -30,6 +30,12 @@ What XeeonOS changed:
 - while the workspaces slide, the dock slides out or in with them, also
   under the fingers on the touchpad (`_followSwitch()` in `docking.js`,
   `overlapsOn()` in `intellihide.js`);
+- the same with the overview as it opens and closes (`_followOverview()`,
+  driven by GNOME's `OverviewAdjustment`), and with a window dragged over
+  the dock, which pushes it out pixel by pixel (`_followWindow()`,
+  `depthOf()`);
+- any window that covers the dock keeps it hidden, not only those of the
+  application in front (`intellihide-mode` is `ALL_WINDOWS`);
 - what XeeonOS never uses is removed, with its settings: Dash to Dock's
   built-in theme is always on (its `dashtodock` class and the
   `dashtodockContainer` name are what XeeonOS Shell's glass styles) and

@@ -17,3 +17,13 @@ rm -f "$BUILDROOT/usr/share/icons/hicolor/icon-theme.cache"
 # (gdm package) plus the XeeonOS file (usr/share/gdm/dconf/50-xeeonos).
 test -f "$BUILDROOT/usr/share/gdm/dconf/50-xeeonos"
 mkosi-chroot dconf compile /usr/share/gdm/greeter-dconf-defaults /usr/share/gdm/dconf
+
+# The font cache in /usr (etc/fonts/conf.d/05-xeeonos-cache.conf): the
+# packages' hook wrote it to /var/cache/fontconfig, which is not part of
+# the image, so every computer rebuilt it after each update (the first
+# start of the apps was slower). Made last, after every font is in place;
+# fontconfig checks each folder's time and rescans only a changed one.
+mkdir -p "$BUILDROOT/usr/lib/fontconfig/cache"
+rm -rf "$BUILDROOT/var/cache/fontconfig"
+mkosi-chroot fc-cache --system-only --really-force
+test -n "$(ls "$BUILDROOT/usr/lib/fontconfig/cache")"

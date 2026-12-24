@@ -86,12 +86,13 @@ long wait looked like a frozen computer. `xeeonos-plymouth-slow.service`
 (`/usr/lib/xeeonos/plymouth-slow`) watches systemd's jobs once a second
 while Plymouth runs: in the initrd, in the system until the login screen,
 and at shutdown and restart (pulled in by `plymouth-poweroff`, `-reboot`,
-`-halt`, `-kexec.service`). When the same job has been running for 5
-seconds, the theme shows a short line and, under it, what is awaited and
+`-halt`, `-kexec.service`). When the same job has been running for 30
+seconds at the start (several steps of a normal start take a few seconds),
+or 5 seconds at a shutdown or restart, the theme shows a short line and, under it, what is awaited and
 for how long, against systemd's limit for it:
 
     L'avvio richiede più tempo del solito
-    In attesa di /dev/tpm0 · 12 s su 1 min 30 s
+    In attesa di /dev/tpm0 · 32 s su 1 min 30 s
 
 under the bar at the start; "Spegnimento in corso" / "Riavvio in corso"
 in the middle of the black screen at a shutdown or restart (the screen
@@ -121,8 +122,8 @@ password on and checks that the bar is full after
 `xeeonos-boot-done.service`; then, with the boot screen's Plymouth still
 running and the logo on the screen, it starts `plymouth-reboot.service`:
 the boot one must be closed, a new one in reboot mode must run and the
-screen must turn black. A unit that starts for 25 s and one whose stop
-does not end show the slow-step text, under the bar and in the middle of
+screen must turn black. A unit that starts for 60 s (no text after 20 s,
+the text after 34 s) and one whose stop does not end show the slow-step text, under the bar and in the middle of
 the black screen. The second types on the boot screen, with a USB keyboard and no PS/2 one,
 and with the Italian layout set in the first start (the password's "-" is
 the key of "/" on a US keyboard): the field with no text under it, a wrong password (red text),

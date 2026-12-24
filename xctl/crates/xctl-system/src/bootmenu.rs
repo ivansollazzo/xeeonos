@@ -200,8 +200,25 @@ fn sync() -> Result<bool> {
     }
     // Only the running version in the menu (once it started correctly).
     if let Some(running) = version::running() {
-        for v in boot::park(&boot::esp(), &running)? {
+        let esp = boot::esp();
+        for v in boot::park(&esp, &running)? {
             println!("Boot menu: XeeonOS {v} kept for rollback, out of the menu");
+            changed = true;
+        }
+        // The version preferred by the last update (boot::prefer) has
+        // started correctly: the preference is no longer needed (unless
+        // another update installed since waits for the restart).
+        let list = boot::entries(&esp)?;
+        let good = list
+            .iter()
+            .any(|e| e.version == running && !e.parked && e.tries_left.is_none());
+        let waiting = list
+            .iter()
+            .any(|e| e.version != running && matches!(e.tries_left, Some(n) if n > 0));
+        if good && !waiting && boot::clear_preferred()? {
+            println!(
+                "Boot menu: XeeonOS {running} started correctly, no preferred version any more"
+            );
             changed = true;
         }
     }

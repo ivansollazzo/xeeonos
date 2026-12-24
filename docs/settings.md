@@ -20,7 +20,7 @@ separate XeeonOS app.
 | Power | **Hibernation** group (hibernate after suspend) | `power` |
 | Appearance | **Glass Effect** (between Accent Color and Background): on/off, each part, apps designed for GNOME | none: GSettings `io.github.xeeonos.desktop` ([desktop.md](desktop.md)) |
 | Desktop (after Appearance) | icons on or off, size, layout (aligned to grid, arranged automatically with sort order, free), group by type, home folder, trash, drives | none: GSettings of XeeonOS Desktop Icons |
-| Dock (after Desktop) | size, position, when it hides (when a window covers it, always, never), dots of open apps, trash | none: the dock's own GSettings |
+| Dock (after Desktop) | size, position, when it hides (automatic: when a window covers it, always, never), dots of open apps, trash | none: the dock's own GSettings |
 
 Opened from its icon, Settings always starts on the **Overview**, not on
 the page used last; a page asked by name (below) opens that page. A page
@@ -222,6 +222,10 @@ pages <── xctl status --json, xctl extensions list --json  (no root)
   (`apps/update-notifier`, Rust). It stays while its notification is shown
   (so its buttons work and a newer state replaces it), then ends. What was
   notified last is kept in `~/.local/share/xeeonos/update-notified`.
+  Its buttons start no process of their own: Restart Now asks logind
+  (`Reboot`) and Open asks Settings (D-Bus activation, `launch-panel`),
+  because clicking also closes the notification, the notifier then ends,
+  and its service stopping would kill a child `systemctl reboot`.
 
 ## Languages
 

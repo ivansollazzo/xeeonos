@@ -20,8 +20,8 @@ What XeeonOS changed:
   `desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c`), and the
   menu of the app grid button opens it ("Dock Settings…");
 - the XeeonOS defaults are the defaults of the schema: bottom, hides when a
-  window touches it, 48 px icons, the trash and mounted drives (files from
-  the desktop can be dropped on them), app grid button at the end, unread counts on the icons, straight to the desktop after login;
+  window touches it, 48 px icons, the trash but no drives (files from
+  the desktop can be dropped on the trash), app grid button at the end, unread counts on the icons, straight to the desktop after login;
 - a new setting `running-indicators` (the dots under running apps, on by
   default);
 - the hidden dock shows only when the pointer pushes against the part of
@@ -41,8 +41,7 @@ What XeeonOS changed:
   theme or straight corners);
 - translations only for the languages of XeeonOS (it, de, fr, es, pt_BR).
 
-Kept on purpose: the trash and the drives in the dock (on by default,
-see above) (`locations.js`, `fileManager1API.js`) and the space kept free for
+Kept on purpose: the trash (on by default) and the drives (off by default) in the dock (`locations.js`, `fileManager1API.js`) and the space kept free for
 desktop icons (`desktopIconsIntegration.js`), used with the desktop icons;
 the unread counts and progress bars (`launcherAPI.js`,
 `notificationsMonitor.js`); Super+1…9 for the apps of the dock.

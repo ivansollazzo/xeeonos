@@ -522,6 +522,26 @@ msgstr "Canal de atualização"
 msgid "Build Code"
 msgstr "Código da build"
 
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "%s (build %s) · %s channel"
+msgstr "%s (build %s) · Canal %s"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "Installed now: %s. This build of the %s channel is newer: installing it moves this computer to that channel. It installs while you use the computer and starts with the next restart."
+msgstr "Instalada agora: %s. Esta build do canal %s é mais recente: ao instalá-la, este computador passa para esse canal. Ela é instalada enquanto você usa o computador e inicia na próxima reinicialização."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "You chose the %s channel, but its latest version was built before this one."
+msgstr "Você escolheu o canal %s, mas a versão mais recente dele foi criada antes desta."
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+#, c-format
+msgid "XeeonOS %1$s was built before %2$s, so you stay on %2$s. You move to %3$s with its next newer version, as a normal update."
+msgstr "XeeonOS %1$s foi criada antes de %2$s, então você continua na %2$s. Você passará para %3$s com a próxima versão mais recente, como uma atualização normal."
+
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:525
 msgid "System"
 msgstr "Sistema"

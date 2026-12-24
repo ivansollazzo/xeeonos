@@ -73,6 +73,10 @@ typedef struct {
     char *channel;
     char *interval;
     GDateTime *checked;
+    char *older;                 /* ST_UP_TO_DATE: the chosen channel's build, older */
+    char *older_channel;         /* ... and that channel (xctl channel set) */
+    char *switch_to;             /* ST_SYSTEM: installing it changes channel to this */
+    GtkLabel *note;
     guint follow_id;
     guint ticks;
     gboolean applying;
@@ -168,6 +172,24 @@ running_version (void)
             return g_strdup (g_strstrip (g_strdelimit (v, "\"", ' ')));
         }
     return g_strdup ("");
+}
+
+/* The build code (2T15, docs/updates.md), if this build has one. */
+static char *
+running_build (void)
+{
+    g_autofree char *text = NULL;
+    g_auto(GStrv) lines = NULL;
+
+    if (!g_file_get_contents ("/usr/lib/os-release", &text, NULL, NULL))
+        return NULL;
+    lines = g_strsplit (text, "\n", -1);
+    for (int i = 0; lines[i] != NULL; i++)
+        if (g_str_has_prefix (lines[i], "XEEONOS_BUILD=")) {
+            char *v = lines[i] + strlen ("XEEONOS_BUILD=");
+            return g_strdup (g_strstrip (g_strdelimit (v, "\"", ' ')));
+        }
+    return NULL;
 }
 
 static char *
@@ -300,9 +322,13 @@ static char *
 version_line (Updates *u)
 {
     g_autofree char *current = running_version ();
+    g_autofree char *build = running_build ();
     GString *line = g_string_new (NULL);
 
-    if (u->channel != NULL)
+    if (u->channel != NULL && build != NULL)
+        /* Translators: "27.1.1 (build 1S25) · Stable channel". */
+        g_string_printf (line, XE_("%s (build %s) · %s channel"), current, build, channel_name (u->channel));
+    else if (u->channel != NULL)
         /* Translators: "26.12.5 · Stable channel". */
         g_string_printf (line, XE_("%s · %s channel"), current, channel_name (u->channel));
     else
@@ -436,7 +462,10 @@ show (Updates *u, State state)
         break;
     case ST_SYSTEM:
         title = g_strdup_printf (XE_("XeeonOS %s is available"), u->version);
-        text_owned = g_strdup_printf (XE_("Installed now: %s. The update installs while you use the computer and starts with the next restart, together with the system extensions turned on."), current);
+        if (u->switch_to != NULL)
+            text_owned = g_strdup_printf (XE_("Installed now: %s. This build of the %s channel is newer: installing it moves this computer to that channel. It installs while you use the computer and starts with the next restart."), current, channel_name (u->switch_to));
+        else
+            text_owned = g_strdup_printf (XE_("Installed now: %s. The update installs while you use the computer and starts with the next restart, together with the system extensions turned on."), current);
         button = XE_("_Install");
         break;
     case ST_EXTENSIONS:
@@ -494,6 +523,19 @@ show (Updates *u, State state)
     gtk_image_set_from_icon_name (u->icon, icon);
     gtk_label_set_label (u->title, title);
     gtk_label_set_label (u->text, text_owned ? text_owned : text);
+    /* Changed channel, but its newest build is older than this one. */
+    if (state == ST_UP_TO_DATE && u->older != NULL && u->older_channel != NULL) {
+        g_autofree char *head = g_strdup_printf (XE_("You chose the %s channel, but its latest version was built before this one."), channel_name (u->older_channel));
+        /* Translators: "XeeonOS 27.1.2 was built before 27.1-testing.3, so you stay on 27.1-testing.3. You move to Stable with its next newer version, as a normal update." */
+        g_autofree char *body = g_strdup_printf (XE_("XeeonOS %1$s was built before %2$s, so you stay on %2$s. You move to %3$s with its next newer version, as a normal update."), u->older, current, channel_name (u->older_channel));
+        g_autofree char *head_m = g_markup_escape_text (head, -1);
+        g_autofree char *body_m = g_markup_escape_text (body, -1);
+        g_autofree char *markup = g_strdup_printf ("<b>%s</b>\n%s", head_m, body_m);
+        gtk_label_set_markup (u->note, markup);
+        gtk_widget_set_visible (gtk_widget_get_parent (GTK_WIDGET (u->note)), TRUE);
+    } else {
+        gtk_widget_set_visible (gtk_widget_get_parent (GTK_WIDGET (u->note)), FALSE);
+    }
     gtk_widget_set_visible (GTK_WIDGET (u->main), button != NULL);
     if (button != NULL)
         gtk_button_set_label (u->main, button);
@@ -755,6 +797,28 @@ checked (gboolean ok, const char *out, const char *err, gpointer data)
     }
     installed = parse_line (out, " is installed");
     available = parse_line (out, " is available");
+    /* Channel changes (xctl update, docs/updates.md):
+     * "Change of channel: from stable (XeeonOS 27.1.1) to testing (XeeonOS 27.1-testing.3)."
+     * "The source has XeeonOS 27.1.2, built before the running 27.1-testing.3: nothing to do."
+     * "The channel is now stable, but its latest build is older than ..." */
+    g_clear_pointer (&u->switch_to, g_free);
+    g_clear_pointer (&u->older, g_free);
+    g_clear_pointer (&u->older_channel, g_free);
+    {
+        g_auto(GStrv) lines = g_strsplit (out, "\n", -1);
+        for (int i = 0; lines[i] != NULL; i++) {
+            const char *l = lines[i], *at;
+            if (g_str_has_prefix (l, "Change of channel: from ") && (at = strstr (l, ") to ")) != NULL) {
+                const char *end = strchr (at + 5, ' ');
+                if (end != NULL)
+                    u->switch_to = g_strndup (at + 5, end - (at + 5));
+            } else if (g_str_has_prefix (l, "The source has XeeonOS ") && (at = strstr (l, ", built before the running ")) != NULL) {
+                u->older = g_strndup (l + strlen ("The source has XeeonOS "), at - l - strlen ("The source has XeeonOS "));
+            } else if (g_str_has_prefix (l, "The channel is now ") && (at = strchr (l + strlen ("The channel is now "), ',')) != NULL) {
+                u->older_channel = g_strndup (l + strlen ("The channel is now "), at - l - strlen ("The channel is now "));
+            }
+        }
+    }
     if (installed != NULL) {
         set_state (u, ST_DONE_SYSTEM, installed, NULL);
     } else if (available != NULL) {
@@ -963,6 +1027,9 @@ updates_free (Updates *u)
     g_free (u->interval);
     g_clear_pointer (&u->items, g_ptr_array_unref);
     g_clear_pointer (&u->checked, g_date_time_unref);
+    g_free (u->older);
+    g_free (u->older_channel);
+    g_free (u->switch_to);
     g_free (u);
 }
 
@@ -1012,6 +1079,27 @@ xe_updates_page_new (void)
     w = label_new (NULL, TRUE);
     u->text = GTK_LABEL (w);
     gtk_box_append (GTK_BOX (box), w);
+    /* After a change of channel, when that channel is older (see show). */
+    {
+        GtkWidget *card = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
+        gtk_widget_add_css_class (card, "card");
+        gtk_widget_set_margin_top (card, 6);
+        gtk_widget_set_halign (card, GTK_ALIGN_CENTER);
+        gtk_widget_set_size_request (card, 420, -1);
+        w = gtk_image_new_from_icon_name ("dialog-information-symbolic");
+        gtk_widget_set_valign (w, GTK_ALIGN_START);
+        g_object_set (w, "margin-start", 12, "margin-top", 14, NULL);
+        gtk_box_append (GTK_BOX (card), w);
+        w = label_new (NULL, TRUE);
+        gtk_label_set_justify (GTK_LABEL (w), GTK_JUSTIFY_LEFT);
+        gtk_label_set_xalign (GTK_LABEL (w), 0);
+        gtk_widget_set_hexpand (w, TRUE);
+        g_object_set (w, "margin-top", 12, "margin-bottom", 12, "margin-end", 12, NULL);
+        gtk_box_append (GTK_BOX (card), w);
+        gtk_widget_set_visible (card, FALSE);
+        u->note = GTK_LABEL (w);
+        gtk_box_append (GTK_BOX (box), card);
+    }
 
     column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 12);
     gtk_widget_set_halign (column, GTK_ALIGN_CENTER);

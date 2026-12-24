@@ -106,7 +106,7 @@ test "$(sha256sum < /home/test/.config/gtk-4.0/xeeonos.css)" = "$(sha256sum < /u
 grep -q '^@import url("xeeonos.css");' /home/test/.config/gtk-4.0/gtk.css && echo GTKCSS-imported
 test -s /home/test/.local/share/org.gnome.Ptyxis/palettes/xeeonos.palette && echo PALETTE-copied
 grep -Eq '^filesystems=(.*;)?xdg-config/gtk-4.0:ro;' /var/lib/flatpak/overrides/global && echo FLATPAK-override
-grep -aq xeeonos-x-dark-blur /usr/share/gnome-shell/gnome-shell-theme.gresource && echo GDM-THEME-xeeonos
+grep -aq xeeonos-login.png /usr/share/gnome-shell/gnome-shell-theme.gresource && echo GDM-THEME-xeeonos
 test -x /usr/bin/ptyxis && echo TERMINAL-ptyxis
 # For the log: what the shell said about the extensions, and the palette
 # folders Ptyxis knows (its palette key is not documented).

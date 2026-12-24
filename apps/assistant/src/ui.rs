@@ -23,9 +23,9 @@ pub const EXIT_CLOSED: i32 = 1;
 /// "Use the text version": the launcher starts the xctl windows instead.
 pub const EXIT_TEXT: i32 = 3;
 
-/// The blurred wallpaper behind the installer and Recovery windows (the
-/// same as the login screen's; desktop/build.sh, live/mkosi.build.chroot).
-const BACKDROP: &str = "/usr/share/backgrounds/xeeonos/xeeonos-x-dark-blur.png";
+/// The background behind the installer and Recovery windows (the same as
+/// the login screen's; desktop/build.sh, live/mkosi.build.chroot).
+const BACKDROP: &str = "/usr/share/backgrounds/xeeonos/xeeonos-login.png";
 
 /// xctl; XEEONOS_XCTL replaces it in tests (a script with canned answers).
 pub static XCTL: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {

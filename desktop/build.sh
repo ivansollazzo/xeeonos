@@ -34,9 +34,9 @@ for name in xeeonos-x-light xeeonos-x-dark; do
     rsvg-convert -w 3840 -h 2160 -o "$work/$name.png" "$here/wallpaper/$name.svg"
     cjxl --quiet -d 0.5 -e 7 "$work/$name.png" "$walls/$name.jxl"
 done
-# The login screen background: already blurred, so a small picture is
+# The login screen background: a smooth gradient, so a small picture is
 # enough (St stretches it smoothly).
-rsvg-convert -w 1920 -h 1080 -o "$walls/xeeonos-x-dark-blur.png" "$here/wallpaper/xeeonos-x-dark-blur.svg"
+python3 "$here/wallpaper/login.py" "$walls/xeeonos-login.png"
 install -Dm0644 "$here/wallpaper/xeeonos.xml" "$root/usr/share/gnome-background-properties/xeeonos.xml"
 
 # Extensions.

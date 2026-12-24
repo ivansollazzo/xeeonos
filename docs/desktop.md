@@ -254,8 +254,10 @@ the defaults are in `zz-xeeonos.gschema.override`.
   - **AppIndicator** (Arch package): icons of background applications in the
     top bar.
 - **Login screen**: GDM runs GNOME Shell without extensions, so
-  `desktop/build.sh` adds `desktop/gdm/xeeonos-gdm.css` (the blurred dark
-  X as background) to the shell theme
+  `desktop/build.sh` adds `desktop/gdm/xeeonos-gdm.css` (a deep blue sky in
+  the colours of "Colline" with a soft glow behind the user list,
+  `desktop/wallpaper/login.py`, also behind the installer and Recovery
+  windows) to the shell theme
   (`/usr/share/gnome-shell/gnome-shell-theme.gresource`, rebuilt from the
   installed one). The greeter is always dark with the slate accent
   (`/usr/share/gdm/dconf/50-xeeonos`, compiled by `mkosi.postinst`), like

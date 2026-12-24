@@ -201,7 +201,8 @@ the defaults are in `zz-xeeonos.gschema.override`.
     notifications on the icons and the app grid button at the end (nine
     dots about half as wide as an app icon: `view-app-grid-user-symbolic`).
   - **XeeonOS Desktop Icons** (`desktop/desktop-icons`): files, folders,
-    the home folder, the trash and drives on the desktop, which can be
+    the home folder and drives on the desktop (the trash too when turned
+    on in Settings: by default it is only in the dock), which can be
     dragged onto the dock, into Files and back. A fork of Gtk4 Desktop
     Icons NG by Sundeep Mediratta (version 100.34), copied once and kept by
     XeeonOS like the dock, without the desktop widgets (no WebKit) and

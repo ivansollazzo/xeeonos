@@ -98,6 +98,7 @@ as_test gsettings get org.gnome.desktop.background picture-uri-dark | sed s,^,WA
 test -s /usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl && echo WALLPAPER-FILE-OK
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-trash | sed s,^,DOCK-trash-,
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-mounts | sed s,^,DOCK-drives-,
+as_test gsettings get org.gnome.shell.extensions.xeeonos-desktop-icons show-trash | sed s,^,ICONS-trash-,
 as_test gsettings get org.gnome.shell favorite-apps | sed s,^,FAVORITES-,
 test "$(sha256sum < /home/test/.config/gtk-4.0/xeeonos.css)" = "$(sha256sum < /usr/share/xeeonos/gtk-4.0/xeeonos.css)" &&
     echo GTKCSS-copied
@@ -736,6 +737,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "WALLPAPER-FILE-OK" \
     --expect "DOCK-trash-true" \
     --expect "DOCK-drives-false" \
+    --expect "ICONS-trash-false" \
     --expect "FAVORITES-\['org.gnome.Nautilus.desktop', 'org.mozilla.firefox.desktop', 'org.gnome.Ptyxis.desktop'" \
     --expect "GTKCSS-copied" \
     --expect "GTKCSS-imported" \

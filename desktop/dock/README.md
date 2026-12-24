@@ -24,6 +24,9 @@ What XeeonOS changed:
   the desktop can be dropped on them), app grid button at the end, unread counts on the icons, straight to the desktop after login;
 - a new setting `running-indicators` (the dots under running apps, on by
   default);
+- the hidden dock shows only when the pointer pushes against the part of
+  the screen edge where the dock is, not anywhere along the edge
+  (`_edgeSpan()` in `docking.js`);
 - what XeeonOS never uses is removed, with its settings: Dash to Dock's
   built-in theme is always on (its `dashtodock` class and the
   `dashtodockContainer` name are what XeeonOS Shell's glass styles) and

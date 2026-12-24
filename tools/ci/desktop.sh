@@ -446,7 +446,12 @@ sleep 5
 # close animation, which has no monitor any more (mutter aborts on its work
 # area). The same shell must still be running afterwards.
 shell_pid=$(pgrep -u test -x gnome-shell | head -n 1)
-runuser -u test -- env $session_vars nautilus --new-window trash:/// >/tmp/nautilus.log 2>&1 &
+# Started as a service first, as GNOME does (D-Bus activation): only then
+# does Files outlive its window (started directly, it quit with it, and its
+# module never wrote "none").
+runuser -u test -- env $session_vars nautilus --gapplication-service >/tmp/nautilus.log 2>&1 &
+sleep 10
+runuser -u test -- env $session_vars nautilus --new-window trash:/// >>/tmp/nautilus.log 2>&1 &
 sleep 25
 journalctl -b --no-pager -o cat _UID="$uid" | grep -q 'XeeonOS Shell: window glass behind org.gnome.Nautilus' &&
     echo TRASH-glass
@@ -457,6 +462,7 @@ as_test gdbus call --session --dest org.gnome.Nautilus --object-path /org/gnome/
 sleep 15
 pgrep -u test -x nautilus >/dev/null && echo TRASH-files-still-running
 sed s,^,TRASH-sidebar-after-, "$glassdir/sidebar/org.gnome.Nautilus" 2>/dev/null
+grep -q '^none' "$glassdir/sidebar/org.gnome.Nautilus" 2>/dev/null && echo TRASH-sidebar-none
 journalctl -b --no-pager -o cat _UID="$uid" | grep -q 'XeeonOS Shell: window glass of org.gnome.Nautilus closing' &&
     echo TRASH-glass-closing
 test -n "$shell_pid" && test "$(pgrep -u test -x gnome-shell | head -n 1)" = "$shell_pid" && echo TRASH-shell-alive
@@ -764,6 +770,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "GLASS-REOPEN-glass" \
     --expect "TRASH-glass" \
     --expect "TRASH-files-still-running" \
+    --expect "TRASH-sidebar-none" \
     --expect "TRASH-glass-closing" \
     --expect "TRASH-shell-alive" \
     --expect "TRASH-no-abort" \

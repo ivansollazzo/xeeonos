@@ -1363,7 +1363,7 @@ msgstr "Aggiornamento in corso…"
 #: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:481
 #, c-format
 msgid "XeeonOS %s is ready"
-msgstr "XeeonOS %s è pronto"
+msgstr "XeeonOS %s è pronta"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:226
 #: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:459
@@ -1610,7 +1610,7 @@ msgid "The password of an administrator is needed."
 msgstr "Serve la password di un amministratore."
 
 msgid "XeeonOS {version} is ready"
-msgstr "XeeonOS {version} è pronto"
+msgstr "XeeonOS {version} è pronta"
 
 msgid "System extensions are ready"
 msgstr "Le estensioni di sistema sono pronte"

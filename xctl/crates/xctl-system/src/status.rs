@@ -61,6 +61,7 @@ pub fn json() -> Result<serde_json::Value> {
     Ok(serde_json::json!({
         "version": version,
         "build": os.get("BUILD_ID"),
+        "build_code": os.get("XEEONOS_BUILD"),
         "snapshot": os.get("XEEONOS_ARCH_SNAPSHOT"),
         "channel": channel::current().ok().flatten(),
         "check_interval": xctl_update::interval::current(),
@@ -139,6 +140,10 @@ fn show(check: bool) -> Result<()> {
         output_opt("findmnt", &["--noheadings", "--output", "FSTYPE", "/"]).unwrap_or_default();
 
     println!("XeeonOS {version} (build {build})");
+    if let Some(code) = os.get("XEEONOS_BUILD") {
+        // The code that decides which build is newer (xctl update).
+        println!("Build code:  {code}");
+    }
     if let Some(snapshot) = os.get("XEEONOS_ARCH_SNAPSHOT") {
         println!("Based on:    Arch Linux (snapshot {snapshot})");
     }
@@ -175,7 +180,7 @@ fn show(check: bool) -> Result<()> {
     println!("Encrypted:   {encryption}");
     println!("Secure Boot: {}", crate::secureboot::describe());
     for v in crate::boot::bad_versions() {
-        if crate::version::compare(&v, version) == std::cmp::Ordering::Greater {
+        if v != version {
             println!(
                 "Update:      XeeonOS {v} is turned off here (it did not start, or you went back from it); sudo xctl update installs it again"
             );

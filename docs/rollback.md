@@ -50,7 +50,9 @@ sudo xctl rollback --yes   # without asking (scripts)
 
 It also works from the Recovery menu.
 
-It goes to the newest older version that is not bad, and only if its `/usr`
+It goes to the other version that has started correctly on this computer
+(not bad, not waiting for its first start), whatever its number: after a
+change of channel the version left can have a higher one. Only if its `/usr`
 slot is still on the disk. That version is kept out of the boot menu (in
 `EFI/xeeonos/previous`): the rollback puts it back first.
 

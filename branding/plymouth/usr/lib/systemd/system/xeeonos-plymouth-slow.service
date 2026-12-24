@@ -3,11 +3,11 @@
 # Plymouth runs: in the initrd, in the system until the login screen, and
 # again at shutdown and restart (started by plymouth-poweroff, -reboot,
 # -halt and -kexec.service). Kept running across a shutdown's isolate:
-# that is when it is needed.
+# that is when it is needed. Without Plymouth the script ends at once (no
+# condition on /run/plymouth/pid: only the boot's Plymouth writes it).
 [Unit]
 Description=Boot screen: say when a step takes long
 DefaultDependencies=no
-ConditionPathExists=/run/plymouth/pid
 After=plymouth-start.service plymouth-switch-root.service plymouth-reboot.service plymouth-poweroff.service plymouth-halt.service plymouth-kexec.service
 IgnoreOnIsolate=yes
 Conflicts=initrd-switch-root.target

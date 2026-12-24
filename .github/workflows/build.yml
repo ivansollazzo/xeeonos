@@ -132,6 +132,21 @@ jobs:
       # The next version (update-next) is only for the tests update,
       # channels and secureboot: on a pull request to testing that touches none
       # (tools/ci/affects.txt) it is not built.
+      # The build code (tools/build-code.sh): reserved by the job code for a
+      # published build, the next free one otherwise. It is part of the
+      # version (tools/version.sh: 27.1-2T3, 27.1.1-1S25). The next version's
+      # code comes after it (never published: D).
+      - name: Build code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESERVED_CODE: ${{ needs.code.outputs.code }}
+        run: |
+          code=${RESERVED_CODE:-$(tools/build-code.sh)}
+          [[ $code =~ ^([0-9]+)[A-Z]([0-9]+)$ ]] || { echo "bad build code: '$code'" >&2; exit 1; }
+          echo "BUILD_CODE=$code" >> "$GITHUB_ENV"
+          echo "NEXT_BUILD_CODE=${BASH_REMATCH[1]}D$(( BASH_REMATCH[2] + 1 ))" >> "$GITHUB_ENV"
+          echo "Build code: $code" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build, or reuse the images of the last failed or cancelled run
         id: images
         env:
@@ -217,21 +232,11 @@ jobs:
 
       - name: Compute version
         if: env.REUSE != 'yes'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RESERVED_CODE: ${{ needs.code.outputs.code }}
         run: |
           echo "VERSION=$(tools/version.sh)" >> "$GITHUB_ENV"
-          # The "next" version, built only to test updating to it.
+          # The "next" version, built only to test updating to it (its own
+          # build code is in its os-release and manifest: NEXT_BUILD_CODE).
           echo "NEXT=$(tools/version.sh).1" >> "$GITHUB_ENV"
-          # The build codes (tools/build-code.sh): reserved by the job code
-          # for a published build, the next free one otherwise. The next
-          # version's comes after it (never published: D).
-          code=${RESERVED_CODE:-$(tools/build-code.sh)}
-          [[ $code =~ ^([0-9]+)[A-Z]([0-9]+)$ ]] || { echo "bad build code: '$code'" >&2; exit 1; }
-          echo "BUILD_CODE=$code" >> "$GITHUB_ENV"
-          echo "NEXT_BUILD_CODE=${BASH_REMATCH[1]}D$(( BASH_REMATCH[2] + 1 ))" >> "$GITHUB_ENV"
-          echo "Build code: $code" >> "$GITHUB_STEP_SUMMARY"
 
       # UEFI Secure Boot (docs/secure-boot.md): pull requests are signed with
       # a throwaway key made for this run; channel builds with the XeeonOS
@@ -515,6 +520,8 @@ jobs:
           fetch-depth: 0 # the changelog compares with the previous version
 
       - name: Compute version and release target
+        env:
+          BUILD_CODE: ${{ needs.code.outputs.code }}
         run: |
           echo "VERSION=$(tools/version.sh)" >> "$GITHUB_ENV"
           echo "CHANNEL=$(tools/version.sh --channel)" >> "$GITHUB_ENV"
@@ -662,7 +669,7 @@ jobs:
           if [[ $CHANNEL == testing ]]; then
             # Only the newest testing pre-release stays: older ones go, with their tags.
             gh release list --limit 100 --json tagName \
-              --jq ".[].tagName | select(test(\"-testing\\\\.[0-9]+$\") and . != \"v$VERSION\")" |
+              --jq ".[].tagName | select(test(\"-([0-9]+T[0-9]+|testing\\\\.[0-9]+)$\") and . != \"v$VERSION\")" |
               while read -r old; do
                 gh release delete "$old" --yes --cleanup-tag
               done

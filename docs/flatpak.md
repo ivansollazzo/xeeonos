@@ -64,6 +64,55 @@ With GNOME (`mkosi.profiles/gnome`):
 - An administrator can add a list of their own in
   `/etc/flatpak/preinstall.d/`.
 
+## Browser connectors
+
+Some applications talk to a browser extension through "native messaging":
+KeePassXC fills in passwords in Firefox, for example. The browser starts a
+small helper program of the application and talks to it. A browser from
+Flathub cannot start programs outside its sandbox, so this does not work by
+itself. The extension `flatpak` makes it work for every application that
+registers such a helper, not only KeePassXC:
+
+- **xdg-native-messaging-proxy** (built by `extensions/flatpak/build.sh`,
+  Arch does not package it) runs outside the sandbox, on the session bus of
+  the user (`org.freedesktop.NativeMessagingProxy`, started on demand). It
+  finds the helper and starts it for the browser.
+- **Only browsers may talk to it**: `browser-connectors-setup` (the
+  extension's `Setup=`) gives the browsers listed in
+  `/usr/share/xeeonos/firefox/browsers` (today Firefox, `org.mozilla.firefox`)
+  the permission `--talk-name=org.freedesktop.NativeMessagingProxy`, as a
+  system override (`flatpak override --system --show org.mozilla.firefox`).
+  No other application gets it. It is given once: taken away later (for
+  example with Flatseal), it is not given back.
+- **Firefox uses it** with the setting
+  `widget.use-xdg-desktop-portal.native-messaging-proxy = 2`, off in Firefox
+  by default. Firefox from Flathub reads default settings from
+  `/var/lib/flatpak/extension/org.mozilla.firefox.systemconfig/x86_64/stable/defaults/pref/`
+  on the host: a `tmpfiles.d` line copies
+  `/usr/share/xeeonos/firefox/xeeonos-browser-connectors.js` there at boot.
+- **Helpers only from the home**: the proxy looks only in
+  `~/.mozilla/native-messaging-hosts` and
+  `~/.config/mozilla/native-messaging-hosts` (`XNMP_HOST_LOCATIONS`, in a
+  drop-in of its user service). KeePassXC from Flathub registers its helper
+  there by itself (Settings, Browser Integration, Firefox).
+- Turning the extension off takes the permission and the setting back
+  (`browser-connectors-cleanup`, its `Cleanup=`).
+
+Browsers based on Chromium (Chrome, Brave, Chromium) from Flathub do not
+use the proxy yet: there it still does not work.
+
+**What it opens.** The proxy's own documentation says it plainly: a helper
+runs outside the sandbox, so a browser taken over by an attacker could use
+the helpers that are registered to do what they allow, and the helper's
+extension check is up to the browser. With the limits above, that means
+only Firefox, and only the helpers that applications installed in the home
+of that user. XeeonOS registers none of its own. KeePassXC asks before it
+gives a password to a browser it does not know yet.
+
+To try it with KeePassXC: install KeePassXC and Firefox from Flathub; in
+KeePassXC, Settings, Browser Integration, turn it on and tick Firefox; in
+Firefox, install the KeePassXC-Browser add-on and connect it.
+
 ## How Flathub is set up
 
 `/usr/share/flatpak/remotes.d/flathub.flatpakrepo` (address and signing key
@@ -76,4 +125,21 @@ system remote.
 created by the setup, installed applications would appear in the menus, and
 GNOME Software has its Flatpak support; the GNOME list has its 15
 applications, the service is enabled, the setup's "no" is kept and shown by
-`xctl status` (nothing is downloaded in CI).
+`xctl status` (nothing is downloaded in CI); the browser connectors: Firefox's
+permission and setting are in place, and on the user's session bus the
+proxy finds a helper registered for Firefox in the home but not one in the
+Chromium folder.
+
+## Credits
+
+- [xdg-native-messaging-proxy](https://github.com/flatpak/xdg-native-messaging-proxy),
+  release 0.1.0, by the Flatpak project, LGPL-2.0-or-later: built unchanged
+  by `extensions/flatpak/build.sh`, its license in
+  `/usr/share/licenses/xdg-native-messaging-proxy/COPYING`.
+- The way to turn it on for Firefox from Flathub (D-Bus permission and
+  setting) follows Mozilla's
+  [bug 1955255](https://bugzilla.mozilla.org/show_bug.cgi?id=1955255) and
+  [bug 2078349](https://bugzilla.mozilla.org/show_bug.cgi?id=2078349), and
+  the setup of [Bluefin](https://github.com/projectbluefin/common).
+- Where Firefox from Flathub reads system settings:
+  [bug 1814897](https://bugzilla.mozilla.org/show_bug.cgi?id=1814897).

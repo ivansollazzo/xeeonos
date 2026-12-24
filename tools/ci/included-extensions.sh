@@ -43,6 +43,24 @@ flatpak preinstall --help >/dev/null && echo PREINSTALL-supported
 test -e /var/lib/xeeonos/flatpak-preinstall-off && echo OFF-chosen
 /usr/lib/xeeonos/flatpak-preinstall && echo SCRIPT-quiet
 xctl status | grep '^Apps:' | sed s,^,STATUS-,
+# Browser connectors: permission for Firefox only, its setting, and the
+# proxy itself on the session bus of the user (D-Bus activated).
+flatpak override --system --show org.mozilla.firefox | sed s,^,OVERRIDE-,
+cat /var/lib/flatpak/extension/org.mozilla.firefox.systemconfig/x86_64/stable/defaults/pref/xeeonos-browser-connectors.js | sed s,^,FFPREF-,
+# A helper registered for Chromium only: the proxy must not find it
+# (it looks only in the Firefox folders of the home), then the same one
+# registered for Firefox, where KeePassXC registers its own.
+su - test -c 'mkdir -p ~/.mozilla/native-messaging-hosts ~/.config/chromium/NativeMessagingHosts
+printf "{\"name\": \"org.xeeonos.ci\", \"description\": \"CI\", \"path\": \"/bin/cat\", \"type\": \"stdio\", \"allowed_extensions\": [\"ci@xeeonos.org\"]}" > ~/.config/chromium/NativeMessagingHosts/org.xeeonos.ci.json'
+loginctl enable-linger test
+uid=$(id -u test)
+for _ in $(seq 60); do test -S /run/user/$uid/bus && break; sleep 1; done
+nmp() { runuser -u test -- env XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus \
+    gdbus call --session --dest org.freedesktop.NativeMessagingProxy --object-path /org/freedesktop/nativemessagingproxy \
+    --method org.freedesktop.NativeMessagingProxy.GetManifest "$@" 2>&1; }
+nmp org.xeeonos.ci chromium {} | sed s,^,NMP-chromium-,
+su - test -c 'cp ~/.config/chromium/NativeMessagingHosts/org.xeeonos.ci.json ~/.mozilla/native-messaging-hosts/'
+nmp org.xeeonos.ci mozilla {} | sed s,^,NMP-mozilla-,
 # --- printing
 # Started by the extension at boot (xctl extensions activate), and pulled in by
 # sockets.target through the link the extension carries in /usr.
@@ -92,6 +110,10 @@ tools/boot-test.sh \
     --expect "OFF-chosen" \
     --expect "SCRIPT-quiet" \
     --expect "STATUS-Apps: +not installed \(chosen at the first start\)" \
+    --expect "OVERRIDE-org.freedesktop.NativeMessagingProxy=talk" \
+    --expect "FFPREF-pref\(\"widget.use-xdg-desktop-portal.native-messaging-proxy\", 2\);" \
+    --expect "NMP-chromium-.*Could not find native messaging host" \
+    --expect "NMP-mozilla-.*org.xeeonos.ci.*/bin/cat" \
     --expect "SOCKET-active" \
     --expect "WANTS-link" \
     --expect "ETC-writable" \

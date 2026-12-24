@@ -22,9 +22,10 @@ tools/boot-test.sh "${vars[@]}" --setup out/setup.txt \
     --run "/bin/sh -c 'id test && echo USER-CREATED'" \
     --expect "USER-CREATED" \
     out/disk.raw out/serial-recovery-0-setup.log
+# (systemd-boot writes its entry ids in lower case: 26.12.8-0S1 -> 26.12.8-0s1.)
 tools/boot-test.sh "${vars[@]}" \
     --run "/bin/sh -c 'grep -qw xeeonos[.]recovery /proc/cmdline && echo WRONG-BOOT; xctl recovery --yes'" \
-    --expect "Restarting into Recovery \(xeeonos_${VERSION}\.efi@recovery\)" \
+    --expect "Restarting into Recovery \(xeeonos_${VERSION,,}\.efi@recovery\)" \
     out/disk.raw out/serial-recovery-1-restart.log
 tools/boot-test.sh "${vars[@]}" \
     --run "/bin/sh -c 'grep -qw xeeonos[.]recovery /proc/cmdline && echo IN-RECOVERY; systemctl list-jobs --no-legend | grep xeeonos-recovery.target | sed s,^,TARGET-JOB-,; command -v nmtui && echo HAS-NMTUI; \

@@ -1,6 +1,25 @@
 XeeonOS: a page opened from the Overview slides in over it, and going back
 (swipe, back button, Alt+Left, mouse back button) returns to the Overview.
 
+diff --git a/shell/cc-panel.c b/shell/cc-panel.c
+index 284361a..05b6b80 100644
+--- a/shell/cc-panel.c
++++ b/shell/cc-panel.c
+@@ -128,9 +128,12 @@ set_subpage (CcPanel *panel, const gchar *tag)
+     AdwNavigationPage *page;
+ 
+     navigation = cc_window_get_navigation_view (priv->window);
+-    page = adw_navigation_view_find_page (navigation, tag);
++    /* XeeonOS: the panel's own page first. The view may still hold the page
++     * with this tag of the same panel opened before, which is removed when
++     * this panel is shown (load_panel_subpages() in cc-window.c). */
++    page = g_hash_table_lookup (priv->subpages, tag);
+     if (page == NULL) {
+-        page = g_hash_table_lookup (priv->subpages, tag);
++        page = adw_navigation_view_find_page (navigation, tag);
+ 
+         if (page == NULL) {
+             page = cc_panel_get_static_subpage (panel, tag);
 diff --git a/shell/cc-window.c b/shell/cc-window.c
 index bb38d7d..92bd7f1 100644
 --- a/shell/cc-window.c

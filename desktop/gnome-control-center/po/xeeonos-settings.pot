@@ -148,7 +148,7 @@ msgid "_Hide the Dock"
 msgstr ""
 
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
-msgid "When a Window Covers It"
+msgid "Automatic"
 msgstr ""
 
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c

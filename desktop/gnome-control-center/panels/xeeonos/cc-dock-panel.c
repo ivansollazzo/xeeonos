@@ -370,9 +370,10 @@ cc_dock_panel_init (CcDockPanel *self)
     adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), XE_("_Hide the Dock"));
     adw_preferences_row_set_use_underline (ADW_PREFERENCES_ROW (row), TRUE);
     {
-        /* In the order of HIDE_COVERED, HIDE_ALWAYS, HIDE_NEVER. */
+        /* In the order of HIDE_COVERED, HIDE_ALWAYS, HIDE_NEVER. Short: the
+         * row cuts a long choice ("Quando una finestra lo co..."). */
         const char *choices[] = {
-            XE_("When a Window Covers It"),
+            XE_("Automatic"),
             XE_("Always"),
             XE_("Never"),
             NULL,

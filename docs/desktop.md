@@ -60,7 +60,17 @@ the defaults are in `zz-xeeonos.gschema.override`.
   Flatpak applications see the same folder (global override
   `filesystems=xdg-config/gtk-4.0:ro` in `/var/lib/flatpak/overrides/global`,
   written once), so native and Flatpak applications look the same.
-  Applications with GTK 3 or Qt keep their own look.
+  Applications with Qt keep their own look.
+- **GTK 3 applications**: the theme `XeeonOS-<accent>[-dark]`
+  (`desktop/gtk3`), which is
+  [adw-gtk3](https://github.com/lassekongo83/adw-gtk3) (libadwaita's style
+  for GTK 3, LGPL-2.1) in the same colours. GTK 3 follows neither the accent
+  colour nor dark mode, only the theme's name (GSettings `gtk-theme`):
+  XeeonOS Shell sets it when they change, and running applications change
+  at once. A theme of another name, set by the user, stays. Flatpak
+  applications get it from the global override (a copy in
+  `/var/lib/xeeonos/gtk3`, made by `xeeonos-flatpak-glass.service`). More in
+  `desktop/gtk3/README.md`, with the credits.
 - **Terminal**: Ptyxis with the XeeonOS palette (`xeeonos.palette`, copied
   to `~/.local/share/org.gnome.Ptyxis/palettes`, default of new profiles).
 - **GNOME Shell extensions** (system ones, in
@@ -278,7 +288,8 @@ module next to it. Recovery and the installer stay text-based.
 the login screen and the keyboard layout, then an automatic login into
 GNOME with that keyboard as input source and with sound, and checks that
 the five extensions are active (and the desktop icons program runs,
-without WebKit, and stops and starts with `show-icons`), the wallpaper, accent and dock defaults are
+without WebKit, and stops and starts with `show-icons`), the theme of GTK 3
+applications follows the accent colour and dark mode, the wallpaper, accent and dock defaults are
 set and the colour files are in the user's home (screenshots of the login
 screen and of the desktop are in the job log). The virtual
 machine has no GPU: GNOME Shell draws with Mesa's software renderer.

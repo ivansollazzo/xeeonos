@@ -72,7 +72,8 @@ open_page (CcOverviewPanel *self, const char *panel, const char *subpage)
         g_variant_builder_add (&builder, "v", g_variant_new_string (subpage));
         parameters = g_variant_builder_end (&builder);
     }
-    if (!cc_window_set_active_panel_from_id (cc_panel_get_toplevel (CC_PANEL (self)), panel, parameters, &error))
+    /* It slides in over the Overview, and back returns here. */
+    if (!cc_window_open_from_overview (cc_panel_get_toplevel (CC_PANEL (self)), panel, parameters, &error))
         g_warning ("XeeonOS: could not open %s: %s", panel, error->message);
 }
 

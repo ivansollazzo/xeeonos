@@ -1,0 +1,214 @@
+XeeonOS: a page opened from the Overview slides in over it, and going back
+(swipe, back button, Alt+Left, mouse back button) returns to the Overview.
+
+diff --git a/shell/cc-window.c b/shell/cc-window.c
+index bb38d7d..92bd7f1 100644
+--- a/shell/cc-window.c
++++ b/shell/cc-window.c
+@@ -72,6 +72,16 @@ struct _CcWindow {
+     GSettings *settings;
+ 
+     CcPanelListView previous_list_view;
++
++    /* XeeonOS: a page opened from the Overview slides in over it, and going
++     * back (swipe, back button, Alt+Left, mouse back button) returns to it.
++     * overview_panel is the Overview kept under the page; hidden_root is the
++     * panel's own first page when the Overview opened one of its subpages
++     * (kept in the view, out of the stack, so back goes straight to the
++     * Overview). */
++    CcPanel *overview_panel;
++    AdwNavigationPage *hidden_root;
++    gboolean opening_from_overview;
+ };
+ 
+ G_DEFINE_FINAL_TYPE (CcWindow, cc_window, ADW_TYPE_APPLICATION_WINDOW)
+@@ -117,6 +127,16 @@ load_panel_subpages (CcWindow *self)
+     }
+ }
+ 
++/* XeeonOS: drop the panel page kept out of the stack, if any. */
++static void
++forget_hidden_root (CcWindow *self)
++{
++    AdwNavigationPage *page = g_steal_pointer (&self->hidden_root);
++
++    if (page != NULL && gtk_widget_get_parent (GTK_WIDGET (page)) == GTK_WIDGET (self->navigation))
++        adw_navigation_view_remove (self->navigation, page);
++}
++
+ static gboolean
+ activate_panel (CcWindow *self, const gchar *id, GVariant *parameters, const gchar *name, GIcon *gicon,
+                 CcPanelVisibility visibility)
+@@ -145,8 +165,29 @@ activate_panel (CcWindow *self, const gchar *id, GVariant *parameters, const gch
+     cc_window_set_active_panel (CC_WINDOW (self), CC_PANEL (self->current_panel));
+ 
+     page_stack = cc_panel_get_navigation_stack (CC_PANEL (self->current_panel));
+-    adw_navigation_view_replace (self->navigation, (AdwNavigationPage **) page_stack->pdata, page_stack->len);
+-    load_panel_subpages (self);
++    forget_hidden_root (self);
++    if (self->opening_from_overview && self->overview_panel != NULL) {
++        /* XeeonOS: Overview below, then the page asked for, pushed so that
++         * it slides in like any subpage. */
++        AdwNavigationPage *overview = ADW_NAVIGATION_PAGE (self->overview_panel);
++        AdwNavigationPage *top = g_ptr_array_index (page_stack, page_stack->len - 1);
++
++        if (page_stack->len > 1) {
++            self->hidden_root = g_ptr_array_index (page_stack, 0);
++            adw_navigation_view_add (self->navigation, self->hidden_root);
++        }
++        adw_navigation_view_replace (self->navigation, &overview, 1);
++        load_panel_subpages (self);
++        adw_navigation_view_push (self->navigation, top);
++        /* Focus in the page shown, so that its keys (Alt+Left) and screen
++         * readers start from there. */
++        if (!self->inhibit_panel_focus)
++            gtk_widget_child_focus (GTK_WIDGET (top), GTK_DIR_TAB_FORWARD);
++    } else {
++        g_clear_object (&self->overview_panel);
++        adw_navigation_view_replace (self->navigation, (AdwNavigationPage **) page_stack->pdata, page_stack->len);
++        load_panel_subpages (self);
++    }
+ 
+     /* Finish profiling */
+     g_timer_stop (timer);
+@@ -293,8 +334,12 @@ set_active_panel_from_id (CcWindow *self, const gchar *start_id, GVariant *param
+ 
+     view = cc_panel_list_get_view (self->panel_list);
+ 
+-    /* When loading the same panel again, just set its parameters */
+-    if (g_strcmp0 (self->current_panel_id, start_id) == 0) {
++    /* When loading the same panel again, just set its parameters. XeeonOS:
++     * not once it was opened from the Overview, so that the sidebar or a
++     * link shows the panel itself, without the Overview below (while it is
++     * being opened, the sidebar selecting it comes back here: keep it). */
++    if (g_strcmp0 (self->current_panel_id, start_id) == 0 &&
++        (self->overview_panel == NULL || self->opening_from_overview)) {
+         g_object_set (G_OBJECT (self->current_panel), "parameters", parameters, NULL);
+         if (force_moving_to_the_panel || self->previous_list_view == view)
+             adw_navigation_split_view_set_show_content (self->split_view, TRUE);
+@@ -409,6 +454,41 @@ switch_to_previous_panel (CcWindow *self)
+ 
+ /* Callbacks */
+ 
++/* XeeonOS: back on the Overview from a page it opened: it is the current
++ * panel again, and selected in the sidebar. */
++static void
++on_navigation_visible_page_cb (CcWindow *self)
++{
++    CcPanel *overview = self->overview_panel;
++    const char *previous;
++
++    if (overview == NULL || self->opening_from_overview ||
++        adw_navigation_view_get_visible_page (self->navigation) != ADW_NAVIGATION_PAGE (overview))
++        return;
++
++    self->overview_panel = NULL;
++    if (self->current_panel != NULL) {
++        g_signal_handlers_disconnect_by_data (self->current_panel, self);
++        cc_panel_deactivate (CC_PANEL (self->current_panel));
++    }
++    self->current_panel = GTK_WIDGET (overview);
++    forget_hidden_root (self);
++    set_active_panel (self, overview);
++
++    previous = g_queue_peek_head (self->previous_panels);
++    if (g_strcmp0 (previous, "overview") == 0)
++        g_free (g_queue_pop_head (self->previous_panels));
++
++    g_free (self->current_panel_id);
++    self->current_panel_id = g_strdup ("overview");
++    if (!self->single_panel_mode)
++        cc_panel_list_set_active_panel (self->panel_list, "overview");
++    g_settings_set_string (self->settings, "last-panel", "overview");
++
++    /* The navigation view keeps it alive. */
++    g_object_unref (overview);
++}
++
+ static void
+ on_split_view_collapsed_changed_cb (CcWindow *self)
+ {
+@@ -463,8 +543,16 @@ search_entry_activate_cb (CcWindow *self)
+ static gboolean
+ go_back_shortcut_cb (GtkWidget *widget, GVariant *args, gpointer user_data)
+ {
++    CcWindow *self = CC_WINDOW (widget);
++
++    /* XeeonOS: on a page opened from the Overview, slide back to it. */
++    if (self->overview_panel != NULL) {
++        adw_navigation_view_pop (self->navigation);
++        return GDK_EVENT_STOP;
++    }
++
+     g_debug ("Going to previous panel");
+-    switch_to_previous_panel (CC_WINDOW (widget));
++    switch_to_previous_panel (self);
+ 
+     return GDK_EVENT_STOP;
+ }
+@@ -538,6 +626,35 @@ cc_window_set_active_panel (CcWindow *window, CcPanel *panel)
+  *
+  * Returns: #TRUE if the panel was found and set as the active panel
+  */
++/**
++ * cc_window_open_from_overview: (XeeonOS)
++ *
++ * Like cc_window_set_active_panel_from_id(), for the Overview's links: the
++ * page slides in over the Overview, and going back returns to it.
++ */
++gboolean
++cc_window_open_from_overview (CcWindow *window, const gchar *start_id, GVariant *parameters, GError **error)
++{
++    gboolean ret;
++
++    g_return_val_if_fail (CC_IS_WINDOW (window), FALSE);
++
++    if (window->single_panel_mode || g_strcmp0 (window->current_panel_id, "overview") != 0 ||
++        g_strcmp0 (start_id, "overview") == 0)
++        return set_active_panel_from_id (window, start_id, parameters, TRUE, TRUE, error);
++
++    g_set_object (&window->overview_panel, CC_PANEL (window->current_panel));
++    window->opening_from_overview = TRUE;
++    ret = set_active_panel_from_id (window, start_id, parameters, TRUE, TRUE, error);
++    window->opening_from_overview = FALSE;
++
++    /* Not opened: the Overview is still the panel shown. */
++    if (window->current_panel == GTK_WIDGET (window->overview_panel))
++        g_clear_object (&window->overview_panel);
++
++    return ret;
++}
++
+ gboolean
+ cc_window_set_active_panel_from_id (CcWindow *window, const gchar *start_id, GVariant *parameters, GError **error)
+ {
+@@ -663,6 +780,8 @@ cc_window_dispose (GObject *object)
+     g_clear_pointer (&self->current_panel_id, g_free);
+     g_clear_object (&self->store);
+     g_clear_object (&self->active_panel);
++    g_clear_object (&self->overview_panel);
++    self->hidden_root = NULL;
+ 
+     G_OBJECT_CLASS (cc_window_parent_class)->dispose (object);
+ }
+@@ -786,6 +905,8 @@ cc_window_init (CcWindow *self)
+ 
+     self->settings = g_settings_new ("org.gnome.Settings");
+     self->previous_panels = g_queue_new ();
++    g_signal_connect_object (self->navigation, "notify::visible-page", G_CALLBACK (on_navigation_visible_page_cb), self,
++                             G_CONNECT_SWAPPED);
+     self->previous_list_view = cc_panel_list_get_view (self->panel_list);
+ 
+     gtk_search_bar_set_key_capture_widget (self->search_bar, GTK_WIDGET (self));
+diff --git a/shell/cc-window.h b/shell/cc-window.h
+index 49f9c8e..368e11c 100644
+--- a/shell/cc-window.h
++++ b/shell/cc-window.h
+@@ -35,6 +35,7 @@ CcWindow *cc_window_new (GtkApplication *application, CcShellModel *model);
+ CcPanel *cc_window_get_active_panel (CcWindow *window);
+ void cc_window_set_active_panel (CcWindow *window, CcPanel *panel);
+ gboolean cc_window_set_active_panel_from_id (CcWindow *window, const gchar *id, GVariant *parameters, GError **error);
++gboolean cc_window_open_from_overview (CcWindow *window, const gchar *id, GVariant *parameters, GError **error);
+ 
+ void cc_window_set_search_item (CcWindow *window, const char *search);
+ 

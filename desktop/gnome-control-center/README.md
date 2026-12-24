@@ -31,6 +31,8 @@ patches/              small changes to GNOME's files, applied in order
   0008                  registers the Overview, first in the sidebar, and
                         opens Settings on it (not on the page used last)
   0009                  Multitasking: the workspace indicator switch
+  0010                  a page opened from the Overview slides in over it;
+                        back (swipe, arrow, Alt+Left) returns to the Overview
 po/                   our texts (domain xeeonos-settings), update.sh
 ```
 

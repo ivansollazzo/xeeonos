@@ -1,0 +1,20 @@
+diff --git a/panels/multitasking/cc-multitasking-panel.c b/panels/multitasking/cc-multitasking-panel.c
+--- a/panels/multitasking/cc-multitasking-panel.c
++++ b/panels/multitasking/cc-multitasking-panel.c
+@@ -142,12 +142,16 @@
+     gtk_widget_class_bind_template_callback (widget_class, fixed_workspaces_changed_cb);
+ }
+ 
++/* XeeonOS (panels/xeeonos): the workspace indicator switch. */
++extern void xeeonos_multitasking_panel_extend (CcPanel *panel);
++
+ static void
+ cc_multitasking_panel_init (CcMultitaskingPanel *self)
+ {
+     g_resources_register (cc_multitasking_get_resource ());
+ 
+     gtk_widget_init_template (GTK_WIDGET (self));
++    xeeonos_multitasking_panel_extend (CC_PANEL (self));
+ 
+     self->interface_settings = g_settings_new ("org.gnome.desktop.interface");
+     g_settings_bind (self->interface_settings, "enable-hot-corners", self->hot_corner_switch, "active",

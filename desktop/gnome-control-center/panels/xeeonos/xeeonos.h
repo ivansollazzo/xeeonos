@@ -122,6 +122,7 @@ void xeeonos_privacy_panel_extend (CcPanel *panel);
 void xeeonos_power_panel_extend   (CcPanel *panel);
 /* Appearance: the Glass Effect row and page (xe-glass.c). */
 void xeeonos_background_panel_extend (CcPanel *panel);
+void xeeonos_multitasking_panel_extend (CcPanel *panel);
 void xeeonos_about_page_extend    (AdwNavigationPage *page);
 /* Secure Shell: `xctl ssh-server on|off` (server and port 22 together). */
 void xeeonos_secure_shell_set     (AdwSwitchRow *row);

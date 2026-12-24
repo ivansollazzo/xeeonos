@@ -13,6 +13,8 @@
 // - the overview and the app grid over the blurred, darkened wallpaper.
 // - Straight to the desktop after login, also when the dock was enabled
 //   after the start.
+// - The workspace indicator (GNOME's popup when the workspace changes):
+//   off by default, above the dock when on (Settings > Multitasking).
 // - XeeonOS updates: an icon in the top bar while an update (system or
 //   extension) is downloaded and installed, when an update is available,
 //   and when an update or an extension is ready and waits for a restart
@@ -35,6 +37,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {PopupMenu} from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as WorkspaceAnimation from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
+import * as WorkspaceSwitcherPopup from 'resource:///org/gnome/shell/ui/workspaceSwitcherPopup.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
 const STATE_DIR = '/var/lib/xeeonos';
@@ -1553,17 +1556,19 @@ class OverviewGlass {
 const GLASS_DIR = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'xeeonos', 'glass']);
 const WINDOW_RADIUS = 15; // libadwaita's --window-radius
 
-// `size`: the glass; `origin` and `box`: the window's frame in the glass's
+// `start` and `span`: where the texture lies in the glass's pixels (see
+// offscreenSpan); `origin` and `box`: the window's frame in the glass's
 // pixels (the glass covers only the sidebar's strip of it).
 const WINDOW_DECLARATIONS = `
-uniform vec2 size;
+uniform vec2 start;
+uniform vec2 span;
 uniform vec2 origin;
 uniform vec2 box;
 uniform float radius;
 ${GLASS_GLSL}
 `;
 const WINDOW_CODE = `
-vec2 p = cogl_tex_coord_in[0].xy * size;
+vec2 p = start + cogl_tex_coord_in[0].xy * span;
 float inside = clamp(0.5 - xeeonos_box(p, origin, box, radius), 0.0, 1.0);
 cogl_color_out *= inside;
 `;
@@ -1574,21 +1579,41 @@ class WindowMask extends Clutter.ShaderEffect {
         return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, WINDOW_DECLARATIONS, WINDOW_CODE);
     }
 
-    shape(width, height, originX, boxWidth, radius) {
-        this.set_uniform_float('size', 2, [width, height]);
-        this.set_uniform_float('origin', 2, [originX, 0]);
-        this.set_uniform_float('box', 2, [boxWidth, height]);
+    shape(width, height, origin, box, radius) {
+        const [startX, spanX] = offscreenSpan(width);
+        const [startY, spanY] = offscreenSpan(height);
+        this.set_uniform_float('start', 2, [startX, startY]);
+        this.set_uniform_float('span', 2, [spanX, spanY]);
+        this.set_uniform_float('origin', 2, origin);
+        this.set_uniform_float('box', 2, box);
         this.set_uniform_float('radius', 1, [radius]);
     }
 });
 
+// Where the texture of a Clutter offscreen effect (the shader's 0..1
+// coordinates) lies along one side of an actor `length` pixels long, in
+// the actor's pixels: [start, span]. Mutter pads the actor's box before it
+// draws it into the texture (_clutter_actor_box_enlarge_for_effects: end
+// at ceil(length + 0.75), start 3 pixels before the rounded length), so the
+// texture is not the actor: taken as the actor, the window's rounded
+// corners came out 2 pixels up and left of the window's (26.12.6: a
+// crescent of clear glass past the top-left and bottom-left corners).
+function offscreenSpan(length) {
+    const end = Math.ceil(length + 0.75);
+    const start = end - Math.round(length) - 3;
+    return [start, end - start];
+}
+
 // The strip of a window `width` pixels wide (its frame) that its sidebar
-// covers, from what the module wrote: [x, width]. The module measured one
+// covers, from what the module wrote: [x, width] ([0, 0]: no window of
+// the application shows its sidebar now). The module measured one
 // window of the application, maybe at another size; in a wider window the
 // sidebar may have grown, never by more than the window (glass under a
 // piece of the content costs a little, a missing piece would show
 // through).
 function sidebarStrip(sidebar, width) {
+    if (sidebar?.none)
+        return [0, 0];
     if (!sidebar || sidebar.edge <= 0)
         return [0, width];
     const grown = Math.max(0, width - sidebar.width);
@@ -1643,19 +1668,31 @@ class WindowGlass extends Clutter.Actor {
         const area = win.get_work_area_current_monitor();
         const square = win.fullscreen || frame.height >= area.height;
         const radius = square ? 0 : WINDOW_RADIUS * f;
+        // At a fractional scale GTK's outermost device pixel is only partly
+        // drawn (the window's edge falls inside it): the glass stays one
+        // device pixel inside the frame there, its corners concentric.
+        const scale = global.display.get_monitor_scale(win.get_monitor());
+        const inset = scale % 1 ? 1 / scale : 0;
         // The frame is in the stage's logical pixels, as GTK's sizes.
         const [sx, sw] = sidebarStrip(this._sidebars.get(windowAppId(win)), frame.width);
+        // No sidebar shown (Image Viewer with its properties hidden): the
+        // window is opaque, nothing to draw.
+        this.visible = sw > 0;
+        if (sw <= 0) {
+            this._kindLog('nothing');
+            return;
+        }
         this.set_position(frame.x - buffer.x + sx, frame.y - buffer.y);
         this.set_size(sw, frame.height);
-        const shape = `${sx} ${sw} ${frame.width}x${frame.height} ${radius}`;
+        const shape = `${sx} ${sw} ${frame.width}x${frame.height} ${radius} ${inset}`;
         if (shape !== this._shape) {
             this._shape = shape;
-            this._mask.shape(sw, frame.height, -sx, frame.width, radius);
-            const kind = sw < frame.width ? 'sidebar' : 'whole window';
-            if (kind !== this._kind) {
-                this._kind = kind;
-                console.log(`XeeonOS Shell: window glass under the ${kind} of ${windowAppId(win)}`);
-            }
+            this._mask.shape(sw, frame.height, [inset - sx, inset],
+                [frame.width - 2 * inset, frame.height - 2 * inset], Math.max(0, radius - inset));
+            this._kindLog(sw < frame.width ? 'sidebar' : 'whole window');
+            // For Test desktop (the corners at every scale): where the glass
+            // is, in stage pixels, and the scale the shell uses for it.
+            console.log(`XeeonOS Shell: window glass of ${windowAppId(win)} frame ${frame.x},${frame.y} ${frame.width}x${frame.height} buffer ${buffer.x},${buffer.y} strip ${sx} ${sw} radius ${radius} inset ${inset} scale ${f}`);
         }
         const monitor = Main.layoutManager.monitors[win.get_monitor()] ?? Main.layoutManager.primaryMonitor;
         const at = this._wallpaper.placement(monitor);
@@ -1680,6 +1717,13 @@ class WindowGlass extends Clutter.Actor {
             this._wall.set_size(ww, wh);
         }
         this._wall.set_position(at.left - frame.x - sx, at.top - frame.y);
+    }
+
+    _kindLog(kind) {
+        if (kind !== this._kind) {
+            this._kind = kind;
+            console.log(`XeeonOS Shell: window glass under the ${kind} of ${windowAppId(this._win)}`);
+        }
     }
 
     sync() {
@@ -1740,6 +1784,8 @@ class WindowGlasses {
         const m = text.match(/^(start|end) (-?\d+) (\d+)/);
         if (m)
             this._sidebars.set(id, {end: m[1] === 'end', edge: Number(m[2]), width: Number(m[3])});
+        else if (/^none/.test(text))
+            this._sidebars.set(id, {none: true});
         else
             this._sidebars.delete(id);
         for (const [win, glass] of this._glasses) {
@@ -2117,6 +2163,81 @@ class UpdateIndicator extends PanelMenu.Button {
     }
 });
 
+// --- The workspace indicator ----------------------------------------------
+
+// GNOME shows a small popup (dots, one per workspace) at the bottom of the
+// screen when the workspace changes with the keyboard, and XeeonOS Dock
+// shows the same one when the mouse wheel changes it over the dock: there
+// it covered the dock. Settings > Multitasking turns it on or off
+// (io.github.xeeonos.desktop workspace-popup, off by default); when on, it
+// is placed just above the dock of its monitor.
+const INDICATOR_GAP = 12; // logical pixels between the dock and the popup
+
+// The top edge, in stage pixels, of the dock shown on monitor `index`, or
+// null (no dock there, or hidden).
+function dockTop(index) {
+    const monitor = Main.layoutManager.monitors[index];
+    if (!monitor)
+        return null;
+    for (const actor of Main.uiGroup.get_children()) {
+        if (actor.name !== 'dashtodockContainer' || !actor.visible)
+            continue;
+        if ((actor.monitorIndex ?? Main.layoutManager.primaryIndex) !== index)
+            continue;
+        const box = actor.dash?._background;
+        if (!box)
+            continue;
+        const [, y] = box.get_transformed_position();
+        if (y < monitor.y + monitor.height && y > monitor.y + monitor.height / 2)
+            return y;
+    }
+    return null;
+}
+
+class WorkspaceIndicator {
+    constructor() {
+        this._settings = new Gio.Settings({schema_id: 'io.github.xeeonos.desktop'});
+        this._injections = new InjectionManager();
+        const settings = this._settings;
+        this._injections.overrideMethod(WorkspaceSwitcherPopup.WorkspaceSwitcherPopup.prototype, 'display',
+            display => function (...args) {
+                if (!settings.get_boolean('workspace-popup')) {
+                    // GNOME and the dock keep it in a variable that its
+                    // destroy signal clears.
+                    this.destroy();
+                    return;
+                }
+                placeAboveDock(this);
+                display.call(this, ...args);
+            });
+    }
+
+    destroy() {
+        this._injections.clear();
+        this._settings = null;
+    }
+}
+
+// Each monitor's popup (MonitorWorkspaceSwitcherPopup, aligned to the
+// bottom of its monitor) lifted above that monitor's dock.
+function placeAboveDock(popup) {
+    const f = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+    for (const child of popup) {
+        if (!child._list)
+            continue;
+        const constraint = child.get_constraints().find(c => 'index' in c && 'primary' in c);
+        const index = !constraint || constraint.primary ? Main.layoutManager.primaryIndex : constraint.index;
+        const monitor = Main.layoutManager.monitors[index];
+        const top = dockTop(index);
+        if (!monitor || top === null) {
+            child._list.set_style(null);
+            continue;
+        }
+        const lift = Math.round((monitor.y + monitor.height - top) / f) + INDICATOR_GAP;
+        child._list.set_style(`margin-bottom: ${lift}px;`);
+    }
+}
+
 // --- The extension ---------------------------------------------------------
 
 export default class XeeonosShell extends Extension {
@@ -2125,6 +2246,7 @@ export default class XeeonosShell extends Extension {
         this._wallpaper = new SmallWallpaper(cache, () => this._glass?.wallpaperChanged());
         this._glass = new Glass(this._wallpaper);
         this._login = new LoginOverview();
+        this._workspaceIndicator = new WorkspaceIndicator();
         this._updates = new UpdateIndicator();
         Main.panel.addToStatusArea('xeeonos-updates', this._updates, 0, 'right');
     }
@@ -2132,6 +2254,8 @@ export default class XeeonosShell extends Extension {
     disable() {
         this._updates?.destroy();
         this._login?.destroy();
+        this._workspaceIndicator?.destroy();
+        this._workspaceIndicator = null;
         this._glass?.destroy();
         this._wallpaper?.destroy();
         this._updates = this._login = this._glass = this._wallpaper = null;

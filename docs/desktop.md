@@ -133,7 +133,9 @@ the defaults are in `zz-xeeonos.gschema.override`.
       (`desktop/glass/xeeonos-glass.c`, loaded by every GTK app through
       `GIO_EXTRA_MODULES`) gives the window the class `xeeonos-glass` while
       an `AdwNavigationSplitView` or `AdwOverlaySplitView` in it is shown
-      and not collapsed; `xeeonos.css` makes only such windows transparent
+      and not collapsed (an overlay split view also only while its sidebar
+      is shown: Image Viewer opens with its properties hidden, and its
+      title bar got glass); `xeeonos.css` makes only such windows transparent
       behind the sidebar. The module finds GTK and libadwaita in the
       process (links only GLib), so one file works in every Flatpak
       runtime and does nothing in other programs. Flatpak apps get it from
@@ -146,7 +148,8 @@ the defaults are in `zz-xeeonos.gschema.override`.
       id>`, again when the window changes size), and the wallpaper is drawn
       only under the sidebar, not under the opaque content (in a window of
       another size, wider by the difference: a sidebar never grows more
-      than its window).
+      than its window); `none` there while no window of the app shows its
+      sidebar, and nothing is drawn behind them.
 
     Every part can be turned off in Settings > Appearance > Glass Effect
     (GSettings `io.github.xeeonos.desktop`: `glass`, `glass-top-bar`,
@@ -240,6 +243,13 @@ default afterwards (listed in the script, today XeeonOS Desktop Icons)
 to that user's list once, and remembers it in
 `~/.local/state/xeeonos/default-extensions`, so turning it off later
 sticks.
+
+GNOME's workspace indicator (the dots shown for a moment when the
+workspace changes, with the keyboard or the mouse wheel over the dock) is
+off by default: at the bottom of the screen it covered the dock. Settings >
+Multitasking > Workspaces turns it on (`io.github.xeeonos.desktop
+workspace-popup`); XeeonOS Shell then shows it just above the dock of its
+monitor.
 
 Turning XeeonOS Dock off (Extensions app or `gnome-extensions disable`)
 gives GNOME's own behaviour: the dash in the overview, the overview open

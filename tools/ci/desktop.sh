@@ -439,6 +439,33 @@ sleep 15
 test "$(behind)" -gt "$before" && echo GLASS-REOPEN-glass
 pkill -u test -x gnome-control-c || true
 sleep 5
+# Files opened on its Trash and closed, with the glass on (26.12
+# testing.481 crashed the whole session there): Files stays running after
+# its last window, its glass module writes "none" for the sidebar, and
+# XeeonOS Shell read it again for the window still on the screen for its
+# close animation, which has no monitor any more (mutter aborts on its work
+# area). The same shell must still be running afterwards.
+shell_pid=$(pgrep -u test -x gnome-shell | head -n 1)
+runuser -u test -- env $session_vars nautilus --new-window trash:/// >/tmp/nautilus.log 2>&1 &
+sleep 25
+journalctl -b --no-pager -o cat _UID="$uid" | grep -q 'XeeonOS Shell: window glass behind org.gnome.Nautilus' &&
+    echo TRASH-glass
+sed s,^,TRASH-sidebar-, "$glassdir/sidebar/org.gnome.Nautilus" 2>/dev/null
+# Ctrl+W: closes the only tab, and so the window, not the application.
+as_test gdbus call --session --dest org.gnome.Nautilus --object-path /org/gnome/Nautilus/window/1 \
+    --method org.gtk.Actions.Activate close-current-view '[]' '{}' 2>&1 | sed s,^,TRASH-close-,
+sleep 15
+pgrep -u test -x nautilus >/dev/null && echo TRASH-files-still-running
+sed s,^,TRASH-sidebar-after-, "$glassdir/sidebar/org.gnome.Nautilus" 2>/dev/null
+journalctl -b --no-pager -o cat _UID="$uid" | grep -q 'XeeonOS Shell: window glass of org.gnome.Nautilus closing' &&
+    echo TRASH-glass-closing
+test -n "$shell_pid" && test "$(pgrep -u test -x gnome-shell | head -n 1)" = "$shell_pid" && echo TRASH-shell-alive
+journalctl -b --no-pager -o cat _UID="$uid" | grep -q 'Bail out!' || echo TRASH-no-abort
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'Bail out|assertion|XeeonOS Shell: window glass.*Nautilus' \
+    | tail -10 | cut -c1-300 | sed s,^,TRASH-LOG-,
+sed s,^,TRASH-NAUTILUS-, /tmp/nautilus.log | head -10
+pkill -u test -x nautilus || true
+sleep 5
 # GTK 3 applications (desktop/gtk3): the theme follows the accent colour and
 # dark mode, GTK 3 finds it and its colours, a theme of the user's stays;
 # Disks (GTK 3) in both modes, for the eye.
@@ -735,6 +762,11 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "GLASS-HC-on-Sidebars=false" \
     --expect "GLASS-HC-off-Sidebars=true" \
     --expect "GLASS-REOPEN-glass" \
+    --expect "TRASH-glass" \
+    --expect "TRASH-files-still-running" \
+    --expect "TRASH-glass-closing" \
+    --expect "TRASH-shell-alive" \
+    --expect "TRASH-no-abort" \
     --expect "GTK3-light-'XeeonOS-slate'" \
     --expect "GTK3-light-colours rgb\(250,250,250\) rgb\(111,131,150\)" \
     --expect "GTK3-dark-'XeeonOS-teal-dark'" \

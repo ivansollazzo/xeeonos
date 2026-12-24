@@ -68,10 +68,18 @@ channel:** a higher cycle, or the same cycle and a higher count. The letter
 only tells the channel; the version names (27.1.1, 27.1-testing.3) are not
 compared.
 
-- **Cycles.** "Create new stable" freezes a testing commit to become the next
-  stable and marks it as the end of a cycle (`refs/xeeonos/cycles/<n>`):
-  that stable and its later fixes stay in cycle n, testing goes on with n+1
-  at once. Merges, Arch snapshots, backports and the month do not change it.
+- **Cycles.** A cycle ends when a stable made from a testing commit
+  ("Create new stable") is really **published**: the publication marks the
+  frozen testing commit (`refs/xeeonos/cycles/<n>`). That stable and its
+  later fixes stay in cycle n; the next testing build starts n+1. The
+  stable's code is reserved at the freeze; while its pull request is open,
+  testing goes on in cycle n with higher counts, so a testing build never
+  moves to a stable older than itself. A stable that is skipped (its pull request red, closed or never
+  merged) marks nothing: testing stays in its cycle, and the count the
+  stable took is only a gap. A backport stable (nothing new from testing,
+  like 26.12.8) never ends a cycle: it stays in the cycle of the stable
+  before it (0 for the stables before the codes). Merges, Arch snapshots and
+  the month do not change it. `tools/test-build-code.sh` checks these cases.
 - **Counts.** One per cycle, shared by testing and stable, starting at 1. A
   published build reserves its count when its build starts (job "Reserve the
   build code": it creates `refs/xeeonos/builds/<cycle>/<count>`, and creating
@@ -94,19 +102,22 @@ on the first line and its build code on the second.
 | Build | Code |
 |---|---|
 | last testing of cycle 1 | 1T24 |
-| stable 27.1.1, made from it | 1S25 |
-| first testing after the freeze | 2T1 |
-| stable 27.1.2, only a fix | 1S26 |
+| stable 27.1.1, frozen from it (pull request open) | 1S25 |
+| testing while that pull request is open | 1T26 |
+| stable 27.1.1 published: first testing after it | 2T1 |
+| (stable skipped instead: next testing) | (1T27) |
+| stable 27.1.2, only a fix | 1S28 |
 
 So after `sudo xctl channel set <channel>`, in both directions, XeeonOS moves
 to the other channel as soon as it has a build newer than the running one,
 and until then stays where it is and says so: from 1S25 to testing, 2T1 is
-installed; from 2T1 to stable, 1S26 is not (a fix of the previous cycle),
+installed; from 2T1 to stable, 1S28 is not (a fix of the previous cycle),
 the next stable of cycle 2 is.
 
 Builds made before the codes (26.12.7 and earlier) have none and count as
 older than any build with one; between two builds without one, the versions
-are compared, as before. The first stable with a code is 27.1.1.
+are compared, as before. The first stable with a code is the backport
+26.12.8 (`26.12.8-0S1`, cycle 0); 27.1.1 ends cycle 1.
 
 systemd-boot (and systemd-sysupdate) sort versions by name, so a new build
 whose name sorts lower than the running one would not start by itself:

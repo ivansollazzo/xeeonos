@@ -67,6 +67,11 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      # When a cycle of build codes ends (published stable, skipped stable,
+      # re-run, backport).
+      - name: Build codes (tools/test-build-code.sh)
+        working-directory: .
+        run: tools/test-build-code.sh
       # The apps (apps/, GTK 4 + libadwaita): Ubuntu 24.04 has the versions
       # they need (GTK 4.14, libadwaita 1.5).
       - name: The apps (format, lint, unit tests)
@@ -90,6 +95,9 @@ jobs:
       contents: write
     outputs:
       code: ${{ steps.code.outputs.code }}
+      # A stable with new testing commits: the frozen testing commit, which
+      # the publication marks as the end of the cycle (empty otherwise).
+      freeze: ${{ steps.code.outputs.freeze }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,6 +111,9 @@ jobs:
           [[ -n $code ]] || { echo "no build code" >&2; exit 1; }
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "Build code: $code" >> "$GITHUB_STEP_SUMMARY"
+          freeze=$(tools/build-code.sh --freeze)
+          echo "freeze=$freeze" >> "$GITHUB_OUTPUT"
+          [[ -z $freeze ]] || echo "Ends cycle ${code%%[A-Z]*} once published (testing commit ${freeze:0:7})." >> "$GITHUB_STEP_SUMMARY"
 
   build:
     name: Build system, next version and live image
@@ -675,3 +686,18 @@ jobs:
               done
           fi
           echo "ISO on GitHub Releases: v$VERSION" >> "$GITHUB_STEP_SUMMARY"
+
+      # A stable with new testing commits, now published: its cycle of build
+      # codes ends (tools/build-code.sh), and the next testing build starts
+      # the next one. A skipped stable never gets here: testing stays in
+      # its cycle. Done again on a re-run, it changes nothing.
+      - name: End the cycle of build codes
+        if: needs.code.outputs.freeze != '' && env.CHANNEL == 'stable' && env.SIGNING_KEY != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_CODE: ${{ needs.code.outputs.code }}
+          FREEZE: ${{ needs.code.outputs.freeze }}
+        run: |
+          cycle=${BUILD_CODE%%[A-Z]*}
+          tools/build-code.sh --close-cycle "$cycle" "$FREEZE"
+          echo "Build codes: cycle $cycle ended on ${FREEZE:0:7}; testing goes on with cycle $((cycle + 1))." >> "$GITHUB_STEP_SUMMARY"

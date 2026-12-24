@@ -513,6 +513,11 @@ for app in gnome-software simple-scan gnome-control-center; do
 done
 # The dock's glass kept in step with the dock in every frame, also while
 # the dock grew and shrank for the windows of the applications above.
+# The system's fonts are cached in /usr (made in the build): the session
+# and its apps found no font folder to scan again, so nothing of the
+# system's fonts landed in the user's or the system's writable cache.
+echo "FONTCACHE-usr-$(ls /usr/lib/fontconfig/cache | wc -l)"
+echo "FONTCACHE-rebuilt-$(ls /var/cache/fontconfig "/home/test/.cache/fontconfig" 2>/dev/null | grep -c 'cache-')"
 echo "DOCKSTEP-out-$(journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: dock glass out of step')"
 # With the time, and the glass's own lines around it, to tell which step it was.
 journalctl -b --no-pager -o short-monotonic | grep -E 'XeeonOS Shell: dock glass|SHOW-' |
@@ -753,6 +758,8 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "LOOK-XeeonOS Shell: window glass under the sidebar of org.gnome.Settings" \
     --expect "LOOK-XeeonOS Shell: window glass under the sidebar of org.gnome.DiskUtility" \
     --expect "APP-gnome-software-starts" \
+    --expect "FONTCACHE-usr-[1-9]" \
+    --expect "FONTCACHE-rebuilt-0" \
     --expect "APP-simple-scan-starts" \
     --expect "APP-gnome-control-center-starts" \
     --expect "SETTINGS-icon-up-to-date" \

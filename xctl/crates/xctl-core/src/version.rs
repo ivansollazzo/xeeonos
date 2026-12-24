@@ -1,8 +1,11 @@
 //! XeeonOS versions and channels.
 //!
-//! A version looks like `26.12-testing.7` or
-//! `26.12.2` (YY.MM.S, a stable release). The part after the first `-` names
-//! the channel it was built for.
+//! A version is named like `27.1-2T3` (testing), `27.1.1-1S25` (stable)
+//! or `27.1-2D7` (not published). The name is the month (YY.MM; YY.MM.S for a stable release),
+//! `-` and the build code (`BuildCode`). It names the files, the partitions,
+//! the tags on the registry and on GitHub. Builds made before the codes were
+//! in the name are called `26.12-testing.7`, `26.12.7`, `26.12-dev.3` or
+//! `26.12.3-rc.5`: xctl understands both forms.
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -39,13 +42,28 @@ pub fn running() -> Option<String> {
         .remove("IMAGE_VERSION")
 }
 
-/// The build code of the running system (XEEONOS_BUILD in os-release), if
-/// it has one. See `BuildCode`.
+/// The build code of the running system (XEEONOS_BUILD in os-release, or
+/// the one in its name), if it has one. See `BuildCode`.
 pub fn running_build() -> Option<String> {
-    read_os_release(crate::config::OS_RELEASE)
-        .ok()?
-        .remove("XEEONOS_BUILD")
+    let mut os = read_os_release(crate::config::OS_RELEASE).ok()?;
+    os.remove("XEEONOS_BUILD")
         .filter(|b| BuildCode::parse(b).is_some())
+        .or_else(|| code_of(os.get("IMAGE_VERSION")?).map(str::to_string))
+}
+
+/// The build code in a technical name (`27.1-2T3` -> `2T3`), for the names
+/// that carry one.
+pub fn code_of(version: &str) -> Option<&str> {
+    let (_, code) = version.split_once('-')?;
+    BuildCode::parse(code).map(|_| code)
+}
+
+/// The build code of `version` as the manifest tells it: in its name, or
+/// in a marker file (`build_in`).
+pub fn code_in(names: &[String], version: &str) -> Option<String> {
+    code_of(version)
+        .map(str::to_string)
+        .or_else(|| build_in(names, version))
 }
 
 /// The build code of `version` in the list of files of a signed manifest:
@@ -114,7 +132,11 @@ pub fn compare_builds(
         return Ordering::Equal;
     }
     let parse = |b: Option<&str>| b.and_then(BuildCode::parse);
-    match (parse(new_build), parse(current_build)) {
+    let (new_code, current_code) = (
+        parse(new_build).or_else(|| parse(code_of(new))),
+        parse(current_build).or_else(|| parse(code_of(current))),
+    );
+    match (new_code, current_code) {
         (Some(n), Some(c)) => n.cmp(&c).then_with(|| compare(new, current)),
         (Some(_), None) => Ordering::Greater,
         (None, Some(_)) => Ordering::Less,
@@ -131,6 +153,9 @@ pub const CHANNELS: [&str; 2] = ["stable", "testing"];
 ///
 /// | version                  | channel        |
 /// |--------------------------|----------------|
+/// | `27.1-2T3`               | `testing`      |
+/// | `27.1.1-1S25`            | `stable`       |
+/// | `27.1-2D7`               | none           |
 /// | `26.12-testing.7`        | `testing`      |
 /// | `26.12.2`                | `stable`       |
 /// | `26.11-dev.8`, `-rc.3`   | none           |
@@ -145,6 +170,14 @@ pub fn channel_of(version: &str) -> Option<String> {
     let parts: Vec<&str> = number.split('.').collect();
     if parts.iter().any(|p| !is_number(p)) {
         return None;
+    }
+    if let Some(code) = code_of(version) {
+        let letter = code.trim_start_matches(|c: char| c.is_ascii_digit());
+        return match (letter.chars().next(), parts.len()) {
+            (Some('T'), 2) => Some("testing".to_string()),
+            (Some('S'), 3) => Some("stable".to_string()),
+            _ => None,
+        };
     }
     match rest.map(|r| r.split('.').next().unwrap_or_default()) {
         // YY.MM.S
@@ -243,6 +276,11 @@ mod tests {
         assert_eq!(channel_of("26.12"), None);
         assert_eq!(channel_of("26.12.1-testing.3"), None);
         assert_eq!(channel_of("unknown"), None);
+        assert_eq!(channel_of("27.1-2T3").as_deref(), Some("testing"));
+        assert_eq!(channel_of("27.1.1-1S25").as_deref(), Some("stable"));
+        assert_eq!(channel_of("27.1-2D7"), None);
+        assert_eq!(channel_of("27.1.1-2T3"), None);
+        assert_eq!(channel_of("27.1-1S25"), None);
     }
 
     #[test]
@@ -333,6 +371,23 @@ mod tests {
         .collect();
         assert_eq!(build_in(&names, "26.12.7").as_deref(), Some("1S26"));
         assert_eq!(build_in(&names, "26.12.8"), None);
+    }
+
+    #[test]
+    fn codes_in_names() {
+        use Ordering::{Greater, Less};
+        assert_eq!(code_of("27.1-2T3"), Some("2T3"));
+        assert_eq!(code_of("26.12-testing.3"), None);
+        // The code in the name decides, also against an old name.
+        assert_eq!(
+            compare_builds("27.1-2T3", None, "26.12-testing.481", None),
+            Greater
+        );
+        assert_eq!(compare_builds("27.1.2-1S30", None, "27.1-2T3", None), Less);
+        assert_eq!(
+            compare_builds("27.1-2T3", None, "26.12.7", Some("1S26")),
+            Greater
+        );
     }
 
     #[test]

@@ -369,7 +369,6 @@ cc_dock_panel_init (CcDockPanel *self)
     row = adw_combo_row_new ();
     adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), XE_("_Hide the Dock"));
     adw_preferences_row_set_use_underline (ADW_PREFERENCES_ROW (row), TRUE);
-    adw_action_row_set_subtitle (ADW_ACTION_ROW (row), XE_("When hidden, it comes back when the pointer reaches it at the screen edge."));
     {
         /* In the order of HIDE_COVERED, HIDE_ALWAYS, HIDE_NEVER. */
         const char *choices[] = {

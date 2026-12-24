@@ -148,10 +148,6 @@ msgid "_Hide the Dock"
 msgstr ""
 
 #: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
-msgid "When hidden, it comes back when the pointer reaches it at the screen edge."
-msgstr ""
-
-#: desktop/gnome-control-center/panels/xeeonos/cc-dock-panel.c
 msgid "When a Window Covers It"
 msgstr ""
 

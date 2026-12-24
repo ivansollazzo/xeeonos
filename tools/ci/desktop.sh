@@ -460,6 +460,9 @@ sed s,^,TRASH-sidebar-, "$glassdir/sidebar/org.gnome.Nautilus" 2>/dev/null
 as_test gdbus call --session --dest org.gnome.Nautilus --object-path /org/gnome/Nautilus/window/1 \
     --method org.gtk.Actions.Activate close-current-view '[]' '{}' 2>&1 | sed s,^,TRASH-close-,
 sleep 15
+# (For the log only: as a service Files quits by itself after ~10 s
+# without windows. That it was still there when its window closed shows in
+# TRASH-sidebar-none: the module wrote it.)
 pgrep -u test -x nautilus >/dev/null && echo TRASH-files-still-running
 sed s,^,TRASH-sidebar-after-, "$glassdir/sidebar/org.gnome.Nautilus" 2>/dev/null
 grep -q '^none' "$glassdir/sidebar/org.gnome.Nautilus" 2>/dev/null && echo TRASH-sidebar-none
@@ -769,7 +772,6 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "GLASS-HC-off-Sidebars=true" \
     --expect "GLASS-REOPEN-glass" \
     --expect "TRASH-glass" \
-    --expect "TRASH-files-still-running" \
     --expect "TRASH-sidebar-none" \
     --expect "TRASH-glass-closing" \
     --expect "TRASH-shell-alive" \

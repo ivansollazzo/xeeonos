@@ -95,7 +95,8 @@ for uuid in xeeonos-shell@xeeonos.github.io xeeonos-dock@xeeonos.github.io \
 done
 as_test gsettings get org.gnome.desktop.interface accent-color | sed s,^,ACCENT-,
 as_test gsettings get org.gnome.desktop.background picture-uri-dark | sed s,^,WALLPAPER-,
-test -s /usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl && echo WALLPAPER-FILE-OK
+test -s /usr/share/backgrounds/xeeonos/xeeonos-hills-dark.jxl && test -s /usr/share/backgrounds/xeeonos/xeeonos-hills-light.jxl \
+    && test -s /usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl && echo WALLPAPER-FILE-OK
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-trash | sed s,^,DOCK-trash-,
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-mounts | sed s,^,DOCK-drives-,
 as_test gsettings get org.gnome.shell.extensions.xeeonos-desktop-icons show-trash | sed s,^,ICONS-trash-,
@@ -855,7 +856,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "EXTENSION-appindicatorsupport@rgcjonas.gmail.com-ACTIVE" \
     --expect "EXTENSION-dynamic-calendar-and-clocks-icons-reborn@thecalamityjoe87.github.com-ACTIVE" \
     --expect "ACCENT-'slate'" \
-    --expect "WALLPAPER-'file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'" \
+    --expect "WALLPAPER-'file:///usr/share/backgrounds/xeeonos/xeeonos-hills-dark.jxl'" \
     --expect "WALLPAPER-FILE-OK" \
     --expect "DOCK-trash-true" \
     --expect "DOCK-drives-false" \

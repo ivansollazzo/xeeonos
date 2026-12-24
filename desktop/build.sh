@@ -1,8 +1,9 @@
 #!/bin/bash
 # The XeeonOS desktop look (docs/desktop.md), installed into the image by
 # mkosi.profiles/gnome/mkosi.build.chroot:
-#   - wallpapers: the cut X of the logo, light and dark (wallpaper/*.svg,
-#     drawn here at 3840x2160);
+#   - wallpapers, light and dark, drawn here at 3840x2160: "Colline", the
+#     default (glass hills, wallpaper/hills.py), and the cut X of the logo
+#     (wallpaper/*.svg);
 #   - GNOME Shell extensions in /usr/share/gnome-shell/extensions: XeeonOS
 #     Shell (shell/), XeeonOS Dock (dock/, our fork of Dash to Dock, kept
 #     here), XeeonOS Desktop Icons (desktop-icons/, our fork of Gtk4 DING,
@@ -25,6 +26,10 @@ trap 'rm -rf "$work"' EXIT
 # Wallpapers.
 walls=$root/usr/share/backgrounds/xeeonos
 mkdir -p "$walls"
+for theme in light dark; do
+    python3 "$here/wallpaper/hills.py" "$theme" "$work/xeeonos-hills-$theme.png"
+    cjxl --quiet -d 0.5 -e 7 "$work/xeeonos-hills-$theme.png" "$walls/xeeonos-hills-$theme.jxl"
+done
 for name in xeeonos-x-light xeeonos-x-dark; do
     rsvg-convert -w 3840 -h 2160 -o "$work/$name.png" "$here/wallpaper/$name.svg"
     cjxl --quiet -d 0.5 -e 7 "$work/$name.png" "$walls/$name.jxl"

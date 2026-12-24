@@ -28,15 +28,16 @@ font-name='IBM Plex Sans 11'
 document-font-name='IBM Plex Sans 11'
 monospace-font-name='JetBrains Mono 10'
 
-# Wallpaper: the cut X of the logo (desktop/wallpaper), light and dark.
+# Wallpaper: "Colline", glass hills (desktop/wallpaper/hills.py), light and
+# dark. The cut X of the logo stays in Settings > Appearance.
 [org.gnome.desktop.background]
-picture-uri='file:///usr/share/backgrounds/xeeonos/xeeonos-x-light.jxl'
-picture-uri-dark='file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'
+picture-uri='file:///usr/share/backgrounds/xeeonos/xeeonos-hills-light.jxl'
+picture-uri-dark='file:///usr/share/backgrounds/xeeonos/xeeonos-hills-dark.jxl'
 picture-options='zoom'
-primary-color='#18181b'
+primary-color='#010a1f'
 
 [org.gnome.desktop.screensaver]
-picture-uri='file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'
+picture-uri='file:///usr/share/backgrounds/xeeonos/xeeonos-hills-dark.jxl'
 picture-options='zoom'
 primary-color='#18181b'
 

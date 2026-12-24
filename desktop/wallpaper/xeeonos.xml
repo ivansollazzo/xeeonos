@@ -1,7 +1,16 @@
 <?xml version="1.0"?>
 <!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
-<!-- The XeeonOS wallpaper in Settings > Appearance (desktop/build.sh). -->
+<!-- The XeeonOS wallpapers in Settings > Appearance (desktop/build.sh). -->
 <wallpapers>
+  <wallpaper deleted="false">
+    <name>Colline</name>
+    <filename>/usr/share/backgrounds/xeeonos/xeeonos-hills-light.jxl</filename>
+    <filename-dark>/usr/share/backgrounds/xeeonos/xeeonos-hills-dark.jxl</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#18447a</pcolor>
+    <scolor>#010a1f</scolor>
+  </wallpaper>
   <wallpaper deleted="false">
     <name>XeeonOS</name>
     <filename>/usr/share/backgrounds/xeeonos/xeeonos-x-light.jxl</filename>

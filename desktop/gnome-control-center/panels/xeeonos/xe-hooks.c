@@ -6,7 +6,7 @@
  *   browser connectors (extension flatpak, docs/flatpak.md);
  * - Power: the Hibernation group;
  * - Multitasking: the workspace indicator switch (XeeonOS Shell);
- * - About: channel, sealed system, Arch snapshot, packages;
+ * - About: channel, build code, sealed system, Arch snapshot, packages;
  * - Secure Shell: `xctl ssh-server on|off`.
  *
  * Copyright 2026 The XeeonOS authors
@@ -529,7 +529,7 @@ packages_show (GtkWidget *button)
 }
 
 typedef struct {
-    GtkWidget *channel, *sealed, *snapshot, *packages;
+    GtkWidget *channel, *build, *sealed, *snapshot, *packages;
 } AboutRows;
 
 static void
@@ -552,6 +552,7 @@ about_state (JsonObject *state, gpointer data)
     AboutRows *rows = g_object_get_data (G_OBJECT (page), "xe-about");
     const char *channel = xe_str (state, "channel");
     const char *snapshot = xe_str (state, "snapshot");
+    const char *build = xe_str (state, "build_code");
     gint64 packages = xe_int (state, "packages", 0);
     g_autofree char *count = g_strdup_printf ("%" G_GINT64_FORMAT, packages);
 
@@ -561,6 +562,7 @@ about_state (JsonObject *state, gpointer data)
                                      : g_strcmp0 (channel, "testing") == 0 ? XE_("Testing")
                                      : channel != NULL                     ? channel
                                                                            : XE_("None (a development build)"));
+        adw_action_row_set_subtitle (ADW_ACTION_ROW (rows->build), build ? build : "—");
         adw_action_row_set_subtitle (ADW_ACTION_ROW (rows->snapshot), snapshot ? snapshot : "—");
         adw_action_row_set_subtitle (ADW_ACTION_ROW (rows->packages), count);
     }
@@ -621,6 +623,12 @@ xeeonos_about_page_extend (AdwNavigationPage *page)
     rows->channel = xe_row (XE_("Update Channel"), "…", NULL);
     gtk_widget_add_css_class (rows->channel, "property");
     adw_preferences_group_add (group, rows->channel);
+
+    /* The build code, like macOS's (2T15: cycle 2, testing, build 15): it
+     * decides which build is newer when changing channel. */
+    rows->build = xe_row (XE_("Build Code"), "…", NULL);
+    gtk_widget_add_css_class (rows->build, "property");
+    adw_preferences_group_add (group, rows->build);
 
     rows->sealed = xe_row (XE_("System"), "…", NULL);
     gtk_widget_add_css_class (rows->sealed, "property");

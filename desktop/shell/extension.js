@@ -1544,10 +1544,11 @@ class OverviewGlass {
 // and its rounded corners, the 64-pixel copy of the wallpaper stretched
 // (the same blur as the dock), placed where the window is on its monitor.
 // Only under the sidebar: the module writes where it ends
-// (~/.config/xeeonos/glass/sidebar/<app id>), and the opaque content has
-// nothing drawn behind it (before 27.1 the glass filled the whole window,
-// work for the GPU on every frame the window changed). Until the module
-// has said it, the whole window. Opaque windows hide it. It is a child of
+// (~/.config/xeeonos/glass/sidebar/<app id>; in a GTK 3 window also where
+// it begins, under the title bar, and whether the window's bottom corners
+// are round), and the opaque content has nothing drawn behind it (before
+// 27.1 the glass filled the whole window, work for the GPU on every frame
+// the window changed). Until the module has said it, the whole window. Opaque windows hide it. It is a child of
 // the window's own actor, below
 // the window, so it moves with it and is part of every copy GNOME makes
 // of the window (overview, switching workspace) without anything to do.
@@ -1669,14 +1670,16 @@ class WindowGlass extends Clutter.Actor {
         // (maximized, tiled to one side) or the screen.
         const area = win.get_work_area_current_monitor();
         const square = win.fullscreen || frame.height >= area.height;
-        const radius = square ? 0 : WINDOW_RADIUS * f;
+        const sidebar = this._sidebars.get(windowAppId(win));
+        const radius = square ? 0 : (sidebar?.radius ?? WINDOW_RADIUS) * f;
         // At a fractional scale GTK's outermost device pixel is only partly
         // drawn (the window's edge falls inside it): the glass stays one
         // device pixel inside the frame there, its corners concentric.
         const scale = global.display.get_monitor_scale(win.get_monitor());
         const inset = scale % 1 ? 1 / scale : 0;
         // The frame is in the stage's logical pixels, as GTK's sizes.
-        const [sx, sw] = sidebarStrip(this._sidebars.get(windowAppId(win)), frame.width);
+        const [sx, sw] = sidebarStrip(sidebar, frame.width);
+        const sy = Math.min(sidebar?.top ?? 0, frame.height - 1);
         // No sidebar shown (Image Viewer with its properties hidden): the
         // window is opaque, nothing to draw.
         this.visible = sw > 0;
@@ -1684,17 +1687,17 @@ class WindowGlass extends Clutter.Actor {
             this._kindLog('nothing');
             return;
         }
-        this.set_position(frame.x - buffer.x + sx, frame.y - buffer.y);
-        this.set_size(sw, frame.height);
-        const shape = `${sx} ${sw} ${frame.width}x${frame.height} ${radius} ${inset}`;
+        this.set_position(frame.x - buffer.x + sx, frame.y - buffer.y + sy);
+        this.set_size(sw, frame.height - sy);
+        const shape = `${sx} ${sw} ${sy} ${frame.width}x${frame.height} ${radius} ${inset}`;
         if (shape !== this._shape) {
             this._shape = shape;
-            this._mask.shape(sw, frame.height, [inset - sx, inset],
+            this._mask.shape(sw, frame.height - sy, [inset - sx, inset - sy],
                 [frame.width - 2 * inset, frame.height - 2 * inset], Math.max(0, radius - inset));
             this._kindLog(sw < frame.width ? 'sidebar' : 'whole window');
             // For Test desktop (the corners at every scale): where the glass
             // is, in stage pixels, and the scale the shell uses for it.
-            console.log(`XeeonOS Shell: window glass of ${windowAppId(win)} frame ${frame.x},${frame.y} ${frame.width}x${frame.height} buffer ${buffer.x},${buffer.y} strip ${sx} ${sw} radius ${radius} inset ${inset} scale ${f}`);
+            console.log(`XeeonOS Shell: window glass of ${windowAppId(win)} frame ${frame.x},${frame.y} ${frame.width}x${frame.height} buffer ${buffer.x},${buffer.y} strip ${sx} ${sw} top ${sy} radius ${radius} inset ${inset} scale ${f}`);
         }
         const monitor = Main.layoutManager.monitors[win.get_monitor()] ?? Main.layoutManager.primaryMonitor;
         const at = this._wallpaper.placement(monitor);
@@ -1718,7 +1721,7 @@ class WindowGlass extends Clutter.Actor {
             this._wall.set_style(`background-image: url("${file}"); background-size: cover;`);
             this._wall.set_size(ww, wh);
         }
-        this._wall.set_position(at.left - frame.x - sx, at.top - frame.y);
+        this._wall.set_position(at.left - frame.x - sx, at.top - frame.y - sy);
     }
 
     _kindLog(kind) {
@@ -1752,14 +1755,17 @@ class WindowGlasses {
         this._monitor = seen.monitor_directory(Gio.FileMonitorFlags.NONE, null);
         this._monitor.connectObject('changed', () => this._readSeen(), this);
         // Where each application's sidebar ends (the module writes it).
-        this._sidebars = new Map(); // app id -> {end, edge, width}
+        this._sidebars = new Map(); // app id -> {end, edge, width, top, radius}
         const sidebars = Gio.File.new_for_path(GLib.build_filenamev([GLASS_DIR, 'sidebar']));
         try {
             sidebars.make_directory_with_parents(null);
         } catch {}
         this._sidebarMonitor = sidebars.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
         this._sidebarMonitor.set_rate_limit(100);
-        this._sidebarMonitor.connectObject('changed', (_m, file) => this._readSidebar(file.get_basename()), this);
+        // The module writes a file aside and renames it: the name that
+        // counts is then the second one.
+        this._sidebarMonitor.connectObject('changed',
+            (_m, file, other) => this._readSidebar((other ?? file).get_basename()), this);
         this._watched = new Set();
         global.display.connectObject('window-created', (_d, win) => this._watch(win), this);
         this._readSeen();
@@ -1783,13 +1789,17 @@ class WindowGlasses {
 
     _readSidebar(id) {
         const text = readText(GLib.build_filenamev([GLASS_DIR, 'sidebar', id])) ?? '';
-        const m = text.match(/^(start|end) (-?\d+) (\d+)/);
-        if (m)
-            this._sidebars.set(id, {end: m[1] === 'end', edge: Number(m[2]), width: Number(m[3])});
-        else if (/^none/.test(text))
+        const m = text.match(/^(start|end) (-?\d+) (\d+)(?: (\d+) (\d+))?/);
+        if (m) {
+            const place = {end: m[1] === 'end', edge: Number(m[2]), width: Number(m[3])};
+            if (m[4]) // GTK 3
+                Object.assign(place, {top: Number(m[4]), radius: Number(m[5])});
+            this._sidebars.set(id, place);
+        } else if (/^none/.test(text)) {
             this._sidebars.set(id, {none: true});
-        else
+        } else {
             this._sidebars.delete(id);
+        }
         for (const [win, glass] of this._glasses) {
             if (windowAppId(win) === id)
                 glass.sync();

@@ -706,6 +706,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "LOOK-XeeonOS Shell: glass on: none" \
     --expect "LOOK-XeeonOS Shell: window glass behind org.gnome.Settings" \
     --expect "LOOK-XeeonOS Shell: window glass under the sidebar of org.gnome.Settings" \
+    --expect "LOOK-XeeonOS Shell: window glass under the sidebar of org.gnome.DiskUtility" \
     --expect "APP-gnome-software-starts" \
     --expect "APP-simple-scan-starts" \
     --expect "APP-gnome-control-center-starts" \

@@ -25,9 +25,9 @@ mkdir -p "$base"
 cp -r "$upstream/gtk-3.0/assets" "$base/"
 cp "$upstream/gtk-3.0/gtk.css" "$base/adw-gtk3.css"
 cp "$upstream/gtk-3.0/gtk-dark.css" "$base/adw-gtk3-dark.css"
-cp "$here"/colors-{light,dark}.css "$base/"
-printf '@import url("adw-gtk3.css");\n@import url("colors-light.css");\n' > "$base/gtk.css"
-printf '@import url("adw-gtk3-dark.css");\n@import url("colors-dark.css");\n' > "$base/gtk-dark.css"
+cp "$here"/colors-{light,dark}.css "$here/glass.css" "$base/"
+printf '@import url("adw-gtk3.css");\n@import url("colors-light.css");\n@import url("glass.css");\n' > "$base/gtk.css"
+printf '@import url("adw-gtk3-dark.css");\n@import url("colors-dark.css");\n@import url("glass.css");\n' > "$base/gtk-dark.css"
 index XeeonOS
 cat > "$themes/XeeonOS/README" <<'TEXT'
 adw-gtk3 by lassekongo83 and its contributors, licence LGPL-2.1

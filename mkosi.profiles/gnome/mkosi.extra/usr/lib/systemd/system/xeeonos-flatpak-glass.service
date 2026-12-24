@@ -25,7 +25,8 @@ ExecStart=/usr/bin/flatpak override --system \
     --env=GTK_DATA_PREFIX=/var/lib/xeeonos/gtk3 \
     --filesystem=/var/lib/xeeonos/gtk3:ro \
     --filesystem=xdg-config/xeeonos/glass:ro \
-    --filesystem=xdg-config/xeeonos/glass/seen:create
+    --filesystem=xdg-config/xeeonos/glass/seen:create \
+    --filesystem=xdg-config/xeeonos/glass/sidebar:create
 
 [Install]
 WantedBy=multi-user.target

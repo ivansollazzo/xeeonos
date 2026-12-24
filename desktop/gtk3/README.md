@@ -12,7 +12,9 @@ with a few of its named colours set after it:
 - `install.sh`: puts the theme together while the image is built, from the
   Arch package `adw-gtk-theme` of the image's snapshot (a build package:
   only the result is in the image). It stops if adw-gtk3 no longer has a
-  colour that we set.
+  colour that we set;
+- `glass.css`: what is clear in a window with a glass sidebar (the module
+  in `desktop/glass` finds the sidebar, see `docs/desktop.md`).
 
 ## One theme per accent colour
 

@@ -133,7 +133,7 @@ the defaults are in `zz-xeeonos.gschema.override`.
       an St background picture that the GPU stretches, the veil a plain
       colour over it, so the CPU draws nothing.
     - the **sidebars of windows as glass**, only in apps designed for GNOME
-      (GTK 4 + libadwaita, native or Flatpak) and only while the window
+      (GTK 4 + libadwaita, or GTK 3, below; native or Flatpak) and only while the window
       shows a sidebar: the sidebar is its own colour at 85% over the
       blurred wallpaper (the same 64-pixel copy, stretched behind the
       window, clipped to its rounded corners by a small shader, square
@@ -160,6 +160,17 @@ the defaults are in `zz-xeeonos.gschema.override`.
       another size, wider by the difference: a sidebar never grows more
       than its window); `none` there while no window of the app shows its
       sidebar, and nothing is drawn behind them.
+      **GTK 3 applications** get the same glass from the same module, only
+      with the XeeonOS theme (`desktop/gtk3`). GTK 3 has no split view, so
+      a sidebar is what the application marks as one: a widget with the
+      style class `sidebar` on the left or right edge, at least half as
+      tall as the window and at most 60% as wide (the file chooser, stack
+      sidebars), or the first pane of an unfolded libhandy leaflet (Disks).
+      There the window paints the 85% veil itself, and its opaque colour
+      everywhere but the sidebar; `gtk3/glass.css` makes the sidebar clear.
+      The glass begins below a separate title bar. Not seen by the module:
+      sidebars that an application paints by itself (GIMP, Inkscape), and
+      programs without a `GApplication` id. They stay opaque.
 
     Every part can be turned off in Settings > Appearance > Glass Effect
     (GSettings `io.github.xeeonos.desktop`: `glass`, `glass-top-bar`,

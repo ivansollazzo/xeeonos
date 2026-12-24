@@ -1612,7 +1612,7 @@ function offscreenSpan(length) {
 // piece of the content costs a little, a missing piece would show
 // through).
 function sidebarStrip(sidebar, width) {
-    if (sidebar?.none)
+    if (sidebar?.none || sidebar?.native)
         return [0, 0];
     if (!sidebar || sidebar.edge <= 0)
         return [0, width];
@@ -1676,10 +1676,11 @@ class WindowGlass extends Clutter.Actor {
         // The frame is in the stage's logical pixels, as GTK's sizes.
         const [sx, sw] = sidebarStrip(this._sidebars.get(windowAppId(win)), frame.width);
         // No sidebar shown (Image Viewer with its properties hidden): the
-        // window is opaque, nothing to draw.
+        // window is opaque, nothing to draw. GNOME's own blur (experiment,
+        // glass-sidebars-native): GNOME Shell draws it, nothing here.
         this.visible = sw > 0;
         if (sw <= 0) {
-            this._kindLog('nothing');
+            this._kindLog(this._sidebars.get(windowAppId(win))?.native ? 'native' : 'nothing');
             return;
         }
         this.set_position(frame.x - buffer.x + sx, frame.y - buffer.y);
@@ -1757,7 +1758,10 @@ class WindowGlasses {
         } catch {}
         this._sidebarMonitor = sidebars.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
         this._sidebarMonitor.set_rate_limit(100);
-        this._sidebarMonitor.connectObject('changed', (_m, file) => this._readSidebar(file.get_basename()), this);
+        // The module writes a file aside and renames it: the name that
+        // counts is then the second one.
+        this._sidebarMonitor.connectObject('changed',
+            (_m, file, other) => this._readSidebar((other ?? file).get_basename()), this);
         this._watched = new Set();
         global.display.connectObject('window-created', (_d, win) => this._watch(win), this);
         this._readSeen();
@@ -1786,6 +1790,8 @@ class WindowGlasses {
             this._sidebars.set(id, {end: m[1] === 'end', edge: Number(m[2]), width: Number(m[3])});
         else if (/^none/.test(text))
             this._sidebars.set(id, {none: true});
+        else if (/^native/.test(text))
+            this._sidebars.set(id, {native: true});
         else
             this._sidebars.delete(id);
         for (const [win, glass] of this._glasses) {
@@ -1862,9 +1868,10 @@ class WindowGlasses {
 }
 
 // What the glass module may do (glass.conf, read by every libadwaita
-// application): sidebars on or off, and the applications left out.
-function writeGlassConf(sidebars, excluded) {
-    const text = `[Glass]\nSidebars=${sidebars}\nExcluded=${excluded.map(id => `${id};`).join('')}\n`;
+// application): sidebars on or off, GNOME's own blur in place of ours
+// (experiment), and the applications left out.
+function writeGlassConf(sidebars, native, excluded) {
+    const text = `[Glass]\nSidebars=${sidebars}\nNative=${native}\nExcluded=${excluded.map(id => `${id};`).join('')}\n`;
     try {
         GLib.mkdir_with_parents(GLASS_DIR, 0o700);
         const path = GLib.build_filenamev([GLASS_DIR, 'glass.conf']);
@@ -1927,7 +1934,8 @@ class Glass {
             if (want)
                 on.push(name);
         }
-        writeGlassConf(Boolean(this._parts.sidebars), excluded);
+        writeGlassConf(Boolean(this._parts.sidebars),
+            this._settings.get_boolean('glass-sidebars-native'), excluded);
         const state = on.join(' ') || 'none';
         if (state !== this._state) {
             this._state = state;
@@ -1947,7 +1955,7 @@ class Glass {
         for (const part of Object.values(this._parts))
             part.destroy();
         this._parts = {};
-        writeGlassConf(false, this._excluded ?? []);
+        writeGlassConf(false, false, this._excluded ?? []);
     }
 }
 

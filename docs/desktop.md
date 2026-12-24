@@ -151,6 +151,20 @@ the defaults are in `zz-xeeonos.gschema.override`.
       than its window); `none` there while no window of the app shows its
       sidebar, and nothing is drawn behind them.
 
+      Experiment, off by default (`gsettings set io.github.xeeonos.desktop
+      glass-sidebars-native true`): GNOME's own blur in place of ours. The
+      module adds the class `xeeonos-glass-native` (only with GTK 4.24 or
+      newer), `xeeonos.css` gives the sidebar `backdrop-filter: blur(10px)`,
+      GTK hands the blur to GNOME Shell (Wayland `ext-background-effect-v1`)
+      and the Shell blurs, live, whatever is behind the window, other
+      windows too. The module writes `native` in the sidebar file and
+      XeeonOS Shell draws nothing behind the window. GTK asks the compositor
+      only from 10px up (below, it blurs inside the window, where there is
+      nothing); the strength is the compositor's, one for all windows
+      (Mutter 51: radius 24, `Meta.Compositor.set_background_blur_params`).
+      Apps with an older GTK (Flatpak runtimes before GNOME 51) keep our
+      glass: they would get a clear sidebar without blur.
+
     Every part can be turned off in Settings > Appearance > Glass Effect
     (GSettings `io.github.xeeonos.desktop`: `glass`, `glass-top-bar`,
     `glass-dock`, `glass-menus`, `glass-overview`, `glass-sidebars`, and

@@ -84,3 +84,17 @@ window.xeeonos-glass .sidebar-pane:backdrop {
 window.xeeonos-glass .sidebar-pane .sidebar-pane {
   background-color: transparent;
 }
+
+/* Experiment (key glass-sidebars-native, off by default): GNOME's own blur
+ * in place of XeeonOS Shell's. The glass module adds `xeeonos-glass-native`
+ * only with GTK 4.24 or newer, which hands a backdrop blur of 10px or more
+ * to GNOME Shell (ext-background-effect-v1); the Shell then blurs, live,
+ * whatever is behind the window, with its own strength (one for every
+ * window, not this number). Only the outer sidebar asks for it. */
+window.xeeonos-glass.xeeonos-glass-native .sidebar-pane {
+  backdrop-filter: blur(10px);
+}
+
+window.xeeonos-glass.xeeonos-glass-native .sidebar-pane .sidebar-pane {
+  backdrop-filter: none;
+}

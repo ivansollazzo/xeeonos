@@ -13,6 +13,15 @@
  * over what XeeonOS Shell draws behind the window (the wallpaper,
  * blurred). Everywhere else it does nothing.
  *
+ * Experiment (Native=true in glass.conf, key glass-sidebars-native): the
+ * window gets the class `xeeonos-glass-native` too, and xeeonos.css asks
+ * GTK for a backdrop blur on the sidebar (CSS backdrop-filter). GTK 4.24
+ * passes it on to GNOME Shell (Wayland protocol ext-background-effect-v1),
+ * which blurs live whatever is behind the window: other windows too, not
+ * only the wallpaper. An older GTK (a Flatpak runtime before GNOME 51)
+ * would show the sidebar clear but not blurred, so there the window keeps
+ * XeeonOS Shell's glass.
+ *
  * It links only GLib: GTK and libadwaita, when the program has them, are
  * found by name (dlsym), so the module never loads them into a program
  * that has none (GNOME Shell itself, any GLib service), and the same file
@@ -34,6 +43,7 @@
  * on the right). The window's width says how to stretch it to another
  * width: a sidebar never grows more than its window. "none" while no
  * window of the application shows a sidebar: no glass behind them.
+ * "native" while GNOME's own blur is used (experiment): nothing behind.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later */
 
@@ -42,6 +52,7 @@
 #include <string.h>
 
 #define CLASS "xeeonos-glass"
+#define NATIVE_CLASS "xeeonos-glass-native"
 
 static struct {
     GType (*widget_type) (void);
@@ -58,6 +69,7 @@ static struct {
     gboolean (*compute_bounds) (gpointer widget, gpointer target, gpointer out_bounds);
     int (*get_width) (gpointer widget);
     gpointer (*get_surface) (gpointer native);
+    guint (*minor_version) (void);
     /* libadwaita, found once the program has loaded it */
     GType (*navigation_type) (void);
     GType (*overlay_type) (void);
@@ -65,6 +77,7 @@ static struct {
 } fn;
 
 static gboolean sidebars_on;     /* from glass.conf */
+static gboolean native_on;       /* from glass.conf (experiment) */
 static gboolean excluded;        /* this application is in Excluded= */
 static gboolean high_contrast;   /* libadwaita's, the system's setting */
 static gboolean watching_style;
@@ -99,6 +112,7 @@ find_gtk (void)
     fn.compute_bounds = sym ("gtk_widget_compute_bounds");
     fn.get_width = sym ("gtk_widget_get_width");
     fn.get_surface = sym ("gtk_native_get_surface");
+    fn.minor_version = sym ("gtk_get_minor_version");
     /* All of GTK 4, or nothing (GTK 3 has no gtk_widget_add_css_class). */
     return fn.widget_type && fn.window_type && fn.is_initialized && fn.get_root &&
            fn.get_mapped && fn.first_child && fn.next_sibling && fn.add_class &&
@@ -150,10 +164,12 @@ read_conf (void)
     g_autoptr (GKeyFile) file = g_key_file_new ();
     g_autofree char *path = g_build_filename (dir, "glass.conf", NULL);
     sidebars_on = FALSE;
+    native_on = FALSE;
     excluded = FALSE;
     if (!g_key_file_load_from_file (file, path, G_KEY_FILE_NONE, NULL))
         return;
     sidebars_on = g_key_file_get_boolean (file, "Glass", "Sidebars", NULL);
+    native_on = g_key_file_get_boolean (file, "Glass", "Native", NULL);
     g_auto (GStrv) list = g_key_file_get_string_list (file, "Glass", "Excluded", NULL, NULL);
     const char *id = application_id ();
     excluded = id && list && g_strv_contains ((const char *const *) list, id);
@@ -260,6 +276,14 @@ note_sidebar (gpointer window, gpointer view)
     write_sidebar (line);
 }
 
+/* GNOME's own blur behind the window can be used here: GTK 4.24 or newer
+ * (backdrop-filter handed to the compositor). */
+static gboolean
+native_possible (void)
+{
+    return fn.minor_version && fn.minor_version () >= 24;
+}
+
 static void queue_window (gpointer window);
 
 /* The window got a new size: the sidebar may have one too (a share of the
@@ -291,7 +315,10 @@ check_window (gpointer window)
     if (sidebar)
         note_seen ();
     gboolean glass = sidebar && sidebars_on && !excluded && !high_contrast;
-    if (glass) {
+    gboolean native = glass && native_on && native_possible ();
+    if (native)
+        write_sidebar ("native\n"); /* XeeonOS Shell draws nothing behind */
+    else if (glass) {
         follow_size (window);
         note_sidebar (window, view);
     }
@@ -299,6 +326,10 @@ check_window (gpointer window)
         fn.add_class (window, CLASS);
     else if (!glass && fn.has_class (window, CLASS))
         fn.remove_class (window, CLASS);
+    if (native && !fn.has_class (window, NATIVE_CLASS))
+        fn.add_class (window, NATIVE_CLASS);
+    else if (!native && fn.has_class (window, NATIVE_CLASS))
+        fn.remove_class (window, NATIVE_CLASS);
 }
 
 static gboolean

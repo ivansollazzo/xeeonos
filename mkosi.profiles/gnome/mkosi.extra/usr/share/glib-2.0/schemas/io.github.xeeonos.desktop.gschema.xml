@@ -35,6 +35,11 @@
       <summary>Glass: window sidebars</summary>
       <description>The sidebars of applications designed for GNOME (libadwaita) over the blurred wallpaper.</description>
     </key>
+    <key name="glass-sidebars-native" type="b">
+      <default>false</default>
+      <summary>Glass: GNOME's own blur on window sidebars (experiment)</summary>
+      <description>The sidebars blur live whatever is behind the window (GTK 4.24 and GNOME Shell), in place of the blurred wallpaper drawn by XeeonOS Shell. Applications with an older GTK keep XeeonOS Shell's glass.</description>
+    </key>
     <key name="glass-excluded-apps" type="as">
       <default>[]</default>
       <summary>Applications without glass sidebars</summary>

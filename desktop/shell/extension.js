@@ -1866,6 +1866,14 @@ class WindowGlass extends Clutter.Actor {
             'position-changed', () => this._sync(),
             'size-changed', () => this._sync(),
             'notify::fullscreen', () => this._sync(),
+            // A closing window: its actor (and we in it) stays for GNOME's
+            // close animation, but the window has no monitor any more, and
+            // asking for its work area then aborts the whole shell (26.12
+            // testing.481: Files closed on its Trash, the module wrote the
+            // sidebar file, and the glass of the closing window answered).
+            // The glass stays as it is until the actor goes.
+            'unmanaging', () => this._close(),
+            'unmanaged', () => this._close(),
             this);
         // Also when the window's actor goes, taking us with it.
         this.connect('destroy', () => {
@@ -1875,8 +1883,20 @@ class WindowGlass extends Clutter.Actor {
         this._sync();
     }
 
+    _close() {
+        if (this.closing)
+            return;
+        this.closing = true;
+        this._win.disconnectObject(this);
+        console.log(`XeeonOS Shell: window glass of ${windowAppId(this._win)} closing`);
+    }
+
     _sync() {
         const win = this._win;
+        // Not for a closing window, nor one without a monitor (mutter
+        // asserts on its work area, and has no scale for monitor -1).
+        if (this.gone || this.closing || win.get_monitor() < 0)
+            return;
         const frame = win.get_frame_rect();
         const buffer = win.get_buffer_rect();
         if (frame.width <= 0 || frame.height <= 0)
@@ -1948,8 +1968,7 @@ class WindowGlass extends Clutter.Actor {
     }
 
     sync() {
-        if (!this.gone)
-            this._sync();
+        this._sync();
     }
 
     wallpaperChanged() {
@@ -2017,7 +2036,7 @@ class WindowGlasses {
             this._sidebars.delete(id);
         }
         for (const [win, glass] of this._glasses) {
-            if (windowAppId(win) === id)
+            if (!glass.closing && windowAppId(win) === id)
                 glass.sync();
         }
     }
@@ -2034,7 +2053,12 @@ class WindowGlasses {
                 'shown', () => this._add(win),
                 'notify::gtk-application-id', () => this._add(win),
                 'notify::wm-class', () => this._add(win),
-                'unmanaged', () => this._watched.delete(win),
+                'unmanaged', () => {
+                    this._watched.delete(win);
+                    // The glass goes with the window's actor, after the
+                    // close animation; nothing more to tell it.
+                    this._glasses.delete(win);
+                },
                 this);
         }
         this._add(win);

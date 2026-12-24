@@ -27,7 +27,7 @@ whole image, as before, without the chunks.
 Every push to `testing`, and every stable release, publishes its update to the GitHub container
 registry as an OCI artifact, readable without login:
 
-    ghcr.io/xeeonos/core:<version>   e.g. 26.12-testing.7, 26.12.2
+    ghcr.io/xeeonos/core:<version>   e.g. 27.1-2T3, 27.1.1-1S25 (before the build codes: 26.12-testing.7, 26.12.7)
     ghcr.io/xeeonos/core:<channel>   testing, stable
 
 Pull requests never publish.
@@ -161,8 +161,8 @@ in January):
 
 | Branch / channel | What | Versions |
 |---|---|---|
-| `testing` | What comes next: new features, new Arch snapshots; every merge is published | `26.12-testing.7` |
-| `stable` | Fixed versions; changes only through a pull request | `26.12.1`, `26.12.2`, `27.1.1` |
+| `testing` | What comes next: new features, new Arch snapshots; every merge is published | `27.1-2T3` |
+| `stable` | Fixed versions; changes only through a pull request | `26.12.8-0S1`, `27.1.1-1S25` (before the build codes: `26.12.7`) |
 
 **Everything enters stable through a pull request, and every merge is
 published.** There are two ways in:
@@ -226,7 +226,7 @@ with `SHA256SUMS` signed by the update signing key (`SHA256SUMS.gpg`):
 
 | Channel | Release | Kept |
 |---|---|---|
-| `testing` | pre-release `v26.12-testing.7`, never "Latest" | only the newest (older testing pre-releases and their tags are deleted) |
+| `testing` | pre-release `v27.1-2T3`, never "Latest" | only the newest (older testing pre-releases and their tags are deleted) |
 | `stable` | release `v26.12.2`, marked "Latest" | all |
 
 **Every release has a changelog**, against the previous version of the

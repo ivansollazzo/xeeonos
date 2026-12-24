@@ -348,6 +348,19 @@ as_test gsettings get io.github.xeeonos.desktop workspace-popup | sed s,^,WSPOPU
 settings_page privacy
 echo SHOW-SETTINGS-privacy
 sleep 25
+# The proxy behind it, on the session bus of the user (started on demand):
+# a helper registered for Chromium only is not found (it looks only in the
+# Firefox folders of the home), the same one registered for Firefox is.
+as_test mkdir -p /home/test/.mozilla/native-messaging-hosts /home/test/.config/chromium/NativeMessagingHosts
+printf '{"name": "org.xeeonos.ci", "description": "CI", "path": "/bin/cat", "type": "stdio", "allowed_extensions": ["ci@xeeonos.org"]}' \
+    | as_test tee /home/test/.config/chromium/NativeMessagingHosts/org.xeeonos.ci.json >/dev/null
+nmp() {
+    as_test gdbus call --session --dest org.freedesktop.NativeMessagingProxy --object-path /org/freedesktop/nativemessagingproxy \
+        --method org.freedesktop.NativeMessagingProxy.GetManifest "$@" 2>&1
+}
+nmp org.xeeonos.ci chromium {} | sed s,^,NMP-chromium-,
+as_test cp /home/test/.config/chromium/NativeMessagingHosts/org.xeeonos.ci.json /home/test/.mozilla/native-messaging-hosts/
+nmp org.xeeonos.ci mozilla {} | sed s,^,NMP-mozilla-,
 settings_page dock
 echo SHOW-SETTINGS-dock
 sleep 25
@@ -660,6 +673,8 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "GLASS-HC-off-Sidebars=true" \
     --expect "GLASS-REOPEN-glass" \
     --expect "WSPOPUP-default-false" \
+    --expect "NMP-chromium-.*Could not find native messaging host" \
+    --expect "NMP-mozilla-.*org.xeeonos.ci.*/bin/cat" \
     --expect "GLASS-FLATPAK-GIO_EXTRA_MODULES=/var/lib/xeeonos/gio-modules" \
     --expect "GLASS-FLATPAK-module-copied" \
     --expect "LOOK-XeeonOS Shell: glass on: top-bar dock menus overview sidebars" \

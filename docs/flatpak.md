@@ -133,9 +133,10 @@ created by the setup, installed applications would appear in the menus, and
 GNOME Software has its Flatpak support; the GNOME list has its 15
 applications, the service is enabled, the setup's "no" is kept and shown by
 `xctl status` (nothing is downloaded in CI); the browser connectors: Firefox's
-permission and setting are in place, and on the user's session bus the
-proxy finds a helper registered for Firefox in the home but not one in the
-Chromium folder.
+permission and setting are in place. `tools/ci/desktop.sh`: in the desktop
+session the proxy finds a helper registered for Firefox in the home but not
+one in the Chromium folder, and Settings shows the switch (screenshot of
+Privacy & Security).
 
 ## Credits
 

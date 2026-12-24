@@ -104,8 +104,8 @@ function displayVersion(version) {
         return `${month} (testing build)`;
     if (fix && (letter === 'S' || (!letter && !oldTesting)))
         return `${month}${fix}`;
-    if (!fix && letter === 'D')
-        return `${month} (development build)`;
+    if (letter === 'D')
+        return `${month}${fix ?? ''} (development build)`;
     return version;
 }
 

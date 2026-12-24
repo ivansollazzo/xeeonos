@@ -330,7 +330,9 @@ fn download_and_install(
     // The version kept for rollback (out of the boot menu) uses the /usr
     // slot the new one goes into: its kernel goes too.
     boot::drop_parked(&boot::esp())?;
-    println!("Installing XeeonOS {new_name} (running: {running_name})...");
+    // (labeled: no comma before the bracket.)
+    let installing = crate::version::labeled(&new, new_build.as_deref());
+    println!("Installing XeeonOS {installing} (running: {running_name})...");
     // The files were verified above against the signed manifest. While
     // they are written, turning the computer off waits (GNOME says why):
     // the running system would be safe, but the update would start over.

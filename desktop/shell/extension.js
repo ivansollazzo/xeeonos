@@ -482,10 +482,15 @@ class TopBar {
         this.light = null;
         this._veil = new BarVeil(wallpaper);
         this._windows = new Set();
+        // Windows shown at least once. A new window is known (window-created)
+        // before it has its first picture and its place: Settings, opened on
+        // a ThinkPad, sat at the top of the screen for ~0.4 s before it was
+        // shown, and the bar went black for that time (26.12 testing.444).
+        this._shown = new Set();
         // Windows moving or resizing: one check per frame, not per signal.
         this._frame = new OncePerFrame(() => this.update());
         global.display.connectObject(
-            'window-created', (_d, w) => this._watch(w),
+            'window-created', (_d, w) => this._watch(w, false),
             'restacked', () => this._frame.queue(),
             this);
         global.window_manager.connectObject('switch-workspace', () => this._frame.queue(), this);
@@ -496,7 +501,7 @@ class TopBar {
         Main.layoutManager.connectObject('monitors-changed', () => this.update(true), this);
         Main.panel.connectObject('notify::height', () => this.update(true), this);
         for (const actor of global.get_window_actors())
-            this._watch(actor.meta_window);
+            this._watch(actor.meta_window, true);
         this._injections = new InjectionManager();
         const bar = this;
         this._injections.overrideMethod(WorkspaceAnimation.WorkspaceBackground.prototype,
@@ -528,24 +533,36 @@ class TopBar {
         }
     }
 
-    _watch(win) {
+    // `shown`: a window that was there before us counts as shown.
+    _watch(win, shown) {
         if (this._windows.has(win))
             return;
         this._windows.add(win);
+        if (shown)
+            this._shown.add(win);
         win.connectObject(
+            'shown', () => {
+                this._shown.add(win);
+                this._frame.queue();
+            },
             'position-changed', () => this._frame.queue(),
             'size-changed', () => this._frame.queue(),
             'notify::minimized', () => this._frame.queue(),
             'unmanaged', () => {
                 win.disconnectObject(this);
                 this._windows.delete(win);
+                this._shown.delete(win);
                 this._frame.queue();
             },
             this);
     }
 
-    // True when a window of `workspace` touches the bar.
+    // True when a window of `workspace` touches the bar. On the active
+    // workspace only windows already shown count (a window still waiting
+    // for its first picture is not on the screen); the windows of another
+    // workspace (the one GNOME slides in) are counted as they are.
     _covered(workspace = global.workspace_manager.get_active_workspace()) {
+        const active = workspace === global.workspace_manager.get_active_workspace();
         const panel = Main.panel;
         const monitor = Main.layoutManager.primaryMonitor;
         if (!monitor)
@@ -553,6 +570,7 @@ class TopBar {
         const [, panelY] = panel.get_transformed_position();
         const bottom = panelY + panel.height;
         return workspace.list_windows().some(w =>
+            (!active || this._shown.has(w)) &&
             w.showing_on_its_workspace() &&
             !w.minimized &&
             w.get_monitor() === monitor.index &&
@@ -640,6 +658,7 @@ class TopBar {
         for (const win of this._windows)
             win.disconnectObject(this);
         this._windows.clear();
+        this._shown.clear();
         global.display.disconnectObject(this);
         global.window_manager.disconnectObject(this);
         Main.overview.disconnectObject(this);

@@ -146,6 +146,18 @@ session_vars=$(runuser -u test -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl
 # (GIO_EXTRA_MODULES: the glass module, as in apps that GNOME starts.)
 # Settings refuses to start outside GNOME, and the user manager does not carry this.
 session_vars="$session_vars XDG_CURRENT_DESKTOP=GNOME"
+# A window that does not touch the bar, opened on the empty desktop: the
+# bar stays clear the whole time (on 26.12 testing it went black for a
+# moment, while the new window waited for its first picture).
+solid() { journalctl -b --no-pager -o cat _UID="$uid" | grep -c 'XeeonOS Shell: top bar solid'; }
+before=$(solid)
+runuser -u test -- env $session_vars gnome-control-center system >/tmp/settings-flash.log 2>&1 &
+sleep 25
+journalctl -b --no-pager -o cat _UID="$uid" | grep 'XeeonOS Shell: window glass of org.gnome.Settings frame' \
+    | tail -1 | sed 's,^.*frame ,FLASH-settings frame ,'
+test "$(solid)" = "$before" && echo FLASH-bar-stayed-clear
+pkill -u test -x gnome-control-c || true
+sleep 5
 runuser -u test -- env $session_vars ptyxis --maximize -- sh -c 'xctl status; sleep 400' >/tmp/ptyxis.log 2>&1 &
 sleep 20
 echo SHOW-WINDOW
@@ -728,6 +740,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "DOCKSTEP-sizes-([2-9]|[1-9][0-9])" \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on light\)" \
     --expect "LOOK-XeeonOS Shell: top bar solid" \
+    --expect "FLASH-bar-stayed-clear" \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on dark\)" \
     --expect "LOOK-XeeonOS Shell: look light \(luminance 0\.[5-9]" \
     --expect "LOOK-XeeonOS Shell: look dark \(luminance 0\.[0-4]" \

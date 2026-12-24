@@ -116,7 +116,6 @@ fn default_keyboard(i: &RInst, language: &str) -> String {
 fn welcome(i: &RInst) -> adw::NavigationPage {
     let ctx = &i.ctx;
     let body = gtk::Box::new(gtk::Orientation::Vertical, 18);
-    body.prepend(&logo());
     let group = ui::boxed_list();
     let locales = i.locales.borrow().clone();
     let langs: Vec<(String, String)> = locales["languages"]
@@ -172,7 +171,27 @@ fn welcome(i: &RInst) -> adw::NavigationPage {
             .replace("{version}", &v),
         None => tr("This program installs XeeonOS on the computer. Choose the language and press Install."),
     };
-    let page = ui::page(ctx, "welcome", None, &tr("Welcome"), &subtitle, &body, None);
+    // The logo first, then the welcome.
+    let heading = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    heading.set_margin_bottom(6);
+    heading.append(&logo());
+    heading.append(
+        &gtk::Label::builder()
+            .label(tr("Welcome"))
+            .css_classes(["title-1"])
+            .margin_top(18)
+            .build(),
+    );
+    heading.append(
+        &gtk::Label::builder()
+            .label(&subtitle)
+            .wrap(true)
+            .justify(gtk::Justification::Center)
+            .css_classes(["dim-label"])
+            .build(),
+    );
+    body.prepend(&heading);
+    let page = ui::page(ctx, "welcome", None, "", "", &body, None);
 
     let weak = Rc::downgrade(i);
     let langs2 = langs.clone();
@@ -221,10 +240,14 @@ pub fn logo() -> gtk::Widget {
         let p = gtk::Picture::for_filename(&file);
         p.set_can_shrink(true);
         p.set_content_fit(gtk::ContentFit::Contain);
-        p.set_height_request(64);
-        p.set_halign(gtk::Align::Center);
-        p.set_width_request(300);
-        p.upcast()
+        // The picture's own size is huge (an SVG): at most 280 pixels
+        // wide, its height follows.
+        adw::Clamp::builder()
+            .maximum_size(280)
+            .tightening_threshold(280)
+            .child(&p)
+            .build()
+            .upcast()
     } else {
         gtk::Label::builder()
             .label("XeeonOS")
@@ -251,8 +274,17 @@ fn after_welcome(i: &RInst) {
             if !i.loaded.get() {
                 return glib::ControlFlow::Continue;
             }
-            i.ctx.nav.pop();
-            after_welcome(&i);
+            // Only if the person is still waiting there (not gone back).
+            let waiting = i
+                .ctx
+                .nav
+                .visible_page()
+                .and_then(|p| p.tag())
+                .is_some_and(|t| t == "loading-disks");
+            if waiting {
+                i.ctx.nav.pop();
+                after_welcome(&i);
+            }
             glib::ControlFlow::Break
         });
         return;
@@ -282,7 +314,7 @@ fn checks_page(i: &RInst, checks: &Value) -> adw::NavigationPage {
             .subtitle_lines(0)
             .build();
         let icon = match level {
-            "ok" => "emblem-ok-symbolic",
+            "ok" => "object-select-symbolic",
             "warning" => "dialog-warning-symbolic",
             _ => "dialog-error-symbolic",
         };
@@ -998,16 +1030,23 @@ fn installing(i: &RInst, plan: Value) {
     .map(|s| s.to_string())
     .collect();
     let i = i.clone();
+    i.ctx.set_busy(true);
     glib::spawn_future_local(async move {
         let rows2 = rows.clone();
         let bar2 = bar.clone();
         let detail2 = detail.clone();
+        // Once the partitions are being written, the disk is changed.
+        let touched = Rc::new(Cell::new(false));
+        let t = touched.clone();
         let (ok, errors) = ui::run_following(&args, STATUS, move |s| {
+            if !matches!(s.phase.as_str(), "" | "download" | "verify") {
+                t.set(true);
+            }
             let current = rows2.iter().position(|r| r.0 == s.phase);
             for (n, (_, icon, percent)) in rows2.iter().enumerate() {
                 match current {
                     Some(c) if n < c => {
-                        icon.set_icon_name(Some("emblem-ok-symbolic"));
+                        icon.set_icon_name(Some("object-select-symbolic"));
                         icon.remove_css_class("dim-label");
                         percent.set_text("");
                     }
@@ -1024,9 +1063,14 @@ fn installing(i: &RInst, plan: Value) {
             detail2.set_text(&s.detail);
         })
         .await;
+        i.ctx.set_busy(false);
         if ok {
+            i.ctx.closing.set(ui::Closing::Finished);
             i.ctx.replace(&done_page(&i));
         } else {
+            if touched.get() {
+                i.ctx.closing.set(ui::Closing::Broken);
+            }
             i.ctx.replace(&error_page(&i, &ui::xctl_error(&errors)));
         }
     });
@@ -1036,7 +1080,7 @@ fn done_page(i: &RInst) -> adw::NavigationPage {
     let restart = ui::next_button(&tr("Restart"));
     restart.set_halign(gtk::Align::Center);
     let status = adw::StatusPage::builder()
-        .icon_name("emblem-ok-symbolic")
+        .icon_name("object-select-symbolic")
         .title(tr("XeeonOS is installed"))
         .description(tr(
             "Remove the installation medium and restart the computer.",
@@ -1090,7 +1134,8 @@ pub fn error_page(i: &RInst, error: &str) -> adw::NavigationPage {
     let weak = Rc::downgrade(i);
     retry.connect_clicked(move |_| {
         let Some(i) = weak.upgrade() else { return };
-        // Start again from the disks as they are now.
+        // Start again from the disks as they are now, with a new log.
+        crate::ui::LOG.with(|l| l.borrow_mut().clear());
         i.loaded.set(false);
         i.ctx.replace(&welcome(&i));
         let i2 = i.clone();

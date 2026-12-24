@@ -18,7 +18,11 @@ there are no graphics.
 Each goes through `/usr/lib/xeeonos/assistant install|setup|recovery`,
 which runs the app alone on the screen in **mutter**, the compositor of
 GNOME, without the rest of GNOME (no panels, no shell): the same pointer,
-scaling and keyboard handling as the desktop. mutter needs a login session
+scaling and keyboard handling as the desktop. The setup fills the screen;
+the installer and Recovery are a window in the middle of the screen, over
+the blurred wallpaper of the login screen. mutter alone draws only a plain
+color behind windows, so the app shows the wallpaper itself, in a
+full-screen window of its own under the main one. mutter needs a login session
 on the console: the root shell of the live system, or the session that
 `xeeonos-setup.service` and `xeeonos-recovery.service` open on tty1
 (`PAMName=login`). It gets a session bus of its own (`dbus-run-session`).
@@ -34,14 +38,18 @@ starts instead when:
   dbus-run-session are missing (an image without the gnome module);
 - the app does not start, or ends with an error; or no window appears
   within 45 seconds (a graphics driver that hangs: mutter is stopped);
-- the person chooses "Use the Text Version" in its power menu (exit code 3);
+- the person chooses "Use the Text Version" in its accessibility menu
+  (exit code 3);
 - automated tests run a command (`systemd.run=`), or the setup is
   unattended (credential `xeeonos.setup`).
 
-Its messages go to `/run/xeeonos-assistant/log`. Closing the installer
-leaves the root shell of the live system. The setup
-cannot be closed. Recovery comes back when it is closed, like the text
-menu.
+Its messages go to `/run/xeeonos-assistant/log`. The setup cannot be
+closed. The installer and Recovery have one close button, top right: it
+asks "Restart the computer?" (Restart, Power Off, Cancel) and says what
+happens to the disks: nothing changed yet, or an installation left half
+done. While the disk is written (installing, a Recovery action, erasing,
+the disk password) the button is greyed out and the text version cannot be
+chosen.
 
 ## How it talks to xctl
 
@@ -62,11 +70,11 @@ Only through commands, with JSON answers:
 
 `XEEONOS_XCTL` replaces the xctl it runs (development, with a fake one).
 
-## Accessibility and power
+## Accessibility and closing
 
-The header has an accessibility menu (large text, high contrast) and a power
-menu (power off, restart, text version; not in the setup). There is no
-on-screen keyboard for now.
+The header has an accessibility menu (large text, high contrast and, in the
+installer and Recovery, "Use the Text Version") and the close button
+described above. There is no on-screen keyboard for now.
 
 ## Translations
 

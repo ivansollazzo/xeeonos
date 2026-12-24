@@ -1,5 +1,5 @@
 //! What the three assistants share: the window, the pages, the header
-//! (power and accessibility), running xctl, sizes for people.
+//! (close and accessibility), running xctl, sizes for people.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -23,6 +23,10 @@ pub const EXIT_CLOSED: i32 = 1;
 /// "Use the text version": the launcher starts the xctl windows instead.
 pub const EXIT_TEXT: i32 = 3;
 
+/// The blurred wallpaper behind the installer and Recovery windows (the
+/// same as the login screen's; desktop/build.sh, live/mkosi.build.chroot).
+const BACKDROP: &str = "/usr/share/backgrounds/xeeonos/xeeonos-x-dark-blur.png";
+
 /// xctl; XEEONOS_XCTL replaces it in tests (a script with canned answers).
 pub static XCTL: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
     std::env::var("XEEONOS_XCTL").unwrap_or_else(|_| "/usr/bin/xctl".into())
@@ -31,6 +35,8 @@ pub static XCTL: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
 pub struct Ctx {
     pub app: adw::Application,
     pub window: adw::ApplicationWindow,
+    /// The wallpaper under the window (installer, Recovery).
+    backdrop: Option<gtk::Window>,
     pub nav: adw::NavigationView,
     pub toasts: adw::ToastOverlay,
     pub mode: Mode,
@@ -40,6 +46,13 @@ pub struct Ctx {
     /// Press the main button of every page by itself (CI): the real flow.
     pub drive: bool,
     pub exit: Cell<i32>,
+    /// Work that must not be interrupted is running (the disk is being
+    /// written): the close button is greyed out.
+    busy: Cell<bool>,
+    /// What closing says (see `close_text`).
+    pub closing: Cell<Closing>,
+    /// The close buttons of the pages' headers (greyed out while busy).
+    closers: RefCell<Vec<glib::WeakRef<gtk::WindowControls>>>,
     large_text: Cell<bool>,
     contrast: RefCell<Option<gtk::CssProvider>>,
     /// The state of the running assistant (installer, setup), kept here
@@ -49,6 +62,17 @@ pub struct Ctx {
 
 pub type Rcx = Rc<Ctx>;
 
+/// Where the installer is, for the question of the close button.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Closing {
+    /// Nothing written yet: the disks are as they were.
+    Untouched,
+    /// Installed (or a Recovery action done).
+    Finished,
+    /// The installation stopped half way.
+    Broken,
+}
+
 impl Ctx {
     pub fn new(app: &adw::Application, mode: Mode, tour: bool, drive: bool) -> Rcx {
         let nav = adw::NavigationView::new();
@@ -57,25 +81,68 @@ impl Ctx {
         let window = adw::ApplicationWindow::builder()
             .application(app)
             .title(title_of(mode))
-            .default_width(1280)
-            .default_height(800)
             .content(&toasts)
             .build();
-        // Maximized: alone in mutter, the window fills the screen.
-        window.maximize();
+        if mode == Mode::Setup {
+            // Maximized: alone in mutter, the window fills the screen.
+            window.set_default_size(1280, 800);
+            window.maximize();
+        } else {
+            // A window over the wallpaper, like an app.
+            window.set_default_size(860, 680);
+            window.set_size_request(640, 560);
+        }
+        let backdrop = (mode != Mode::Setup).then(|| backdrop(app)).flatten();
+        // Over the wallpaper, centred on it (a modal window of it, for
+        // mutter) and always in front.
+        if let Some(b) = &backdrop {
+            window.set_transient_for(Some(b));
+            window.set_modal(true);
+        }
         Rc::new(Ctx {
             app: app.clone(),
             window,
+            backdrop,
             nav,
             toasts,
             mode,
             tour,
             drive,
             exit: Cell::new(EXIT_CLOSED),
+            busy: Cell::new(false),
+            closing: Cell::new(Closing::Untouched),
+            closers: RefCell::new(Vec::new()),
             large_text: Cell::new(false),
             contrast: RefCell::new(None),
             state: RefCell::new(None),
         })
+    }
+
+    /// Show the window: on the wallpaper once it fills the screen (mutter
+    /// centres the window on it then).
+    pub fn present(&self) {
+        let Some(b) = &self.backdrop else {
+            self.window.present();
+            return;
+        };
+        let window = self.window.clone();
+        let shown = Rc::new(Cell::new(false));
+        let show = move |b: &gtk::Window| {
+            if b.is_fullscreen() && !shown.replace(true) {
+                window.present();
+            }
+        };
+        b.connect_fullscreened_notify(show.clone());
+        b.fullscreen();
+        b.present();
+        show(b);
+        // A compositor that does not do full screen: the window anyway.
+        let (b2, window) = (b.clone(), self.window.clone());
+        glib::timeout_add_local_once(Duration::from_secs(2), move || {
+            if !b2.is_fullscreen() {
+                window.present();
+            }
+        });
     }
 
     /// Keep the assistant's state alive (see `state`).
@@ -120,11 +187,36 @@ impl Ctx {
         self.tour || self.drive
     }
 
+    /// Work that must not be interrupted starts (`true`) or ends: the close
+    /// button is greyed out meanwhile.
+    pub fn set_busy(&self, busy: bool) {
+        self.busy.set(busy);
+        // Nor the text version: it would stop the work.
+        if let Some(a) = self.app.lookup_action("text")
+            && let Ok(a) = a.downcast::<gio::SimpleAction>()
+        {
+            a.set_enabled(!busy);
+        }
+        self.closers.borrow_mut().retain(|w| match w.upgrade() {
+            Some(c) => {
+                c.set_sensitive(!busy);
+                true
+            }
+            None => false,
+        });
+    }
+
+    pub fn is_busy(&self) -> bool {
+        self.busy.get()
+    }
+
     /// The header of every page: its title, the step, and on the right
-    /// accessibility and (installer, Recovery) the power menu.
+    /// accessibility and (installer, Recovery) the close button.
     pub fn header(self: &Rc<Self>, step: Option<(u32, u32)>) -> adw::HeaderBar {
         let header = adw::HeaderBar::new();
-        // Alone on the screen: nothing to minimize or close.
+        // Nothing to minimize or maximize; the setup cannot be closed. The
+        // close button is our own copy of the standard one, so that it can
+        // be greyed out while the disk is written.
         header.set_show_start_title_buttons(false);
         header.set_show_end_title_buttons(false);
         let subtitle = step
@@ -138,23 +230,17 @@ impl Ctx {
             &title_of(self.mode),
             &subtitle,
         )));
-        header.pack_end(&self.accessibility_button());
         if self.mode != Mode::Setup {
-            header.pack_end(&self.power_button());
+            let close = gtk::WindowControls::builder()
+                .side(gtk::PackType::End)
+                .decoration_layout(":close")
+                .sensitive(!self.busy.get())
+                .build();
+            self.closers.borrow_mut().push(close.downgrade());
+            header.pack_end(&close);
         }
+        header.pack_end(&self.accessibility_button());
         header
-    }
-
-    fn power_button(self: &Rc<Self>) -> gtk::MenuButton {
-        let menu = gio::Menu::new();
-        menu.append(Some(&tr("Restart")), Some("app.reboot"));
-        menu.append(Some(&tr("Power Off")), Some("app.poweroff"));
-        menu.append(Some(&tr("Use the Text Version")), Some("app.text"));
-        gtk::MenuButton::builder()
-            .icon_name("system-shutdown-symbolic")
-            .menu_model(&menu)
-            .tooltip_text(tr("Power"))
-            .build()
     }
 
     fn accessibility_button(self: &Rc<Self>) -> gtk::MenuButton {
@@ -183,12 +269,24 @@ impl Ctx {
         });
         group.add(&large);
         group.add(&contrast);
-        group.set_margin_top(6);
-        group.set_margin_bottom(6);
-        group.set_margin_start(6);
-        group.set_margin_end(6);
-        group.set_width_request(300);
-        let popover = gtk::Popover::builder().child(&group).build();
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
+        content.append(&group);
+        if self.mode != Mode::Setup {
+            // For a screen reader user or a screen GTK draws badly: the
+            // same questions in text windows (xctl).
+            let text = gtk::Button::builder()
+                .label(tr("Use the Text Version"))
+                .action_name("app.text")
+                .css_classes(["pill"])
+                .build();
+            content.append(&text);
+        }
+        content.set_margin_top(6);
+        content.set_margin_bottom(6);
+        content.set_margin_start(6);
+        content.set_margin_end(6);
+        content.set_width_request(300);
+        let popover = gtk::Popover::builder().child(&content).build();
         gtk::MenuButton::builder()
             .icon_name("preferences-desktop-accessibility-symbolic")
             .popover(&popover)
@@ -225,6 +323,27 @@ impl Ctx {
     }
 }
 
+/// A full-screen window with the wallpaper, under the installer and
+/// Recovery windows: mutter alone draws only a plain color. None if the
+/// picture is missing (then the plain color stays).
+fn backdrop(app: &adw::Application) -> Option<gtk::Window> {
+    if !std::path::Path::new(BACKDROP).exists() {
+        return None;
+    }
+    let picture = gtk::Picture::for_filename(BACKDROP);
+    picture.set_content_fit(gtk::ContentFit::Cover);
+    picture.set_can_shrink(true);
+    let window = gtk::Window::builder()
+        .application(app)
+        .decorated(false)
+        .child(&picture)
+        .css_classes(["xeeonos-backdrop"])
+        .build();
+    // Not a window of its own for people: it cannot be closed (Alt+F4).
+    window.connect_close_request(|_| glib::Propagation::Stop);
+    Some(window)
+}
+
 /// Stronger colors and borders: black on white, outlines everywhere.
 const HIGH_CONTRAST: &str = "
 window, .background { background-color: #ffffff; color: #000000; }
@@ -236,6 +355,7 @@ button.destructive-action { background-color: #8c0000; color: #ffffff; }
 
 /// Our own styles: the partition bar and the big recovery key.
 pub const CSS: &str = "
+.xeeonos-backdrop { background: black; }
 .part-bar { border-radius: 8px; }
 .part { border-radius: 6px; padding: 6px 8px; color: white; min-height: 40px; }
 .part label { color: white; }
@@ -553,6 +673,38 @@ pub async fn confirm(ctx: &Rcx, heading: &str, body: &str, yes: &str, destructiv
     dialog.set_default_response(Some("cancel"));
     dialog.set_close_response("cancel");
     dialog.choose_future(Some(&ctx.window)).await == "yes"
+}
+
+/// The close button: restart (or power off) the computer, after a question
+/// that says honestly what happens to the disks. Nothing while busy.
+pub fn close(ctx: &Rcx) {
+    if ctx.is_busy() {
+        return;
+    }
+    let ctx = ctx.clone();
+    glib::spawn_future_local(async move {
+        let body = match (ctx.mode, ctx.closing.get()) {
+            (Mode::Install, Closing::Untouched) => {
+                tr("XeeonOS is not installed: nothing changes on the disks.")
+            }
+            (_, Closing::Broken) => tr(
+                "The installation is not finished: XeeonOS will not start from this disk until you install it again.",
+            ),
+            (Mode::Recovery, Closing::Untouched) => tr("The computer starts XeeonOS again."),
+            _ => String::new(),
+        };
+        let dialog = adw::AlertDialog::new(Some(&tr("Restart the computer?")), Some(&body));
+        dialog.add_response("cancel", &tr("Cancel"));
+        dialog.add_response("poweroff", &tr("Power Off"));
+        dialog.add_response("reboot", &tr("Restart"));
+        dialog.set_response_appearance("reboot", adw::ResponseAppearance::Suggested);
+        dialog.set_default_response(Some("reboot"));
+        dialog.set_close_response("cancel");
+        let answer = dialog.choose_future(Some(&ctx.window)).await;
+        if answer != "cancel" && !ctx.tour && !ctx.is_busy() {
+            power(&answer);
+        }
+    });
 }
 
 /// A message in a dialog.

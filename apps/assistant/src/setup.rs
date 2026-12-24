@@ -767,7 +767,7 @@ fn done_page(s: &RSetup) -> adw::NavigationPage {
     button.set_halign(gtk::Align::Center);
     button.add_css_class("pill");
     let status = adw::StatusPage::builder()
-        .icon_name("emblem-ok-symbolic")
+        .icon_name("object-select-symbolic")
         .title(tr("All Done"))
         .description(if s.apps.get() {
             tr("XeeonOS is set up. The default applications are downloaded in the background.")

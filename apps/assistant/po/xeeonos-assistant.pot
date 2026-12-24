@@ -314,15 +314,6 @@ msgstr ""
 msgid "Plug in a USB stick (FAT, exFAT or NTFS) and try again."
 msgstr ""
 
-msgid "Restart the computer?"
-msgstr ""
-
-msgid "Power off the computer?"
-msgstr ""
-
-msgid "Power Off"
-msgstr ""
-
 msgid "Looking..."
 msgstr ""
 
@@ -690,6 +681,9 @@ msgstr ""
 msgid "Erase and Restart"
 msgstr ""
 
+msgid "Erasing and restarting..."
+msgstr ""
+
 msgid "Setting up XeeonOS..."
 msgstr ""
 
@@ -795,12 +789,6 @@ msgstr ""
 msgid "Step {i} of {n}"
 msgstr ""
 
-msgid "Use the Text Version"
-msgstr ""
-
-msgid "Power"
-msgstr ""
-
 msgid "Accessibility"
 msgstr ""
 
@@ -808,6 +796,9 @@ msgid "Large Text"
 msgstr ""
 
 msgid "High Contrast"
+msgstr ""
+
+msgid "Use the Text Version"
 msgstr ""
 
 msgid "Setup"
@@ -821,5 +812,20 @@ msgstr ""
 
 #. Translators: the decimal separator, "." in English.
 msgid "decimal-separator"
+msgstr ""
+
+msgid "XeeonOS is not installed: nothing changes on the disks."
+msgstr ""
+
+msgid "The installation is not finished: XeeonOS will not start from this disk until you install it again."
+msgstr ""
+
+msgid "The computer starts XeeonOS again."
+msgstr ""
+
+msgid "Restart the computer?"
+msgstr ""
+
+msgid "Power Off"
 msgstr ""
 

@@ -17,7 +17,7 @@
                                    also printed (PNG64) to look at
   check-screen.py <file> gdm-logo  the login screen: a logo 20-44 pixels high
                                    in the bottom fifth (GDM, scale 1)
-  check-screen.py <file> window    a light window over most of the screen
+  check-screen.py <file> window    a light window in the middle of the screen
                                    (XeeonOS Assistant), not a text console;
                                    also saved as <file>.png to look at
   check-screen.py <file> show      no check: saved as <file>.png and printed
@@ -182,10 +182,12 @@ def write_png(path, width, height, pixels):
 
 def window(path, width, height, pixels):
     write_png(path + ".png", width, height, pixels)
+    # The middle half of the screen: the installer and Recovery are a
+    # window over a dark wallpaper, the setup fills the screen.
     light = total = 0
-    for y in range(0, height, 4):
+    for y in range(height // 4, height * 3 // 4, 4):
         row = y * width * 3
-        for x in range(0, width, 4):
+        for x in range(width // 4, width * 3 // 4, 4):
             r, g, b = pixels[row + 3 * x : row + 3 * x + 3]
             total += 1
             if r + g + b > 600:

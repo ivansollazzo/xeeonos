@@ -14,6 +14,12 @@ use crate::ui::{self, Rcx, XCTL};
 
 const STATUS: &str = "/run/xeeonos-assistant/recovery-status";
 
+// The administrator who unlocked Recovery: not asked again when the main
+// page comes back (after an action, a change of the disk password).
+thread_local! {
+    static UNLOCKED: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
 pub fn start(ctx: &Rcx) {
     let _ = std::fs::create_dir_all("/run/xeeonos-assistant");
     ctx.replace(&ui::busy_page(ctx, "loading", &tr("Starting...")));
@@ -30,7 +36,10 @@ pub fn start(ctx: &Rcx) {
             .collect();
         // Like on a Mac: an administrator's password first. Nobody to ask
         // (before the first-boot setup): Recovery is open.
-        if accounts.is_empty() {
+        let unlocked = UNLOCKED.with(|u| u.borrow().clone());
+        if let Some(user) = unlocked.filter(|u| accounts.contains(u)) {
+            ctx.replace(&main_page(&ctx, &info, Some(user)).await);
+        } else if accounts.is_empty() {
             ctx.replace(&main_page(&ctx, &info, None).await);
             if ctx.tour {
                 tour(&ctx, &info);
@@ -103,6 +112,7 @@ fn unlock_page(ctx: &Rcx, info: Value, accounts: Vec<String>) -> adw::Navigation
                 let (ok, _, _) =
                     ui::run_stdin(&[XCTL.as_str(), "recovery", "--unlock", &user], &typed).await;
                 if ok {
+                    UNLOCKED.with(|u| *u.borrow_mut() = Some(user.clone()));
                     ctx.replace(&main_page(&ctx, &info, Some(user)).await);
                 } else {
                     wrong.set_visible(true);
@@ -281,6 +291,7 @@ fn work_page(
     let ctx = ctx.clone();
     let heading = heading.to_string();
     let tag = tag.to_string();
+    ctx.set_busy(true);
     glib::spawn_future_local(async move {
         let (b, d) = (bar.clone(), detail.clone());
         let pulse = glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
@@ -300,9 +311,13 @@ fn work_page(
         })
         .await;
         pulse.remove();
+        ctx.set_busy(false);
+        if ok {
+            ctx.closing.set(ui::Closing::Finished);
+        }
         let status = adw::StatusPage::builder()
             .icon_name(if ok {
-                "emblem-ok-symbolic"
+                "object-select-symbolic"
             } else {
                 "dialog-error-symbolic"
             })
@@ -563,7 +578,11 @@ fn encryption_page(ctx: &Rcx, enc: &Value) -> adw::NavigationPage {
             };
             let mut all = vec![XCTL.as_str()];
             all.extend_from_slice(args);
+            row.set_sensitive(false);
+            c.set_busy(true);
             let (ok, out, errors) = ui::run_stdin(&all, &pw).await;
+            row.set_sensitive(true);
+            c.set_busy(false);
             if !ok {
                 row.set_active(on);
                 ui::message(&c, &tr("It did not work"), &ui::xctl_error(&errors));
@@ -581,11 +600,15 @@ fn encryption_page(ctx: &Rcx, enc: &Value) -> adw::NavigationPage {
         });
     });
     let c = ctx.clone();
+    // The state now (it changes while the page is open).
+    let tpm_now = Rc::new(std::cell::Cell::new(tpm_on));
     tpm.connect_active_notify(move |row| {
         let want = row.is_active();
+        let tpm_on = tpm_now.get();
         if want == tpm_on {
             return;
         }
+        let tpm_now = tpm_now.clone();
         let c = c.clone();
         let row = row.clone();
         glib::spawn_future_local(async move {
@@ -601,6 +624,8 @@ fn encryption_page(ctx: &Rcx, enc: &Value) -> adw::NavigationPage {
                     row.set_active(tpm_on);
                     return;
                 };
+                row.set_sensitive(false);
+                c.set_busy(true);
                 let (ok, _, e) = ui::run_stdin(
                     &[XCTL.as_str(), "encryption", "tpm", "on", "--password-stdin"],
                     &pw,
@@ -608,13 +633,18 @@ fn encryption_page(ctx: &Rcx, enc: &Value) -> adw::NavigationPage {
                 .await;
                 (ok, e)
             } else {
+                row.set_sensitive(false);
+                c.set_busy(true);
                 let (ok, _, e) = ui::run(&[XCTL.as_str(), "encryption", "tpm", "off"]).await;
                 (ok, e)
             };
+            row.set_sensitive(true);
+            c.set_busy(false);
             if !ok {
                 row.set_active(tpm_on);
                 ui::message(&c, &tr("It did not work"), &ui::xctl_error(&errors));
             } else {
+                tpm_now.set(want);
                 c.toast(&tr("Done"));
             }
         });
@@ -773,10 +803,20 @@ fn erase_page(ctx: &Rcx) -> adw::NavigationPage {
         if c.tour {
             return;
         }
+        // Erasing ends with a restart: until then, a page that says so
+        // (and no second press).
         let c = c.clone();
+        c.push(&ui::busy_page(
+            &c,
+            "erasing",
+            &tr("Erasing and restarting..."),
+        ));
+        c.set_busy(true);
         glib::spawn_future_local(async move {
             let (ok, _, errors) = ui::run(&[XCTL.as_str(), "recovery", "erase", "--yes"]).await;
             if !ok {
+                c.set_busy(false);
+                c.nav.pop();
                 ui::message(&c, &tr("It did not work"), &ui::xctl_error(&errors));
             }
         });

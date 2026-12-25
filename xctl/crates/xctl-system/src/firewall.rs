@@ -26,12 +26,13 @@ const OPENINGS_DIR: &str = "/usr/lib/xeeonos/firewall.d";
 
 /// What one extension opens (a file of OPENINGS_DIR):
 ///
-///     Ports="5353/udp"       connections coming in to these ports
-///     FromPorts="3702/udp"   packets coming in from these ports: the
-///                            answers to a question sent to a multicast
-///                            address, which connection tracking does not
-///                            pair with the question
-///     Local=yes              only from the local network
+/// ```text
+/// Ports="5353/udp"       connections coming in to these ports
+/// FromPorts="3702/udp"   packets coming in from these ports: the answers
+///                        to a question sent to a multicast address, which
+///                        connection tracking does not pair with it
+/// Local=yes              only from the local network
+/// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct Opening {
     pub name: String,

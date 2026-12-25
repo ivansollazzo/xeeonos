@@ -1,11 +1,79 @@
 
 /* XeeonOS login screen (desktop/build.sh adds this to GNOME Shell's
  * theme; docs/desktop.md): a deep blue sky in the colours of the "Colline"
- * wallpaper, with a soft glow behind the user list (wallpaper/login.py). The accent (slate) comes from the
+ * wallpaper, with a soft glow behind the user list (wallpaper/login.py),
+ * and see-through controls (below). The accent (slate) comes from the
  * GSettings defaults; the logo at the bottom from org.gnome.login-screen. */
 #lockDialogGroup {
   background-color: #010a1f;
   background-image: url("file:///usr/share/backgrounds/xeeonos/xeeonos-login.png");
   background-size: cover;
   background-position: center;
+}
+
+/* The user list, "Non elencato?", the password field and the round
+ * buttons: a white veil of 10% with a 1 px light edge instead of GNOME's
+ * grey (the same 10% as GNOME's own lock screen), so the blue shows
+ * through. The background is a smooth gradient, so no blur is needed.
+ * The selectors repeat GNOME's own, so these rules (added after its
+ * theme) win; focus rings in GNOME's theme are !important. */
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item,
+.login-dialog-not-listed-button,
+.login-dialog .login-dialog-prompt-entry,
+.login-dialog-button.a11y-button,
+.login-dialog-button.cancel-button,
+.login-dialog-button.switch-user-button,
+.login-dialog-button.login-dialog-auth-menu-button,
+.login-dialog-button.login-dialog-session-list-button {
+  background-color: rgba(255, 255, 255, 0.10);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20);
+}
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:hover,
+.login-dialog-not-listed-button:hover,
+.login-dialog .login-dialog-prompt-entry:hover,
+.login-dialog-button.a11y-button:hover,
+.login-dialog-button.cancel-button:hover,
+.login-dialog-button.switch-user-button:hover,
+.login-dialog-button.login-dialog-auth-menu-button:hover,
+.login-dialog-button.login-dialog-session-list-button:hover {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:active,
+.login-dialog-not-listed-button:active,
+.login-dialog-button.a11y-button:active,
+.login-dialog-button.cancel-button:active,
+.login-dialog-button.switch-user-button:active,
+.login-dialog-button.login-dialog-auth-menu-button:active,
+.login-dialog-button.login-dialog-session-list-button:active,
+.login-dialog-button.a11y-button:checked,
+.login-dialog-button.login-dialog-session-list-button:checked {
+  background-color: rgba(255, 255, 255, 0.20);
+}
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:focus,
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:selected,
+.login-dialog-not-listed-button:focus,
+.login-dialog .login-dialog-prompt-entry:focus,
+.login-dialog-button.a11y-button:focus,
+.login-dialog-button.cancel-button:focus,
+.login-dialog-button.switch-user-button:focus,
+.login-dialog-button.login-dialog-auth-menu-button:focus,
+.login-dialog-button.login-dialog-session-list-button:focus {
+  background-color: rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45) !important;
+}
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:focus:hover,
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:selected:hover,
+.login-dialog-not-listed-button:focus:hover,
+.login-dialog .login-dialog-prompt-entry:focus:hover {
+  background-color: rgba(255, 255, 255, 0.17);
+}
+.login-dialog .login-dialog-prompt-entry StLabel.hint-text {
+  color: rgba(255, 255, 255, 0.6);
+}
+/* The round avatar without a picture, in the list and over the password. */
+.login-dialog .user-icon,
+.login-dialog-user-list-view .user-icon {
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
 }

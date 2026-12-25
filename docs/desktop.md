@@ -282,7 +282,9 @@ the defaults are in `zz-xeeonos.gschema.override`.
   `desktop/build.sh` adds `desktop/gdm/xeeonos-gdm.css` (a deep blue sky in
   the colours of "Colline" with a soft glow behind the user list,
   `desktop/wallpaper/login.py`, also behind the installer and Recovery
-  windows) to the shell theme
+  windows; the user list, "Non elencato?", the password field and the
+  round buttons are a 10% white veil with a light edge, so the blue shows
+  through) to the shell theme
   (`/usr/share/gnome-shell/gnome-shell-theme.gresource`, rebuilt from the
   installed one). The greeter is always dark with the slate accent
   (`/usr/share/gdm/dconf/50-xeeonos`, compiled by `mkosi.postinst`), like

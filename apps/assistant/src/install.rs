@@ -165,7 +165,7 @@ fn welcome(i: &RInst) -> adw::NavigationPage {
     button.add_css_class("pill");
     body.append(&button);
 
-    let version = i.disks.borrow()["version"].as_str().map(String::from);
+    let version = i.disks.borrow()["version"].as_str().map(ui::version_name);
     let subtitle = match version {
         Some(v) => tr("This program installs XeeonOS {version} on the computer. Choose the language and press Install.")
             .replace("{version}", &v),
@@ -862,7 +862,7 @@ fn summary_page(i: &RInst, v: &Value) -> adw::NavigationPage {
         facts.add(&row);
     };
     if let Some(v) = disks["version"].as_str() {
-        fact("XeeonOS", v);
+        fact("XeeonOS", &ui::version_name(v));
     }
     let model = disk["model"].as_str().unwrap_or("");
     fact(

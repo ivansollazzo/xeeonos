@@ -6,7 +6,8 @@
  *   browser connectors (extension flatpak, docs/flatpak.md);
  * - Power: the Hibernation group;
  * - Multitasking: the workspace indicator switch (XeeonOS Shell);
- * - About: channel, build code, sealed system, Arch snapshot, packages;
+ * - About: channel, sealed system, Arch snapshot, packages (GNOME's own
+ *   row "OS Build" shows the build number: patch 0004);
  * - Secure Shell: `xctl ssh-server on|off`.
  *
  * Copyright 2026 The XeeonOS authors
@@ -529,7 +530,7 @@ packages_show (GtkWidget *button)
 }
 
 typedef struct {
-    GtkWidget *channel, *build, *sealed, *snapshot, *packages;
+    GtkWidget *channel, *sealed, *snapshot, *packages;
 } AboutRows;
 
 static void
@@ -552,7 +553,6 @@ about_state (JsonObject *state, gpointer data)
     AboutRows *rows = g_object_get_data (G_OBJECT (page), "xe-about");
     const char *channel = xe_str (state, "channel");
     const char *snapshot = xe_str (state, "snapshot");
-    const char *build = xe_str (state, "build_code");
     gint64 packages = xe_int (state, "packages", 0);
     g_autofree char *count = g_strdup_printf ("%" G_GINT64_FORMAT, packages);
 
@@ -562,7 +562,6 @@ about_state (JsonObject *state, gpointer data)
                                      : g_strcmp0 (channel, "testing") == 0 ? XE_("Testing")
                                      : channel != NULL                     ? channel
                                                                            : XE_("None (a development build)"));
-        adw_action_row_set_subtitle (ADW_ACTION_ROW (rows->build), build ? build : "—");
         adw_action_row_set_subtitle (ADW_ACTION_ROW (rows->snapshot), snapshot ? snapshot : "—");
         adw_action_row_set_subtitle (ADW_ACTION_ROW (rows->packages), count);
     }
@@ -623,12 +622,6 @@ xeeonos_about_page_extend (AdwNavigationPage *page)
     rows->channel = xe_row (XE_("Update Channel"), "…", NULL);
     gtk_widget_add_css_class (rows->channel, "property");
     adw_preferences_group_add (group, rows->channel);
-
-    /* The build number, like macOS's (2T15: cycle 2, testing, build 15): it
-     * decides which build is newer when changing channel. */
-    rows->build = xe_row (XE_("Build Number"), "…", NULL);
-    gtk_widget_add_css_class (rows->build, "property");
-    adw_preferences_group_add (group, rows->build);
 
     rows->sealed = xe_row (XE_("System"), "…", NULL);
     gtk_widget_add_css_class (rows->sealed, "property");
@@ -754,6 +747,39 @@ xeeonos_multitasking_panel_extend (CcPanel *panel)
                                  XE_("Briefly shows which workspace you are on, above the dock"));
     settings = g_settings_new (DESKTOP_SCHEMA);
     g_settings_bind (settings, "workspace-popup", row, "active", G_SETTINGS_BIND_DEFAULT);
+    g_object_set_data_full (G_OBJECT (row), "xe-settings", settings, g_object_unref);
+    adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
+}
+
+/* ---- Sound ---- */
+
+/* Sounds: the switch for the greeting that XeeonOS Shell plays after the
+ * login; off by default. `alert` is GNOME's Alert Sound row, last in the
+ * group. */
+void
+xeeonos_sound_panel_extend (GtkWidget *alert)
+{
+    g_autoptr(GSettingsSchema) schema = NULL;
+    GtkWidget *group, *row;
+    GSettings *settings;
+
+    xe_init ();
+    schema = g_settings_schema_source_lookup (g_settings_schema_source_get_default (), DESKTOP_SCHEMA, TRUE);
+    if (schema == NULL || !g_settings_schema_has_key (schema, "login-sound")) {
+        g_warning ("XeeonOS: key %s login-sound missing, no login sound row", DESKTOP_SCHEMA);
+        return;
+    }
+    group = gtk_widget_get_ancestor (alert, ADW_TYPE_PREFERENCES_GROUP);
+    if (group == NULL) {
+        g_warning ("XeeonOS: no Sounds group in the Sound panel");
+        return;
+    }
+    row = adw_switch_row_new ();
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), XE_("Lo_gin Sound"));
+    adw_preferences_row_set_use_underline (ADW_PREFERENCES_ROW (row), TRUE);
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (row), XE_("Plays a short greeting after you log in"));
+    settings = g_settings_new (DESKTOP_SCHEMA);
+    g_settings_bind (settings, "login-sound", row, "active", G_SETTINGS_BIND_DEFAULT);
     g_object_set_data_full (G_OBJECT (row), "xe-settings", settings, g_object_unref);
     adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
 }

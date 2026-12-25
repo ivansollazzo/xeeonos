@@ -5,7 +5,7 @@
 //! A freshly installed version gets a counter in its name:
 //!
 //! ```text
-//! xeeonos_26.12-testing.43+3-0.efi       3 attempts left, 0 done
+//! xeeonos_26.12-1T43+3-0.efi       3 attempts left, 0 done
 //! ```
 //!
 //! At every boot of that version, systemd-boot moves one attempt from "left"
@@ -162,7 +162,7 @@ pub fn bad_versions() -> Vec<String> {
 /// correctly here (no counter: not bad, not still waiting for its first
 /// start). Not by version number: after a change of channel (xctl channel)
 /// the version left can have a higher number than the running one
-/// (26.12.7 -> 26.12-testing.481).
+/// (26.12.7 -> 26.12-1T481).
 pub fn previous<'a>(entries: &'a [Entry], current: &str) -> Option<&'a Entry> {
     entries
         .iter()
@@ -182,9 +182,14 @@ const PREFERRED_VAR: &str =
 /// number, and after a change of channel the new version can have a lower
 /// number than the running one.
 pub fn prefer(version: &str) -> Result<()> {
+    // systemd-boot keeps its entry ids in lower case (26.12.8-0S1 ->
+    // xeeonos_26.12.8-0s1.efi): the same here, so the id always matches.
     crate::util::run(
         "bootctl",
-        &["set-preferred", &format!("xeeonos_{version}.efi")],
+        &[
+            "set-preferred",
+            &format!("xeeonos_{version}.efi").to_lowercase(),
+        ],
     )
 }
 
@@ -351,13 +356,13 @@ mod tests {
 
     #[test]
     fn parse() {
-        let e = parse_entry("xeeonos_26.12-testing.42.efi").unwrap();
-        assert_eq!(e.version, "26.12-testing.42");
+        let e = parse_entry("xeeonos_26.12-1T42.efi").unwrap();
+        assert_eq!(e.version, "26.12-1T42");
         assert_eq!(e.tries_left, None);
         assert!(!e.is_bad());
 
-        let e = parse_entry("xeeonos_26.12-testing.43+2-1.efi").unwrap();
-        assert_eq!(e.version, "26.12-testing.43");
+        let e = parse_entry("xeeonos_26.12-1T43+2-1.efi").unwrap();
+        assert_eq!(e.version, "26.12-1T43");
         assert_eq!((e.tries_left, e.tries_done), (Some(2), 1));
 
         let e = parse_entry("xeeonos_1.0.0+0.efi").unwrap();
@@ -391,21 +396,18 @@ mod tests {
         assert_eq!(previous(&list, "1.0.0").unwrap().version, "1.0.2");
         // After a change of channel: the version left has a higher number.
         let list: Vec<Entry> = [
-            "xeeonos_26.12.7.efi",               // left (stable)
-            "xeeonos_26.12-testing.481+2-1.efi", // running, on trial
+            "xeeonos_26.12.7.efi",         // left (stable)
+            "xeeonos_26.12-1T481+2-1.efi", // running, on trial
         ]
         .iter()
         .filter_map(|f| parse_entry(f))
         .collect();
-        assert_eq!(
-            previous(&list, "26.12-testing.481").unwrap().version,
-            "26.12.7"
-        );
+        assert_eq!(previous(&list, "26.12-1T481").unwrap().version, "26.12.7");
         // A version installed but not started yet, or failed: never.
         let list: Vec<Entry> = [
-            "xeeonos_26.12-testing.481+3-0.efi", // waits for the restart
-            "xeeonos_26.12-testing.470+0-3.efi", // failed
-            "xeeonos_26.12.7.efi",               // running
+            "xeeonos_26.12-1T481+3-0.efi", // waits for the restart
+            "xeeonos_26.12-1T470+0-3.efi", // failed
+            "xeeonos_26.12.7.efi",         // running
         ]
         .iter()
         .filter_map(|f| parse_entry(f))

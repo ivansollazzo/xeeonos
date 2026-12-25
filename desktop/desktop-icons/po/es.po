@@ -1378,7 +1378,7 @@ msgstr "Mostrar el escritorio en Archivos"
 
 #: app/shortcuts.js:16
 msgid "Open in Terminal"
-msgstr "Abrir en terminal"
+msgstr "Abrir en la terminal"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:17

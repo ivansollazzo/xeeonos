@@ -1463,7 +1463,7 @@ msgstr "Mostra la Scrivania in File"
 
 #: app/shortcuts.js:16
 msgid "Open in Terminal"
-msgstr "Apri in Terminale"
+msgstr "Apri nel terminale"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:17

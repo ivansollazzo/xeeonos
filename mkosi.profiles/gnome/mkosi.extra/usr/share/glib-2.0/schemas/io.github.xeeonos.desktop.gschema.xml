@@ -2,7 +2,8 @@
 <!-- The XeeonOS desktop (docs/desktop.md): Settings > Appearance > Glass,
      read by XeeonOS Shell (desktop/shell) and, through the file the shell
      writes, by the glass module (desktop/glass); Settings > Multitasking >
-     the workspace indicator, read by XeeonOS Shell and XeeonOS Dock. -->
+     the workspace indicator, read by XeeonOS Shell and XeeonOS Dock;
+     Settings > Sound > Login Sound, read by XeeonOS Shell. -->
 <schemalist>
   <schema id="io.github.xeeonos.desktop" path="/io/github/xeeonos/desktop/">
     <key name="glass" type="b">
@@ -44,6 +45,11 @@
       <default>false</default>
       <summary>Workspace indicator</summary>
       <description>When the workspace changes, briefly show which one is active, above the dock. Off: no indicator (GNOME shows it at the bottom of the screen, over the dock).</description>
+    </key>
+    <key name="login-sound" type="b">
+      <default>false</default>
+      <summary>Login sound</summary>
+      <description>Play a short greeting (desktop-login of the sound theme) once, after logging in.</description>
     </key>
   </schema>
 </schemalist>

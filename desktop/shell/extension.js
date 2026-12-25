@@ -43,6 +43,7 @@ import {PopupMenu} from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as WorkspaceAnimation from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 import * as WorkspaceSwitcherPopup from 'resource:///org/gnome/shell/ui/workspaceSwitcherPopup.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 
 const STATE_DIR = '/var/lib/xeeonos';
 const SYSTEM_UPDATE = 'update-available';
@@ -94,19 +95,19 @@ function words() {
 }
 
 // The name people read, the same rule as xctl's version::display:
-// 27.1-2T3 and 26.12-testing.481 -> "27.1 (testing build)", 27.1.1-1S25 and
-// 26.12.7 -> "27.1.1", 27.1-2D7 -> "27.1 (development build)".
+// 27.1-2T3 -> "27.1 (testing build)", 27.1.1-1S25 -> "27.1.1", 27.1-2D7 ->
+// "27.1 (development build)"; a name without a code stays as it is.
 function displayVersion(version) {
-    const m = /^(\d+\.\d+)(\.\d+)?(?:-(?:(\d+)([A-Z])\d+|(testing)\.\d+(?:\.\d+)*))?$/.exec(version ?? '');
+    const m = /^(\d+\.\d+)(\.\d+)?-\d+([A-Z])\d+$/.exec(version ?? '');
     if (!m)
         return version;
-    const [, month, fix, , letter, oldTesting] = m;
-    if (!fix && (letter === 'T' || oldTesting))
+    const [, month, fix, letter] = m;
+    if (!fix && letter === 'T')
         return `${month} (testing build)`;
-    if (fix && (letter === 'S' || (!letter && !oldTesting)))
+    if (fix && letter === 'S')
         return `${month}${fix}`;
-    if (!fix && letter === 'D')
-        return `${month} (development build)`;
+    if (letter === 'D')
+        return `${month}${fix ?? ''} (development build)`;
     return version;
 }
 
@@ -2744,6 +2745,49 @@ function placeAboveDock(popup) {
     }
 }
 
+// --- The login sound -------------------------------------------------------
+
+// Settings > Sound > Login Sound (io.github.xeeonos.desktop login-sound, off
+// by default): `desktop-login` of the sound theme, once per login. GNOME has
+// no such sound. The screen lock turns this extension off and on again, but
+// the module stays loaded, so this variable lasts as long as the session.
+let greeted = false;
+
+class LoginSound {
+    constructor() {
+        this._timer = 0;
+        if (greeted)
+            return;
+        greeted = true;
+        const settings = new Gio.Settings({schema_id: 'io.github.xeeonos.desktop'});
+        const sound = new Gio.Settings({schema_id: 'org.gnome.desktop.sound'});
+        if (!settings.get_boolean('login-sound') || !sound.get_boolean('event-sounds'))
+            return;
+        // PipeWire starts together with the shell: wait (up to 10 s) for a
+        // real output, or the sound would go nowhere.
+        const mixer = Volume.getMixerControl();
+        let waited = 0;
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+            waited += 250;
+            const sink = mixer.get_default_sink();
+            const ready = sink && sink.name !== 'auto_null';
+            if (!ready && waited < 10000)
+                return GLib.SOURCE_CONTINUE;
+            this._timer = 0;
+            if (ready)
+                global.display.get_sound_player().play_from_theme('desktop-login', 'Login', null);
+            console.log(`XeeonOS Shell: login sound ${ready ? 'played' : 'skipped, no output'} (${waited} ms)`);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    destroy() {
+        if (this._timer)
+            GLib.source_remove(this._timer);
+        this._timer = 0;
+    }
+}
+
 // --- The extension ---------------------------------------------------------
 
 export default class XeeonosShell extends Extension {
@@ -2752,6 +2796,7 @@ export default class XeeonosShell extends Extension {
         this._wallpaper = new SmallWallpaper(cache, () => this._glass?.wallpaperChanged());
         this._glass = new Glass(this._wallpaper);
         this._login = new LoginOverview();
+        this._loginSound = new LoginSound();
         this._gtk3Theme = new Gtk3Theme();
         this._workspaceIndicator = new WorkspaceIndicator();
         this._updates = new UpdateIndicator();
@@ -2761,6 +2806,8 @@ export default class XeeonosShell extends Extension {
     disable() {
         this._updates?.destroy();
         this._login?.destroy();
+        this._loginSound?.destroy();
+        this._loginSound = null;
         this._gtk3Theme?.destroy();
         this._gtk3Theme = null;
         this._workspaceIndicator?.destroy();

@@ -1,6 +1,6 @@
 /*
  * Apps > Default Apps > Terminal (docs/desktop.md, "Default terminal"): the
- * row that patches/0011-default-terminal.patch adds under Photos.
+ * row that patches/0013-default-terminal.patch adds under Photos.
  *
  * The whole desktop opens "a terminal" through xdg-terminal-exec (the
  * proposed Default Terminal Specification): GLib for apps with

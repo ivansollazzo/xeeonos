@@ -27,8 +27,8 @@ pack_iso() {
 }
 
 # How xctl writes <version> for people (docs/updates.md), as a regex for
-# --expect: `26.12-testing.7` reads "26.12 (testing build), build number
-# 1T5,"; pull requests' names (26.12-dev.7) stay as they are.
+# --expect: `27.1-2T3` reads "27.1 (testing build), build number 2T3,",
+# `27.1-2D7` "27.1 (development build), build number 2D7,".
 shown() { # <version>
     local name
     name=$(tools/display-name.sh "$1" | sed 's/[.()]/\\&/g')

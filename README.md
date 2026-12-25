@@ -13,7 +13,7 @@ The channel is the branch name (see [docs/updates.md](docs/updates.md)):
 
 | Branch | Channel | Version example |
 | --- | --- | --- |
-| `testing` (default branch) | What comes next: new features, new Arch snapshots; every merge published | `26.12-testing.7` |
+| `testing` (default branch) | What comes next: new features, new Arch snapshots; every merge published | `26.12-1T7` |
 | `stable` | Fixed versions: a pull request ("Create new stable", or a backport); every merge is published | `26.12.1`, `26.12.2` |
 
 Changes enter a branch only through a pull request with green CI; work branches
@@ -39,14 +39,14 @@ tree, so you can build from any Linux distribution.
 mkosi --force --profile=gnome,audio build    # sealed disk image with the GNOME desktop:
                                              # mkosi.output/xeeonos_<version>.raw
                                              # (without --profile: no desktop, text console only)
-tools/boot-test.sh mkosi.output/xeeonos_26.11-dev.0.raw   # first boot in QEMU + `xctl status --check`
+tools/boot-test.sh mkosi.output/xeeonos_26.11-0D0.raw   # first boot in QEMU + `xctl status --check`
 ```
 
 To produce the live ISO (needs `dosfstools`, `mtools`, `xorriso`):
 
 ```sh
 mkosi --force --profile=live build   # mkosi.output/xeeonos_<version>.efi
-tools/mkiso.sh mkosi.output/xeeonos_26.11-dev.0.efi xeeonos.iso
+tools/mkiso.sh mkosi.output/xeeonos_26.11-0D0.efi xeeonos.iso
 tools/boot-test.sh xeeonos.iso       # optional: boot it in QEMU
 ```
 

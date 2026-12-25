@@ -968,3 +968,9 @@ msgstr "A instalação não terminou: o XeeonOS não vai iniciar deste disco at�
 
 msgid "The computer starts XeeonOS again."
 msgstr "O computador inicia o XeeonOS de novo."
+
+msgid "{version} (testing build)"
+msgstr "{version} (build testing)"
+
+msgid "{version} (development build)"
+msgstr "{version} (build de desenvolvimento)"

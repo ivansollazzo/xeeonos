@@ -75,7 +75,7 @@ the defaults are in `zz-xeeonos.gschema.override`.
   to `~/.local/share/org.gnome.Ptyxis/palettes`, default of new profiles).
 - **Default terminal**: one choice for the whole desktop, in Settings >
   Apps > Default Apps > Terminal (`panels/xeeonos/xe-terminal.c`, patch
-  `0011-default-terminal.patch`; the row lists the installed apps with
+  `0013-default-terminal.patch`; the row lists the installed apps with
   `Categories=TerminalEmulator`). Everything opens "a terminal" through
   `xdg-terminal-exec` (the proposed Default Terminal Specification): GLib
   for apps with `Terminal=true`, "Open in Terminal" in Files and on the
@@ -265,6 +265,16 @@ the defaults are in `zz-xeeonos.gschema.override`.
     the time on Clocks, the weather on Weather.
   - **AppIndicator** (Arch package): icons of background applications in the
     top bar.
+- **Sounds** (`desktop/sounds`): the sound theme Duetto, two round notes
+  that go up for "yes" (notification, device plugged in) and down for "no"
+  (unplugged, low battery). GNOME Shell's own files
+  (`/usr/share/gnome-shell/sounds`) are replaced with the same sounds.
+  Settings > Sound > Alert Sound offers only "Duetto" and
+  "None" (None turns every event sound off, as in GNOME); a user who had
+  chosen one of GNOME's alerts goes back to Duetto at the next login
+  (`xeeonos-desktop-files.service`). Settings >
+  Sound > Login Sound (`io.github.xeeonos.desktop login-sound`, off by
+  default) adds a greeting that XeeonOS Shell plays once after the login.
 - **Login screen**: GDM runs GNOME Shell without extensions, so
   `desktop/build.sh` adds `desktop/gdm/xeeonos-gdm.css` (the blurred dark
   X as background) to the shell theme

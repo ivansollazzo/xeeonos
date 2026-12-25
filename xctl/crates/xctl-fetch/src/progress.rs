@@ -310,10 +310,10 @@ mod tests {
         assert!(l.contains("2.0 MB") && !l.contains('%'), "{l}");
         assert_eq!(clock(3725), "1:02:05");
         assert_eq!(clock(65), "1:05");
-        let long = "xeeonos_26.11-testing.200.usr-x86-64.0123456789abcdef0123456789abcdef.raw.zst";
+        let long = "xeeonos_26.11-1T200.usr-x86-64.0123456789abcdef0123456789abcdef.raw.zst";
         let s = short(long);
         assert_eq!(s.chars().count(), 44);
-        assert!(s.starts_with("xeeonos_26.11-testing.200.usr") && s.ends_with("bcdef.raw.zst"));
+        assert!(s.starts_with("xeeonos_26.11-1T200.usr") && s.ends_with("bcdef.raw.zst"));
     }
 
     #[test]

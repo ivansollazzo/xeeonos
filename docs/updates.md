@@ -27,7 +27,7 @@ whole image, as before, without the chunks.
 Every push to `testing`, and every stable release, publishes its update to the GitHub container
 registry as an OCI artifact, readable without login:
 
-    ghcr.io/xeeonos/core:<version>   e.g. 26.12-testing.7, 26.12.2
+    ghcr.io/xeeonos/core:<version>   e.g. 27.1-2T3, 27.1.1-1S25
     ghcr.io/xeeonos/core:<channel>   testing, stable
 
 Pull requests never publish.
@@ -65,13 +65,22 @@ status` and Settings > About) and by `tools/mkupdate.sh` into the signed
 manifest, so it is known before anything is downloaded. **An update is
 installed only if its build is newer than the running one, whatever the
 channel:** a higher cycle, or the same cycle and a higher count. The letter
-only tells the channel; the version names (27.1.1, 27.1-testing.3) are not
-compared.
+only tells the channel; the version names (27.1.1-1S25, 27.1-2T3) are not
+compared. Names without a code (26.12.7 and older) have no channel and
+are older than any build with one.
 
-- **Cycles.** "Create new stable" freezes a testing commit to become the next
-  stable and marks it as the end of a cycle (`refs/xeeonos/cycles/<n>`):
-  that stable and its later fixes stay in cycle n, testing goes on with n+1
-  at once. Merges, Arch snapshots, backports and the month do not change it.
+- **Cycles.** A cycle ends when a stable made from a testing commit
+  ("Create new stable") is really **published**: the publication marks the
+  frozen testing commit (`refs/xeeonos/cycles/<n>`). That stable and its
+  later fixes stay in cycle n; the next testing build starts n+1. The
+  stable's code is reserved at the freeze; while its pull request is open,
+  testing goes on in cycle n with higher counts, so a testing build never
+  moves to a stable older than itself. A stable that is skipped (its pull request red, closed or never
+  merged) marks nothing: testing stays in its cycle, and the count the
+  stable took is only a gap. A backport stable (nothing new from testing,
+  like 26.12.8) never ends a cycle: it stays in the cycle of the stable
+  before it (0 for the stables before the codes). Merges, Arch snapshots and
+  the month do not change it. `tools/test-build-code.sh` checks these cases.
 - **Counts.** One per cycle, shared by testing and stable, starting at 1. A
   published build reserves its count when its build starts (job "Reserve the
   build code": it creates `refs/xeeonos/builds/<cycle>/<count>`, and creating
@@ -94,19 +103,22 @@ on the first line and its build code on the second.
 | Build | Code |
 |---|---|
 | last testing of cycle 1 | 1T24 |
-| stable 27.1.1, made from it | 1S25 |
-| first testing after the freeze | 2T1 |
-| stable 27.1.2, only a fix | 1S26 |
+| stable 27.1.1, frozen from it (pull request open) | 1S25 |
+| testing while that pull request is open | 1T26 |
+| stable 27.1.1 published: first testing after it | 2T1 |
+| (stable skipped instead: next testing) | (1T27) |
+| stable 27.1.2, only a fix | 1S28 |
 
 So after `sudo xctl channel set <channel>`, in both directions, XeeonOS moves
 to the other channel as soon as it has a build newer than the running one,
 and until then stays where it is and says so: from 1S25 to testing, 2T1 is
-installed; from 2T1 to stable, 1S26 is not (a fix of the previous cycle),
+installed; from 2T1 to stable, 1S28 is not (a fix of the previous cycle),
 the next stable of cycle 2 is.
 
 Builds made before the codes (26.12.7 and earlier) have none and count as
 older than any build with one; between two builds without one, the versions
-are compared, as before. The first stable with a code is 27.1.1.
+are compared, as before. The first stable with a code is the backport
+26.12.8 (`26.12.8-0S1`, cycle 0); 27.1.1 ends cycle 1.
 
 systemd-boot (and systemd-sysupdate) sort versions by name, so a new build
 whose name sorts lower than the running one would not start by itself:
@@ -173,8 +185,8 @@ in January):
 
 | Branch / channel | What | Versions |
 |---|---|---|
-| `testing` | What comes next: new features, new Arch snapshots; every merge is published | `26.12-testing.7` |
-| `stable` | Fixed versions; changes only through a pull request | `26.12.1`, `26.12.2`, `27.1.1` |
+| `testing` | What comes next: new features, new Arch snapshots; every merge is published | `27.1-2T3` |
+| `stable` | Fixed versions; changes only through a pull request | `26.12.8-0S1`, `27.1.1-1S25` (before the build codes: `26.12.7`) |
 
 **Everything enters stable through a pull request, and every merge is
 published.** There are two ways in:
@@ -195,7 +207,7 @@ published.** There are two ways in:
   moves the whole Arch snapshot (never single packages).
 
 A pull request to stable is built as the version it would become
-(`26.12.3-rc.<run>`, `tools/next-stable.sh`) and runs **every** test (none is skipped as
+(`26.12.9-1D4`: the next number from `tools/next-stable.sh` and a development code) and runs **every** test (none is skipped as
 "not touched"), plus one more:
 
 - **Test stable-update** (`tools/ci/stable-update.sh`): a disk made from the
@@ -238,7 +250,7 @@ with `SHA256SUMS` signed by the update signing key (`SHA256SUMS.gpg`):
 
 | Channel | Release | Kept |
 |---|---|---|
-| `testing` | pre-release `v26.12-testing.7`, never "Latest" | only the newest (older testing pre-releases and their tags are deleted) |
+| `testing` | pre-release `v27.1-2T3`, never "Latest" | only the newest (older testing pre-releases and their tags are deleted) |
 | `stable` | release `v26.12.2`, marked "Latest" | all |
 
 **Every release has a changelog**, against the previous version of the

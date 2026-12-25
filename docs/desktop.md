@@ -277,7 +277,7 @@ the defaults are in `zz-xeeonos.gschema.override`.
   chosen one of GNOME's alerts goes back to Duetto at the next login
   (`xeeonos-desktop-files.service`). Settings >
   Sound > Login Sound (`io.github.xeeonos.desktop login-sound`, off by
-  default) adds a greeting that XeeonOS Shell plays once after the login.
+  default) adds a short sound that XeeonOS Shell plays once after the login.
 - **Login screen**: GDM runs GNOME Shell without extensions, so
   `desktop/build.sh` adds `desktop/gdm/xeeonos-gdm.css` (a deep blue sky in
   the colours of "Colline" with a soft glow behind the user list,

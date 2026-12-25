@@ -168,7 +168,30 @@ Commands:
                          seconds at most).
   help                   Show this help.";
 
+/// A reader that stops early (`xctl status | head -3`) closes the pipe, and
+/// printing then panics with "failed printing to stdout: Broken pipe".
+/// Leave quietly instead, with the status of a program stopped by SIGPIPE
+/// (141), as other command-line tools do. Only xctl's own output: SIGPIPE
+/// itself stays ignored, so a program that xctl feeds and that stops early
+/// is still an error that xctl handles (an update is never cut short).
+fn quiet_broken_pipe() {
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let payload = info.payload();
+        let message = payload
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| payload.downcast_ref::<&str>().copied())
+            .unwrap_or("");
+        if message.starts_with("failed printing to std") && message.ends_with("(os error 32)") {
+            std::process::exit(141);
+        }
+        default_hook(info);
+    }));
+}
+
 fn main() {
+    quiet_broken_pipe();
     // All arguments except the program name.
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (command, rest) = match args.split_first() {

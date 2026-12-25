@@ -175,9 +175,15 @@ geom() {
 # corners of the window glass at every scale (Ivan's 4K at 150% showed the
 # glass past the rounded top-left corner). GLASSWIN- lines: where XeeonOS
 # Shell put the glass.
-glass_window() { # <name> [settings|files] [dark|light] [noinset]
-    local app=${2:-settings} style=${3:-dark} id=org.gnome.Settings
+glass_window() { # <name> [settings|files] [dark|light] [noinset] [WxH] [colour]
+    local app=${2:-settings} style=${3:-dark} id=org.gnome.Settings size=${5:-} colour=${6:-#ff0000}
     [ "$app" = files ] && id=org.gnome.Nautilus
+    # EXPERIMENT: the size of the Files window (its place on the screen
+    # follows: GNOME centres it).
+    if [ -n "$size" ]; then
+        as_test gsettings set org.gnome.nautilus.window-state initial-size "(${size%x*}, ${size#*x})"
+        as_test gsettings set org.gnome.nautilus.window-state maximized false
+    fi
     # EXPERIMENT (to be removed): the shell leaves out the 1-device-pixel
     # inset of the window glass while this file exists.
     if [ "${4:-}" = noinset ]; then touch /tmp/xeeonos-glass-noinset; else rm -f /tmp/xeeonos-glass-noinset; fi
@@ -186,7 +192,7 @@ glass_window() { # <name> [settings|files] [dark|light] [noinset]
     # (dark), which closes by itself when its command ends, after the shot
     # (Ptyxis stays running without windows). Red outside the window's
     # rounded corners = glass that spills out.
-    printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#ff0000"/></svg>' \
+    printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="'"$colour"'"/></svg>' \
         > /tmp/xeeonos-red.svg
     chmod 644 /tmp/xeeonos-red.svg
     local wall wall_dark
@@ -306,10 +312,12 @@ echo SHOW-CAL-window150
 sleep 45
 geom cal-window150 datemenu
 glass_window 150
-glass_window files150 files
-glass_window files150-noinset files dark noinset
-glass_window files150-light files light
-glass_window files150-light-noinset files light noinset
+glass_window grey150-891x551 files dark "" 891x551 "#7e8290"
+glass_window grey150-890x551 files dark "" 890x551 "#7e8290"
+glass_window grey150-891x550 files dark "" 891x550 "#7e8290"
+glass_window grey150-889x549 files dark "" 889x549 "#7e8290"
+glass_window files150 files dark "" 890x550
+glass_window files150-light files light "" 890x550
 scale 2
 echo SHOW-QS-window200
 sleep 45
@@ -733,10 +741,12 @@ TIMEOUT=3600 tools/boot-test.sh \
     --keys "SHOW-CAL-window150" "meta_l-v" --wait "SHOW-CAL-window150" 12 \
     --shot "SHOW-CAL-window150" out/screen-cal-window150.ppm --keys "SHOW-CAL-window150" "esc" \
     --wait "SHOW-GLASSWIN-150" 12 --shot "SHOW-GLASSWIN-150" out/screen-glasswin-150.ppm \
+    --wait "SHOW-GLASSWIN-grey150-891x551" 12 --shot "SHOW-GLASSWIN-grey150-891x551" out/screen-glasswin-grey150-891x551.ppm \
+    --wait "SHOW-GLASSWIN-grey150-890x551" 12 --shot "SHOW-GLASSWIN-grey150-890x551" out/screen-glasswin-grey150-890x551.ppm \
+    --wait "SHOW-GLASSWIN-grey150-891x550" 12 --shot "SHOW-GLASSWIN-grey150-891x550" out/screen-glasswin-grey150-891x550.ppm \
+    --wait "SHOW-GLASSWIN-grey150-889x549" 12 --shot "SHOW-GLASSWIN-grey150-889x549" out/screen-glasswin-grey150-889x549.ppm \
     --wait "SHOW-GLASSWIN-files150" 12 --shot "SHOW-GLASSWIN-files150" out/screen-glasswin-files150.ppm \
-    --wait "SHOW-GLASSWIN-files150-noinset" 12 --shot "SHOW-GLASSWIN-files150-noinset" out/screen-glasswin-files150-noinset.ppm \
     --wait "SHOW-GLASSWIN-files150-light" 12 --shot "SHOW-GLASSWIN-files150-light" out/screen-glasswin-files150-light.ppm \
-    --wait "SHOW-GLASSWIN-files150-light-noinset" 12 --shot "SHOW-GLASSWIN-files150-light-noinset" out/screen-glasswin-files150-light-noinset.ppm \
     --keys "SHOW-QS-window200" "meta_l-s" --wait "SHOW-QS-window200" 12 \
     --shot "SHOW-QS-window200" out/screen-qs-window200.ppm --keys "SHOW-QS-window200" "esc" \
     --keys "SHOW-CAL-window200" "meta_l-v" --wait "SHOW-CAL-window200" 12 \
@@ -922,8 +932,8 @@ for shot in greeter desktop window qs-window cal-window qs-window125 cal-window1
     qs-window150 cal-window150 qs-window200 cal-window200 \
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
     glasswin-100 glasswin-125 glasswin-150 \
-    glasswin-files125 glasswin-files125-noinset glasswin-files150 glasswin-files150-noinset \
-    glasswin-files150-light glasswin-files150-light-noinset \
+    glasswin-files125 glasswin-files125-noinset glasswin-files150 \
+    glasswin-files150-light glasswin-grey150-891x551 glasswin-grey150-890x551 glasswin-grey150-891x550 glasswin-grey150-889x549 \
     settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-multitasking \
     settings-privacy settings-nodock settings-glass gtk3-light gtk3-dark; do
     if [[ -e out/screen-$shot.ppm ]]; then

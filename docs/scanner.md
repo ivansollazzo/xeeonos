@@ -20,15 +20,11 @@ copy.
 
 ## Scanners of the local network
 
-Like network printers, network scanners announce themselves with mDNS
-(Avahi), and the firewall is closed. To find them automatically:
-
-```
-sudo xctl firewall allow 5353/udp
-```
-
-Without it, a network scanner can still be added by its address in
-`/etc/sane.d/airscan.conf`.
+Network scanners announce themselves with mDNS (Avahi) or WS-Discovery
+(WSD). While the extension is on, it opens what both need in the firewall,
+from the local network only: 5353/udp, 3702/udp and the answers coming from
+3702/udp ([firewall.md](firewall.md)). A network scanner can also be added
+by its address in `/etc/sane.d/airscan.conf`.
 
 ## Tests
 

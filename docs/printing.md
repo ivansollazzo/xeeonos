@@ -17,15 +17,10 @@ Printers and settings are in `/etc/cups` (kept across updates).
 
 ## Printers of the local network
 
-Network printers announce themselves on the local network (mDNS). The
-firewall is closed, so they are not found automatically until you let
-those announcements in:
-
-```
-sudo xctl firewall allow 5353/udp
-```
-
-Without it, a network printer can still be added by its address
+Network printers announce themselves on the local network (mDNS). While the
+extension is on, it opens the port for those announcements (5353/udp) in the
+firewall, from the local network only ([firewall.md](firewall.md)), so they
+are found by themselves. A network printer can also be added by its address
 (for example `ipp://192.168.1.50/ipp/print`).
 
 ## Tests

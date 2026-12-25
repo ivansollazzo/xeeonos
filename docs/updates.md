@@ -27,7 +27,7 @@ whole image, as before, without the chunks.
 Every push to `testing`, and every stable release, publishes its update to the GitHub container
 registry as an OCI artifact, readable without login:
 
-    ghcr.io/xeeonos/core:<version>   e.g. 27.1-2T3, 27.1.1-1S25 (before the build codes: 26.12-testing.7, 26.12.7)
+    ghcr.io/xeeonos/core:<version>   e.g. 27.1-2T3, 27.1.1-1S25
     ghcr.io/xeeonos/core:<channel>   testing, stable
 
 Pull requests never publish.
@@ -65,8 +65,9 @@ status` and Settings > About) and by `tools/mkupdate.sh` into the signed
 manifest, so it is known before anything is downloaded. **An update is
 installed only if its build is newer than the running one, whatever the
 channel:** a higher cycle, or the same cycle and a higher count. The letter
-only tells the channel; the version names (27.1.1, 27.1-testing.3) are not
-compared.
+only tells the channel; the version names (27.1.1-1S25, 27.1-2T3) are not
+compared. Names without a code (26.12.7 and older) have no channel and
+are older than any build with one.
 
 - **Cycles.** A cycle ends when a stable made from a testing commit
   ("Create new stable") is really **published**: the publication marks the
@@ -206,7 +207,7 @@ published.** There are two ways in:
   moves the whole Arch snapshot (never single packages).
 
 A pull request to stable is built as the version it would become
-(`26.12.3-rc.<run>`, `tools/next-stable.sh`) and runs **every** test (none is skipped as
+(`26.12.9-1D4`: the next number from `tools/next-stable.sh` and a development code) and runs **every** test (none is skipped as
 "not touched"), plus one more:
 
 - **Test stable-update** (`tools/ci/stable-update.sh`): a disk made from the

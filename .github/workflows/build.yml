@@ -2,9 +2,9 @@ name: Build
 
 # Branches = channels (tools/version.sh, docs/updates.md):
 # - testing: every push (merge) is built, tested and published
-#   (26.12-testing.7);
+#   (27.1-2T3);
 # - stable: every push (merge of a pull request) is published as the next
-#   YY.MM.S by stable.yml, which calls this workflow with that version and
+#   YY.MM.S-<c>S<n> by stable.yml, which calls this workflow with that version and
 #   the commit to build.
 # Pull requests build and test, but never publish anything. Pull requests to
 # stable run every test (no targeting), plus the update from the stable
@@ -643,9 +643,9 @@ jobs:
       # downloads the system from its channel, signed like every update),
       # on GitHub Releases (docs/updates.md). The full ISO, over GitHub's
       # 2 GiB limit, stays in the run's artifact xeeonos-iso.
-      # testing -> pre-release v26.11-testing.42, and only the newest one is
+      # testing -> pre-release v27.1-2T3, and only the newest one is
       # kept (older testing pre-releases and their tags are deleted);
-      # stable  -> release v26.12.2 marked "Latest", all kept.
+      # stable  -> release v27.1.1-1S25 marked "Latest", all kept.
       # With SHA256SUMS signed by the update signing key. The release makes
       # the tag v<version> on the commit that was built.
       - name: Publish the ISO on GitHub Releases

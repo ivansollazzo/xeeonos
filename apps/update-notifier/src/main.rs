@@ -96,7 +96,7 @@ fn code_of(version: &str) -> Option<&str> {
 
 /// The channel of a version, as xctl's version::channel_of.
 fn channel_of(version: &str) -> Option<&'static str> {
-    let (base, rest) = version.split_once('-').unwrap_or((version, ""));
+    let (base, _) = version.split_once('-').unwrap_or((version, ""));
     let dots = base.matches('.').count();
     if !base.chars().all(|c| c.is_ascii_digit() || c == '.') {
         return None;
@@ -104,9 +104,6 @@ fn channel_of(version: &str) -> Option<&'static str> {
     match (code_of(version), dots) {
         (Some(c), 1) if c.contains('T') => Some("testing"),
         (Some(c), 2) if c.contains('S') => Some("stable"),
-        (Some(_), _) => None,
-        (None, 1) if rest.starts_with("testing.") => Some("testing"),
-        (None, 2) if rest.is_empty() => Some("stable"),
         _ => None,
     }
 }
@@ -513,7 +510,7 @@ mod tests {
         );
         let n = note_for(Some("27.1.2-1S26\n1S26\n"), None, None, None, "27.1.1-1S25").unwrap();
         assert_eq!(n.title, "XeeonOS 27.1.2 is ready");
-        let n = note_for(Some("26.12-testing.500\n"), None, None, None, "26.12.7").unwrap();
+        let n = note_for(Some("27.1-2T5\n2T5\n"), None, None, None, "27.1-2T4").unwrap();
         assert_eq!(n.title, "The new testing build is ready");
     }
 }

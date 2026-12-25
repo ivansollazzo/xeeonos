@@ -122,7 +122,7 @@ channel (details in `docs/updates.md`):
 
 | Branch | What | Versions |
 |---|---|---|
-| `testing` | what comes next: new features, new snapshots; every merge publishes | `26.12-testing.7` |
+| `testing` | what comes next: new features, new snapshots; every merge publishes | `26.12-1T7` |
 | `stable` | fixed versions, from testing or backports | `26.12.1`, `26.12.2` |
 
 `testing` is where the work happens: new features and fixes go there with
@@ -139,7 +139,7 @@ then starts again: 26.12.1, 26.12.2, 27.1.1), builds, runs every test again
 and, only if everything is green, publishes the signed version on the
 channel `stable` and creates the GitHub release `v26.12.2` with the ISO
 (marked "Latest"; it also creates the tag `v26.12.2`). Every merge on
-`testing` puts its ISO in a pre-release (`v26.12-testing.7`): only the
+`testing` puts its ISO in a pre-release (`v26.12-1T7`): only the
 newest stays. The releases carry the **network** ISO (only the live
 system, about 750 MB: it downloads XeeonOS from the channel while
 installing, Internet needed); the **full** ISO (2.6 GB, installs offline)

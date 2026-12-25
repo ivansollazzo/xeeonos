@@ -6,11 +6,22 @@
 # tells the channel: T testing, S stable, D a build that is not published
 # (pull requests).
 #
-# Cycles: "Create new stable" (release.yml) freezes a testing commit to
-# become the next stable, and marks it with the ref refs/xeeonos/cycles/<n>
-# (`--new-cycle <commit>`). Testing builds belong to the cycle after the
-# last one marked; stable builds to the last one marked on their history
-# (the stable made from the frozen commit, and its later fixes).
+# Cycles: a cycle ends when a stable made from a testing commit ("Create
+# new stable", release.yml) is really published: the publication marks the
+# frozen testing commit with the ref refs/xeeonos/cycles/<n>
+# (`--close-cycle <n> <commit>`). A stable that is skipped (its pull
+# request red, closed or never merged) marks nothing: testing stays in its
+# cycle, and the count it took is only a gap. A backport (a stable whose
+# testing commits are all in the previous stable already) never marks one.
+# Testing builds belong to the cycle after the last one marked. A stable
+# build: a backport stays in the cycle of the previous stable (0 for the
+# stables before the codes); a stable with new testing commits is the end
+# of the open cycle, the testing one (`--freeze` prints the commit the
+# publication will mark). Its count is reserved at the freeze
+# (`--reserve-freeze`, release.yml), on the frozen commit: lower than the
+# testing builds made while its pull request is open, so a testing build
+# never moves to a stable older than itself; its publication takes that
+# count again (refs/xeeonos/frozen/<cycle>/<count> says which one).
 # Counts: one per cycle, shared by testing and stable, starting at 1. A
 # published build reserves its count by creating the ref
 # refs/xeeonos/builds/<cycle>/<count> (`--reserve`): creating a ref that
@@ -18,8 +29,14 @@
 # time; a failed or repeated build leaves a gap, which does no harm. Other
 # builds take the next count without reserving it.
 #
-# Usage: tools/build-code.sh [--reserve]            print this build's code
-#        tools/build-code.sh --new-cycle <commit>  mark a new cycle
+# Usage: tools/build-code.sh [--reserve]   print this build's code
+#        tools/build-code.sh --freeze      a stable with new testing commits:
+#                                          the frozen commit (else nothing)
+#        tools/build-code.sh --reserve-freeze <commit>
+#                                          at the freeze: reserve the code
+#                                          of the stable made from <commit>
+#        tools/build-code.sh --close-cycle <n> <commit>
+#                                          mark cycle n as ended (published)
 # Needs GITHUB_REPOSITORY and gh (with GH_TOKEN). Without them (local
 # builds) it prints nothing: the build has no code.
 set -euo pipefail
@@ -56,10 +73,78 @@ highest() { # <path>: the highest number under it, 0 if none
     refs "$1" | head -n 1 | cut -d' ' -f1 | grep . || echo 0
 }
 
-if [[ ${1:-} == --new-cycle ]]; then
-    sha=${2:?usage: build-code.sh --new-cycle <commit>}
+if [[ ${1:-} == --close-cycle ]]; then
+    n=${2:?usage: build-code.sh --close-cycle <n> <commit>}
+    sha=${3:?usage: build-code.sh --close-cycle <n> <commit>}
+    [[ $sha =~ ^[0-9a-f]{40}$ ]] || sha=$(git rev-parse "$sha^{commit}")
+    # Again (a re-run of the publication): already marked, nothing to do.
+    have=$(refs cycles | awk -v n="$n" '$1 == n { print $2 }')
+    if [[ -n $have ]]; then
+        [[ $have == "$sha" ]] || echo "cycle $n is marked on ${have:0:7} already, not on ${sha:0:7}" >&2
+        exit 0
+    fi
+    out=$(gh api -X POST "repos/$repo/git/refs" -f "ref=refs/xeeonos/cycles/$n" -f "sha=$sha" --silent 2>&1) ||
+        grep -q "Reference already exists" <<< "$out" ||
+        { echo "cannot create refs/xeeonos/cycles/$n: $out" >&2; exit 1; }
+    exit 0
+fi
+
+# A stable build: "<cycle> <frozen commit>" for a stable with new testing
+# commits (the end of the open cycle), "<cycle> -" for a backport.
+stable_cycle() {
+    local head=$1 base prev status
+    # The newest testing commit this build has.
+    base=$(gh api "repos/$repo/compare/testing...$head" --jq .merge_base_commit.sha)
+    # In a stable whose cycle has ended already (a backport after it, or a
+    # re-run): the first cycle marked on a commit that has it.
+    local n sha
+    while read -r n sha; do
+        [[ -n $n ]] || continue
+        status=$(gh api "repos/$repo/compare/$base...$sha" --jq .status)
+        if [[ $status == ahead || $status == identical ]]; then
+            echo "$n -"
+            return
+        fi
+    done < <(refs cycles | sort -n)
+    # The previous stable version (not this one, on a re-run).
+    local this=${XEEONOS_VERSION:-none}
+    this=${this//./\\.}
+    prev=$(gh api "repos/$repo/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")' |
+        grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+S[0-9]+)?$' |
+        grep -vE "^v$this(-|\$)" |
+        sort -t. -k1,1V -k2,2n -k3,3n | tail -n 1 || true)
+    if [[ -n $prev ]]; then
+        status=$(gh api "repos/$repo/compare/$base...$prev" --jq .status)
+        if [[ $status == ahead || $status == identical ]]; then
+            # Nothing new from testing: a backport, in the previous stable's
+            # cycle (0 for the stables before the codes).
+            if [[ $prev =~ -([0-9]+)S[0-9]+$ ]]; then
+                echo "${BASH_REMATCH[1]} -"
+            else
+                echo "0 -"
+            fi
+            return
+        fi
+    fi
+    echo "$(( $(highest cycles) + 1 )) $base"
+}
+
+if [[ ${1:-} == --reserve-freeze ]]; then
+    sha=${2:?usage: build-code.sh --reserve-freeze <commit>}
     sha=$(git rev-parse "$sha^{commit}")
-    create cycles "$(( $(highest cycles) + 1 ))" "$sha"
+    cycle=$(( $(highest cycles) + 1 ))
+    count=$(create "builds/$cycle" "$(( $(highest "builds/$cycle") + 1 ))" "$sha")
+    # Which count is the frozen stable's (a testing build may have reserved
+    # one on the same commit).
+    create "frozen/$cycle" "$count" "$sha" >/dev/null
+    echo "${cycle}S$count"
+    exit 0
+fi
+
+if [[ ${1:-} == --freeze ]]; then
+    [[ -n ${XEEONOS_VERSION:-} ]] || exit 0
+    read -r _ frozen < <(stable_cycle "$(git rev-parse HEAD)")
+    [[ $frozen == - ]] || echo "$frozen"
     exit 0
 fi
 
@@ -83,23 +168,23 @@ else
     letter=D stable=no
 fi
 
+frozen=-
 if [[ $stable == yes ]]; then
-    # The last cycle marked on this build's history.
-    cycle=0
-    while read -r n sha; do
-        [[ -n $n ]] || continue
-        status=$(gh api "repos/$repo/compare/$sha...$head" --jq .status)
-        if [[ $status == ahead || $status == identical ]]; then
-            cycle=$n
-            break
-        fi
-    done < <(refs cycles)
+    read -r cycle frozen < <(stable_cycle "$head")
 else
     cycle=$(( $(highest cycles) + 1 ))
 fi
 
 count=$(( $(highest "builds/$cycle") + 1 ))
-if [[ $reserve == yes ]]; then
+# A published stable with new testing commits: the count reserved at its
+# freeze, on the frozen commit (the lowest, if it was frozen twice).
+reserved=
+if [[ $letter == S && $frozen != - ]]; then
+    reserved=$(refs "frozen/$cycle" | awk -v sha="$frozen" '$2 == sha { print $1 }' | sort -n | head -n 1)
+fi
+if [[ -n $reserved ]]; then
+    count=$reserved
+elif [[ $reserve == yes ]]; then
     count=$(create "builds/$cycle" "$count" "$head")
 fi
 echo "$cycle$letter$count"

@@ -211,9 +211,9 @@ code_of (const char *version)
 }
 
 /* The name people read, the same rule as xctl's version::display:
- * "27.1-2T3" and "26.12-testing.481" -> "27.1 (testing build)",
- * "27.1.1-1S25" and "26.12.7" -> "27.1.1", "27.1-2D7" -> "27.1 (development
- * build)", anything else unchanged. */
+ * "27.1-2T3" -> "27.1 (testing build)", "27.1.1-1S25" -> "27.1.1",
+ * "27.1-2D7" -> "27.1 (development build)", anything else (a name without
+ * a build code, 26.12.7) unchanged. */
 char *
 xe_version_display (const char *version)
 {
@@ -232,13 +232,14 @@ xe_version_display (const char *version)
         else if (!g_ascii_isdigit (*c))
             return g_strdup (version);
     }
-    if ((code != NULL && strchr (code, 'T') != NULL && dots == 1) ||
-        (dash != NULL && dots == 1 && g_str_has_prefix (dash + 1, "testing.")))
+    if (code == NULL)
+        return g_strdup (version);
+    if (strchr (code, 'T') != NULL && dots == 1)
         /* Translators: "27.1 (testing build)". */
         return g_strdup_printf (XE_("%s (testing build)"), base);
-    if (dots == 2 && (dash == NULL || (code != NULL && strchr (code, 'S') != NULL)))
+    if (dots == 2 && strchr (code, 'S') != NULL)
         return g_strdup (base);
-    if (code != NULL && strchr (code, 'D') != NULL)
+    if (strchr (code, 'D') != NULL)
         /* Translators: "27.1 (development build)". */
         return g_strdup_printf (XE_("%s (development build)"), base);
     return g_strdup (version);
@@ -248,10 +249,8 @@ static gboolean
 is_testing (const char *version)
 {
     g_autofree char *code = code_of (version);
-    const char *dash = version != NULL ? strchr (version, '-') : NULL;
 
-    return (code != NULL && strchr (code, 'T') != NULL) ||
-           (dash != NULL && g_str_has_prefix (dash + 1, "testing."));
+    return code != NULL && strchr (code, 'T') != NULL;
 }
 
 /* The build code of a version: in its name, or on the second line of the
@@ -739,10 +738,9 @@ show (Updates *u, State state)
     if (state == ST_FAILED && u->detail_text != NULL)
         gtk_label_set_label (u->detail, u->detail_text);
 
-    /* Release notes exist for stable versions (YY.MM.S, 27.1.1-1S25) only. */
+    /* Release notes exist for stable versions (27.1.1-1S25) only. */
     if ((state == ST_SYSTEM || state == ST_DONE_SYSTEM) && u->version != NULL &&
-        !is_testing (u->version) && strstr (u->version, "-dev.") == NULL &&
-        strstr (u->version, "-rc.") == NULL && strchr (u->version, 'D') == NULL) {
+        !is_testing (u->version) && strchr (u->version, 'D') == NULL) {
         g_autofree char *uri = g_strconcat (RELEASES, u->version, NULL);
         gtk_link_button_set_uri (u->notes, uri);
         gtk_widget_set_visible (GTK_WIDGET (u->notes), TRUE);
@@ -942,8 +940,6 @@ from_readable (const char *text)
         *paren = '\0';
     if (code != NULL)
         return g_strdup_printf ("%s-%s", name, code);
-    if (paren != NULL && g_str_has_prefix (paren + 2, "testing build"))
-        return g_strdup_printf ("%s-testing.0", name);
     return g_strdup (name);
 }
 

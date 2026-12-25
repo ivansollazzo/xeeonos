@@ -1363,7 +1363,7 @@ msgstr "Aggiornamento in corso…"
 #: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:481
 #, c-format
 msgid "XeeonOS %s is ready"
-msgstr "XeeonOS %s è pronto"
+msgstr "XeeonOS %s è pronta"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:226
 #: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:459
@@ -1495,7 +1495,7 @@ msgstr ""
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:482
 msgid "Restart the computer to start using it."
-msgstr "Riavvia il computer per iniziare a usarlo."
+msgstr "Riavvia il computer per iniziare a usarla."
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-updates.c:487
 msgid "System extensions updated"
@@ -1610,7 +1610,7 @@ msgid "The password of an administrator is needed."
 msgstr "Serve la password di un amministratore."
 
 msgid "XeeonOS {version} is ready"
-msgstr "XeeonOS {version} è pronto"
+msgstr "XeeonOS {version} è pronta"
 
 msgid "System extensions are ready"
 msgstr "Le estensioni di sistema sono pronte"
@@ -1619,10 +1619,10 @@ msgid "Restart the computer to finish the changes to: {names}."
 msgstr "Riavvia il computer per completare le modifiche a: {names}."
 
 msgid "XeeonOS {version} is available"
-msgstr "È disponibile XeeonOS {version}"
+msgstr "XeeonOS {version} è disponibile"
 
 msgid "Open Settings to install it."
-msgstr "Apri Impostazioni per installarlo."
+msgstr "Apri Impostazioni per installarla."
 
 msgid "New builds of: {names}."
 msgstr "Nuove build di: {names}."

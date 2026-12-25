@@ -398,6 +398,18 @@ as_test gsettings get io.github.xeeonos.desktop workspace-popup | sed s,^,WSPOPU
 settings_page privacy
 echo SHOW-SETTINGS-privacy
 sleep 25
+# Firewall: the SSH server on (22, no close button), the port of Sharing
+# (53317, no close button), one port opened by hand (8080, close button),
+# and what the extensions printing and scanner open (local network only,
+# no close button). Put back as it was afterwards.
+xctl ssh-server on >/dev/null
+xctl firewall allow 53317/tcp >/dev/null; xctl firewall allow 53317/udp >/dev/null
+xctl firewall allow 8080/tcp >/dev/null
+settings_page privacy xeeonos-firewall
+echo SHOW-SETTINGS-firewall
+sleep 25
+xctl ssh-server off >/dev/null
+for p in 53317/tcp 53317/udp 8080/tcp; do xctl firewall deny $p >/dev/null; done
 # The proxy behind it, on the session bus of the user (started on demand):
 # a helper registered for Chromium only is not found (it looks only in the
 # Firefox folders of the home), the same one registered for Firefox is.
@@ -817,6 +829,8 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-default-apps" out/screen-settings-default-apps.ppm \
     --wait "SHOW-SETTINGS-privacy" 12 \
     --shot "SHOW-SETTINGS-privacy" out/screen-settings-privacy.ppm \
+    --wait "SHOW-SETTINGS-firewall" 12 \
+    --shot "SHOW-SETTINGS-firewall" out/screen-settings-firewall.ppm \
     --wait "SHOW-SETTINGS-dock" 12 \
     --shot "SHOW-SETTINGS-dock" out/screen-settings-dock.ppm \
     --wait "SHOW-SETTINGS-nodock" 12 \
@@ -982,7 +996,7 @@ for shot in greeter password desktop window qs-window cal-window qs-window125 ca
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
     glasswin-100 glasswin-125 glasswin-150 \
     settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-multitasking settings-sound \
-    settings-default-apps settings-privacy settings-nodock settings-glass files-menu gtk3-light gtk3-dark; do
+    settings-default-apps settings-privacy settings-firewall settings-nodock settings-glass files-menu gtk3-light gtk3-dark; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi

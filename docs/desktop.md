@@ -48,10 +48,13 @@ the defaults are in `zz-xeeonos.gschema.override`.
   accent-color`; the user can pick another in Settings > Appearance). Icons
   (Adwaita) stay GNOME's; fonts: IBM Plex Sans (interface, documents,
   login screen) and JetBrains Mono (terminal, code).
-- **Wallpaper**: the cut X of the logo with a slate glow, light and dark
-  (`desktop/wallpaper/*.svg`, drawn at 3840x2160 into
-  `/usr/share/backgrounds/xeeonos/*.jxl`, listed in Settings >
-  Appearance).
+- **Wallpaper**: "Colline", five layers of glass hills over a night sky
+  with coloured glows, so the glass shows the colours behind it: light
+  theme in a lighter ice blue, dark theme in vivid ice blue and cyan; the
+  sky darkens toward the top so it meets the top bar's veil without a band
+  (`desktop/wallpaper/hills.py`, numpy + Pillow at build time, drawn at
+  3840x2160 into `/usr/share/backgrounds/xeeonos/*.jxl`, listed in
+  Settings > Appearance).
 - **Applications** (libadwaita): `~/.config/gtk-4.0/gtk.css` imports
   `xeeonos.css`, libadwaita's colour variables in the zinc greys. Both are
   copied at every login (user unit `xeeonos-desktop-files.service`):
@@ -262,8 +265,10 @@ the defaults are in `zz-xeeonos.gschema.override`.
   Sound > Login Sound (`io.github.xeeonos.desktop login-sound`, off by
   default) adds a greeting that XeeonOS Shell plays once after the login.
 - **Login screen**: GDM runs GNOME Shell without extensions, so
-  `desktop/build.sh` adds `desktop/gdm/xeeonos-gdm.css` (the blurred dark
-  X as background) to the shell theme
+  `desktop/build.sh` adds `desktop/gdm/xeeonos-gdm.css` (a deep blue sky in
+  the colours of "Colline" with a soft glow behind the user list,
+  `desktop/wallpaper/login.py`, also behind the installer and Recovery
+  windows) to the shell theme
   (`/usr/share/gnome-shell/gnome-shell-theme.gresource`, rebuilt from the
   installed one). The greeter is always dark with the slate accent
   (`/usr/share/gdm/dconf/50-xeeonos`, compiled by `mkosi.postinst`), like

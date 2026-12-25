@@ -95,7 +95,8 @@ for uuid in xeeonos-shell@xeeonos.github.io xeeonos-dock@xeeonos.github.io \
 done
 as_test gsettings get org.gnome.desktop.interface accent-color | sed s,^,ACCENT-,
 as_test gsettings get org.gnome.desktop.background picture-uri-dark | sed s,^,WALLPAPER-,
-test -s /usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl && echo WALLPAPER-FILE-OK
+test -s /usr/share/backgrounds/xeeonos/xeeonos-hills-dark.jxl && test -s /usr/share/backgrounds/xeeonos/xeeonos-hills-light.jxl \
+    && echo WALLPAPER-FILE-OK
 as_test gsettings get org.gnome.desktop.sound theme-name | sed s,^,SOUND-THEME-,
 # An alert of GNOME's chosen before XeeonOS had its own: back to Duetto at login.
 as_test gsettings set org.gnome.desktop.sound theme-name __custom
@@ -117,7 +118,7 @@ test "$(sha256sum < /home/test/.config/gtk-4.0/xeeonos.css)" = "$(sha256sum < /u
 grep -q '^@import url("xeeonos.css");' /home/test/.config/gtk-4.0/gtk.css && echo GTKCSS-imported
 test -s /home/test/.local/share/org.gnome.Ptyxis/palettes/xeeonos.palette && echo PALETTE-copied
 grep -Eq '^filesystems=(.*;)?xdg-config/gtk-4.0:ro;' /var/lib/flatpak/overrides/global && echo FLATPAK-override
-grep -aq xeeonos-x-dark-blur /usr/share/gnome-shell/gnome-shell-theme.gresource && echo GDM-THEME-xeeonos
+grep -aq xeeonos-login.png /usr/share/gnome-shell/gnome-shell-theme.gresource && echo GDM-THEME-xeeonos
 test -x /usr/bin/ptyxis && echo TERMINAL-ptyxis
 # For the log: what the shell said about the extensions, and the palette
 # folders Ptyxis knows (its palette key is not documented).
@@ -526,6 +527,19 @@ if test -x /usr/bin/flatpak; then
     flatpak override --system --show | grep -E '^GTK_DATA_PREFIX=' | sed s,^,GTK3-FLATPAK-,
     test -s /var/lib/xeeonos/gtk3/share/themes/XeeonOS-slate-dark/gtk-3.0/gtk.css && echo GTK3-FLATPAK-copied
 fi
+# Both default wallpapers ("Colline") are dark, so the top bar never turns
+# light with them: a pale wallpaper for a moment, in the light style, so
+# the light bar (light veil, dark text) is still exercised.
+printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#e8eef5"/></svg>' \
+    > /tmp/xeeonos-pale.svg
+chmod 644 /tmp/xeeonos-pale.svg
+pale_saved=$(as_test gsettings get org.gnome.desktop.background picture-uri)
+as_test gsettings set org.gnome.desktop.background picture-uri file:///tmp/xeeonos-pale.svg
+sleep 8
+echo SHOW-PALE-bar
+sleep 20
+as_test gsettings set org.gnome.desktop.background picture-uri "$pale_saved"
+sleep 5
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|glass on|window glass|icon labels)' \
     | uniq | sed s,^,LOOK-,
@@ -776,6 +790,8 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-GTK3-light" out/screen-gtk3-light.ppm \
     --wait "SHOW-GTK3-dark" 12 \
     --shot "SHOW-GTK3-dark" out/screen-gtk3-dark.ppm \
+    --wait "SHOW-PALE-bar" 12 \
+    --shot "SHOW-PALE-bar" out/screen-pale-bar.ppm \
     --credential desktop-test=out/desktop-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \
@@ -872,7 +888,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "EXTENSION-appindicatorsupport@rgcjonas.gmail.com-ACTIVE" \
     --expect "EXTENSION-dynamic-calendar-and-clocks-icons-reborn@thecalamityjoe87.github.com-ACTIVE" \
     --expect "ACCENT-'slate'" \
-    --expect "WALLPAPER-'file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'" \
+    --expect "WALLPAPER-'file:///usr/share/backgrounds/xeeonos/xeeonos-hills-dark.jxl'" \
     --expect "WALLPAPER-FILE-OK" \
     --expect "SOUND-THEME-'duetto'" \
     --expect "SOUND-MIGRATED-'duetto'" \

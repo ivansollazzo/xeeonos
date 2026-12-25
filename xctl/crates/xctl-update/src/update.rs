@@ -170,7 +170,7 @@ fn download_and_install(
     set_available(None);
     // Newer or not is decided by the build codes (version::compare_builds),
     // not by the version names: after a change of channel the newer build
-    // can have a version that sorts lower (26.12.7 -> 26.12-testing.481).
+    // can have a version that sorts lower (26.12.7 -> 26.12-1T481).
     let new_build = crate::version::code_in(&names, &new);
     let current_build = crate::version::running_build();
     // What people read: "27.1 (testing build), build number 2T3".

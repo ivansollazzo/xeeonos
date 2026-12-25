@@ -3,9 +3,9 @@
 //! A version is named like `27.1-2T3` (testing), `27.1.1-1S25` (stable)
 //! or `27.1-2D7` (not published). The name is the month (YY.MM; YY.MM.S for a stable release),
 //! `-` and the build code (`BuildCode`). It names the files, the partitions,
-//! the tags on the registry and on GitHub. Builds made before the codes were
-//! in the name are called `26.12-testing.7`, `26.12.7`, `26.12-dev.3` or
-//! `26.12.3-rc.5`: xctl understands both forms.
+//! the tags on the registry and on GitHub. Names without a code (the builds
+//! made before December 2026, like `26.12.7`) have no channel and are older
+//! than any build with one (`compare_builds`).
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -59,11 +59,10 @@ pub fn code_of(version: &str) -> Option<&str> {
 }
 
 /// The name people read (Settings, notifications, xctl): the technical name
-/// (`27.1-2T3`, `26.12-testing.481`) becomes `27.1 (testing build)`, a
-/// stable (`27.1.1-1S25`, `26.12.7`) `27.1.1`, a development build with a
-/// code (`27.1-2D7`) `27.1 (development build)`. Builds made before the
-/// codes for tests (`26.12-dev.3`, `26.12.8-rc.4`) keep their name. The
-/// build number goes on its own line or after a comma (`labeled`).
+/// (`27.1-2T3`) becomes `27.1 (testing build)`, a stable (`27.1.1-1S25`)
+/// `27.1.1`, a development build (`27.1-2D7`, `26.12.8-0D1`) `27.1
+/// (development build)`. A name without a code keeps its name. The build
+/// number goes on its own line or after a comma (`labeled`).
 ///
 /// The same rule is in tools/display-name.sh (os-release PRETTY_NAME, the
 /// titles of the releases), Settings (xe-updates.c), XeeonOS Shell
@@ -158,9 +157,8 @@ impl BuildCode {
 ///
 /// Builds made before the codes have none, and are older than any build with
 /// one: a running system without one takes any build with a code as newer,
-/// a system with one never installs a build without one (26.12.7, offered
-/// to a testing build with a code, would go back in time). Between two
-/// builds without one, by version, as before.
+/// a system with one never installs a build without one (26.12.7 would go
+/// back in time). Between two builds without one, by version (`compare`).
 pub fn compare_builds(
     new: &str,
     new_build: Option<&str>,
@@ -195,33 +193,21 @@ pub const CHANNELS: [&str; 2] = ["stable", "testing"];
 /// | `27.1-2T3`               | `testing`      |
 /// | `27.1.1-1S25`            | `stable`       |
 /// | `27.1-2D7`               | none           |
-/// | `26.12-testing.7`        | `testing`      |
-/// | `26.12.2`                | `stable`       |
-/// | `26.11-dev.8`, `-rc.3`   | none           |
+/// | `26.12.7` (no code)      | none           |
 ///
 /// `Option<String>` is Rust's way of saying "maybe a value": `Some(..)` or
-/// `None`. Builds that are not published have no channel.
+/// `None`. Builds that are not published, and names without a code, have
+/// no channel.
 pub fn channel_of(version: &str) -> Option<String> {
-    let (number, rest) = match version.split_once('-') {
-        Some((n, r)) => (n, Some(r)),
-        None => (version, None),
-    };
+    let (number, code) = version.split_once('-')?;
     let parts: Vec<&str> = number.split('.').collect();
-    if parts.iter().any(|p| !is_number(p)) {
+    if parts.iter().any(|p| !is_number(p)) || BuildCode::parse(code).is_none() {
         return None;
     }
-    if let Some(code) = code_of(version) {
-        let letter = code.trim_start_matches(|c: char| c.is_ascii_digit());
-        return match (letter.chars().next(), parts.len()) {
-            (Some('T'), 2) => Some("testing".to_string()),
-            (Some('S'), 3) => Some("stable".to_string()),
-            _ => None,
-        };
-    }
-    match rest.map(|r| r.split('.').next().unwrap_or_default()) {
-        // YY.MM.S
-        None if parts.len() == 3 => Some("stable".to_string()),
-        Some("testing") if parts.len() == 2 => Some("testing".to_string()),
+    let letter = code.trim_start_matches(|c: char| c.is_ascii_digit());
+    match (letter.chars().next(), parts.len()) {
+        (Some('T'), 2) => Some("testing".to_string()),
+        (Some('S'), 3) => Some("stable".to_string()),
         _ => None,
     }
 }
@@ -236,10 +222,10 @@ fn is_number(s: &str) -> bool {
 }
 
 /// Compare two versions the way people expect: numbers by value, so that
-/// `26.12-testing.12` is newer than `26.12-testing.9`.
+/// `26.12.10` is newer than `26.12.9`.
 ///
-/// First the number (`26.12.3`), then the part after `-`: a stable version
-/// is newer than the builds made for it (`26.12.3` > `26.12.3-rc.5`).
+/// First the number (`26.12.3`), then the part after `-`: a bare number is
+/// newer than the same number with something after it.
 ///
 /// Each part is cut into runs of digits and runs of other characters; runs
 /// of digits compare as numbers, the rest as text. A part that is a prefix
@@ -306,14 +292,10 @@ mod tests {
 
     #[test]
     fn channels() {
-        assert_eq!(channel_of("26.12-testing.7").as_deref(), Some("testing"));
-        assert_eq!(channel_of("26.12.2").as_deref(), Some("stable"));
-        assert_eq!(channel_of("27.1.1").as_deref(), Some("stable"));
-        assert_eq!(channel_of("26.11-dev.8"), None);
-        assert_eq!(channel_of("26.11-rc.3"), None);
-        assert_eq!(channel_of("26.11.3-rc.5"), None);
+        // Names without a code have no channel.
+        assert_eq!(channel_of("26.12.7"), None);
+        assert_eq!(channel_of("26.12-testing.7"), None);
         assert_eq!(channel_of("26.12"), None);
-        assert_eq!(channel_of("26.12.1-testing.3"), None);
         assert_eq!(channel_of("unknown"), None);
         assert_eq!(channel_of("27.1-2T3").as_deref(), Some("testing"));
         assert_eq!(channel_of("27.1.1-1S25").as_deref(), Some("stable"));
@@ -366,39 +348,32 @@ mod tests {
         // From stable to testing: the testing build is newer, although its
         // version sorts lower.
         assert_eq!(
-            compare_builds("26.12-testing.481", Some("2T3"), "26.12.7", Some("1S26")),
+            compare_builds("27.1-2T3", None, "27.1.1-1S26", None),
             Greater
         );
         // From testing to stable: a fix of the previous cycle, published
         // later, is not newer.
-        assert_eq!(
-            compare_builds("27.1.2", Some("1S26"), "27.1-testing.515", Some("2T1")),
-            Less
-        );
+        assert_eq!(compare_builds("27.1.2-1S26", None, "27.2-2T1", None), Less);
         // The stable made from the frozen commit is newer than the testing
         // builds before it.
         assert_eq!(
-            compare_builds("27.1.1", Some("1S25"), "26.12-testing.500", Some("1T24")),
+            compare_builds("27.1.1-1S25", None, "27.1-1T24", None),
             Greater
         );
         assert_eq!(
-            compare_builds("26.12.7", Some("1S1"), "26.12.7", Some("1S1")),
+            compare_builds("26.12.8-0S1", None, "26.12.8-0S1", None),
             Equal
         );
         // Running a build without a code (made before them).
+        assert_eq!(compare_builds("26.12-1T5", None, "26.12.7", None), Greater);
+        // Offered a build without a code: older, whatever its version.
+        assert_eq!(compare_builds("27.2.1", None, "26.12-1T5", None), Less);
+        // The code in the signed manifest comes before the one in the name.
         assert_eq!(
-            compare_builds("26.12-testing.481", Some("1T5"), "26.12.7", None),
+            compare_builds("27.1-2T3", Some("2T9"), "27.1-2T5", None),
             Greater
         );
-        // Offered a build without a code: older, whatever its version.
-        assert_eq!(
-            compare_builds("26.12.7", None, "26.12-testing.481", Some("1T5")),
-            Less
-        );
-        assert_eq!(
-            compare_builds("26.12-testing.3", None, "26.12.7", None),
-            Less
-        );
+        assert_eq!(compare_builds("26.12.7", None, "26.12.6", None), Greater);
 
         let names: Vec<String> = [
             "xeeonos_26.12.7.efi",
@@ -418,23 +393,18 @@ mod tests {
         assert_eq!(display("27.1-2T3"), "27.1 (testing build)");
         assert_eq!(display("27.1.1-1S25"), "27.1.1");
         assert_eq!(display("27.1-2D7"), "27.1 (development build)");
-        assert_eq!(display("26.12-testing.481"), "26.12 (testing build)");
+        assert_eq!(display("26.12.8-0D1"), "26.12.8 (development build)");
         assert_eq!(display("26.12.7"), "26.12.7");
-        assert_eq!(display("26.12-dev.4"), "26.12-dev.4");
-        assert_eq!(display("26.12.8-rc.4"), "26.12.8-rc.4");
         assert_eq!(
-            subject("26.12-testing.481", Some("1T5")),
-            "26.12 (testing build), build number 1T5,"
+            subject("27.1-2T3", None),
+            "27.1 (testing build), build number 2T3,"
         );
         assert_eq!(labeled("27.1.1-1S25", None), "27.1.1, build number 1S25");
-        assert_eq!(subject("26.12-dev.4", None), "26.12-dev.4");
+        assert_eq!(subject("26.12.7", None), "26.12.7");
         assert_eq!(code_of("27.1-2T3"), Some("2T3"));
-        assert_eq!(code_of("26.12-testing.3"), None);
+        assert_eq!(code_of("26.12.7"), None);
         // The code in the name decides, also against an old name.
-        assert_eq!(
-            compare_builds("27.1-2T3", None, "26.12-testing.481", None),
-            Greater
-        );
+        assert_eq!(compare_builds("27.1-2T3", None, "26.12.7", None), Greater);
         assert_eq!(compare_builds("27.1.2-1S30", None, "27.1-2T3", None), Less);
         assert_eq!(
             compare_builds("27.1-2T3", None, "26.12.7", Some("1S26")),
@@ -445,32 +415,22 @@ mod tests {
     #[test]
     fn version_order() {
         use Ordering::*;
-        assert_eq!(compare("26.12-testing.12", "26.12-testing.9"), Greater);
-        assert_eq!(compare("26.12-testing.12", "26.12-testing.12"), Equal);
-        assert_eq!(compare("26.12-dev.8", "26.12-dev.8.1"), Less);
+        assert_eq!(compare("26.12.7", "26.12.7"), Equal);
         assert_eq!(compare("1.10.0", "1.9.9"), Greater);
         assert_eq!(compare("2.0.0", "10.0.0"), Less);
         assert_eq!(compare("26.12.10", "26.12.9"), Greater);
         assert_eq!(compare("27.1.1", "26.12.3"), Greater);
-        assert_eq!(compare("26.12-testing.3", "26.11-testing.40"), Greater);
-        // A stable version is newer than the builds made for it, older than
-        // those made for the next one.
-        assert_eq!(compare("26.12.3", "26.12.3-rc.5"), Greater);
-        assert_eq!(compare("26.12.3", "26.12.4-rc.1"), Less);
-        // A pull request to stable builds the next number as -rc.<run>.
-        assert_eq!(compare("26.11.2", "26.11.3-rc.5"), Less);
-        assert_eq!(compare("26.11.3-rc.5", "26.11.3-rc.5.1"), Less);
-        assert_eq!(compare("26.11.3-rc.5", "26.11.3"), Less);
-        assert_eq!(compare("27.1.1-rc.3", "26.12.4-rc.9"), Greater);
+        // Between two builds of one cycle with the same month, the count.
+        assert_eq!(compare("27.1-2T12", "27.1-2T9"), Greater);
+        assert_eq!(compare("26.12.8", "26.12.8-0D1"), Greater);
     }
 
     #[test]
     fn os_release() {
-        let m = parse_os_release(
-            "NAME=\"XeeonOS\"\n# comment\nIMAGE_VERSION='26.12-dev.1'\nID=xeeonos\n",
-        );
+        let m =
+            parse_os_release("NAME=\"XeeonOS\"\n# comment\nIMAGE_VERSION='27.1-2T3'\nID=xeeonos\n");
         assert_eq!(m["NAME"], "XeeonOS");
-        assert_eq!(m["IMAGE_VERSION"], "26.12-dev.1");
+        assert_eq!(m["IMAGE_VERSION"], "27.1-2T3");
         assert_eq!(m["ID"], "xeeonos");
     }
 }

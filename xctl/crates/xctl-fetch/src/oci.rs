@@ -233,11 +233,8 @@ mod tests {
 
     #[test]
     fn tag_pages() {
-        let page = r#"{"name":"a/b","tags":["testing","26.12-testing.58"]}"#;
-        assert_eq!(
-            tags_in_page(page).unwrap(),
-            vec!["testing", "26.12-testing.58"]
-        );
+        let page = r#"{"name":"a/b","tags":["testing","26.12-1T58"]}"#;
+        assert_eq!(tags_in_page(page).unwrap(), vec!["testing", "26.12-1T58"]);
         assert!(
             tags_in_page(r#"{"name":"a/b","tags":null}"#)
                 .unwrap()

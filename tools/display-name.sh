@@ -2,11 +2,10 @@
 # The name people read for a XeeonOS version (docs/updates.md), the same
 # rule as xctl's version::display:
 #
-#   27.1-2T3, 26.12-testing.481  -> 27.1 (testing build), 26.12 (testing build)
-#   27.1.1-1S25, 26.12.7         -> 27.1.1, 26.12.7
-#   27.1-2D7                     -> 27.1 (development build)
-#   26.12.8-0D1                  -> 26.12.8 (development build)
-#   anything else (26.12-dev.3)  -> unchanged
+#   27.1-2T3                -> 27.1 (testing build)
+#   27.1.1-1S25             -> 27.1.1
+#   27.1-2D7, 26.12.8-0D1   -> 27.1 (development build), 26.12.8 (...)
+#   anything else (26.12.7) -> unchanged
 #
 # Used for PRETTY_NAME in os-release (mkosi.postinst) and the titles of the
 # releases on GitHub. With a build code as second argument, the title form:
@@ -17,9 +16,9 @@ set -euo pipefail
 v=${1:?usage: display-name.sh <version> [<build code>]}
 code=${2:-}
 base=${v%%-*}
-if [[ $v =~ ^[0-9]+\.[0-9]+-([0-9]+T[0-9]+|testing\.[0-9]+(\.[0-9]+)*)$ ]]; then
+if [[ $v =~ ^[0-9]+\.[0-9]+-[0-9]+T[0-9]+$ ]]; then
     name="$base (testing build)"
-elif [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+S[0-9]+)?$ ]]; then
+elif [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+S[0-9]+$ ]]; then
     name=$base
 elif [[ $v =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?-[0-9]+D[0-9]+$ ]]; then
     name="$base (development build)"

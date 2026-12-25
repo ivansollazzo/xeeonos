@@ -12,8 +12,8 @@
 #                   would get (tools/next-stable.sh)
 #   anything     -> 27.1-2D4               (other pull requests)
 #
-# Without a build code (local builds) the names are the old ones:
-# 26.11-dev.0, 26.11.3-rc.12, 26.11-testing.57, 26.11.2.
+# Without a build code (local builds) the code is 0D0: older than any
+# published build.
 # XEEONOS_MONTH (YY.MM) overrides the month, for tests.
 #
 # With --channel, print the channel instead (the registry tag that
@@ -24,10 +24,9 @@ cd "$(dirname "$0")/.."
 
 month=${XEEONOS_MONTH:-$(date -u +%y.%-m)}
 branch=${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo dev)}}
-build=${GITHUB_RUN_NUMBER:-0}
 release=${XEEONOS_VERSION:-}
-code=${BUILD_CODE:-}
-if [[ -n $code && ! $code =~ ^[0-9]+[A-Z][0-9]+$ ]]; then
+code=${BUILD_CODE:-0D0}
+if [[ ! $code =~ ^[0-9]+[A-Z][0-9]+$ ]]; then
     echo "BUILD_CODE ($code) is not a build code like 2T15" >&2
     exit 1
 fi
@@ -55,16 +54,8 @@ if [[ ${1:-} == --channel ]]; then
     exit 0
 fi
 
-if [[ -n $code ]]; then
-    case $stage in
-        release) echo "$release-$code" ;;
-        rc) echo "$(tools/next-stable.sh)-$code" ;;
-        *) echo "$month-$code" ;;
-    esac
-elif [[ $stage == release ]]; then
-    echo "$release"
-elif [[ $stage == rc ]]; then
-    echo "$(tools/next-stable.sh)-rc.$build"
-else
-    echo "$month-$stage.$build"
-fi
+case $stage in
+    release) echo "$release-$code" ;;
+    rc) echo "$(tools/next-stable.sh)-$code" ;;
+    *) echo "$month-$code" ;;
+esac

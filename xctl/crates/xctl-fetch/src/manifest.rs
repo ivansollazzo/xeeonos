@@ -535,13 +535,13 @@ mod tests {
     #[test]
     fn newest() {
         let names: Vec<String> = [
-            "xeeonos_26.12-testing.9.efi",
-            "xeeonos_26.12-testing.12.efi",
+            "xeeonos_26.12-1T9.efi",
+            "xeeonos_26.12-1T12.efi",
             "SHA256SUMS",
         ]
         .map(String::from)
         .to_vec();
         let newest = versions_in(&names).into_iter().max_by(|a, b| compare(a, b));
-        assert_eq!(newest.as_deref(), Some("26.12-testing.12"));
+        assert_eq!(newest.as_deref(), Some("26.12-1T12"));
     }
 }

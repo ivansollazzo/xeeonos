@@ -377,13 +377,10 @@ class FileItemMenu {
 
         if (fileItem.isDirectory &&
             (fileItem.path !== null) &&
-            (selectedItemsNum === 1)) {
-            const terminalstring = this._Prefs.TerminalName;
-
-            const menuitem = Gio.MenuItem.new(
-                _('Open in {0}').replace('{0}', terminalstring),
-                null
-            );
+            (selectedItemsNum === 1) &&
+            this._Prefs.hasTerminal) {
+            // XeeonOS: "Open in Terminal", only when there is one.
+            const menuitem = Gio.MenuItem.new(_('Open in Terminal'), null);
 
             menuitem.set_action_and_target_value(
                 'app.openinterminal',
@@ -1261,8 +1258,10 @@ class FileItemActions {
             this._Prefs.TerminalGioList.some(t => {
                 let exec =
                     t.get_string(this._Enums.DESKTOPFILE_TERMINAL_EXEC_KEY);
-                if (exec === 'ptyxis')
-                    exec = `${exec} --new-window -d ${workingdir}`;
+                // XeeonOS: Ptyxis's Exec is "ptyxis --new-window"; it
+                // opens in the folder given with -d, not in its own cwd.
+                if (exec === 'ptyxis' || exec.startsWith('ptyxis '))
+                    exec = `ptyxis --new-window -d ${GLib.shell_quote(workingdir)}`;
                 let execswitch =
                     t.get_string(this._Enums.DESKTOPFILE_TERMINAL_EXEC_SWITCH);
                 execswitch = execswitch ? execswitch : '-e';

@@ -32,6 +32,9 @@ import {
 // module "Dash" did not export DASH_ANIMATION_TIME in old versions
 // so we just define it like it is defined in Dash;
 // taken from https://gitlab.gnome.org/GNOME/gnome-shell/-/blob/main/js/ui/dash.js
+
+// The app id of XeeonOS Desktop Icons (its .desktop file).
+const DESKTOP_ICONS_APP = 'io.github.xeeonos.DesktopIcons.desktop';
 const DASH_ANIMATION_TIME = Dash.DASH_ANIMATION_TIME ?? 200;
 const DASH_VISIBILITY_TIMEOUT = 3;
 
@@ -780,7 +783,12 @@ export const DockDash = GObject.registerClass({
 
         const favorites = AppFavorites.getAppFavorites().getFavoriteMap();
 
-        let running = this._appSystem.get_running();
+        // XeeonOS: never the desktop icons program (desktop/desktop-icons).
+        // Its windows become desktop windows only a moment after they
+        // appear, and meanwhile GNOME counts it as a running app, so its
+        // icon flashed in the dock at every login.
+        let running = this._appSystem.get_running().filter(app =>
+            app.get_id() !== DESKTOP_ICONS_APP);
         const dockManager = Docking.DockManager.getDefault();
         const {settings} = dockManager;
 

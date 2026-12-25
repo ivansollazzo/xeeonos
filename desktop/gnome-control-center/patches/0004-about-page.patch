@@ -1,8 +1,21 @@
 diff --git a/panels/system/about/cc-about-page.c b/panels/system/about/cc-about-page.c
-index deb2878..52b0d8c 100644
+index deb2878..c18d401 100644
 --- a/panels/system/about/cc-about-page.c
 +++ b/panels/system/about/cc-about-page.c
-@@ -971,6 +971,9 @@ cc_about_page_class_init (CcAboutPageClass *klass)
+@@ -395,7 +395,11 @@ get_os_image_version (void)
+ {
+     char *image_version = NULL;
+ 
+-    image_version = g_get_os_info ("IMAGE_VERSION");
++    /* XeeonOS: the build number alone (2T3, os-release XEEONOS_BUILD), not
++     * the technical name 27.1-2T3; builds without one keep IMAGE_VERSION. */
++    image_version = g_get_os_info ("XEEONOS_BUILD");
++    if (image_version == NULL)
++        image_version = g_get_os_info ("IMAGE_VERSION");
+ 
+     return image_version;
+ }
+@@ -971,6 +975,9 @@ cc_about_page_class_init (CcAboutPageClass *klass)
      gtk_widget_class_bind_template_callback (widget_class, on_release_notes_button_clicked_cb);
  }
  
@@ -12,7 +25,7 @@ index deb2878..52b0d8c 100644
  static void
  cc_about_page_init (CcAboutPage *self)
  {
-@@ -984,4 +987,6 @@ cc_about_page_init (CcAboutPage *self)
+@@ -984,4 +991,6 @@ cc_about_page_init (CcAboutPage *self)
      style_manager = adw_style_manager_get_default ();
      g_signal_connect_object (style_manager, "notify::dark", G_CALLBACK (setup_os_logo), self, G_CONNECT_SWAPPED);
      setup_os_logo (self);

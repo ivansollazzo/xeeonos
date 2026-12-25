@@ -851,3 +851,17 @@ pub fn tour(steps: Vec<Box<dyn Fn()>>) {
         glib::ControlFlow::Continue
     });
 }
+
+/// The name people read for a version (`27.1-2T3` -> "27.1 (testing build)",
+/// `27.1.1-1S25` -> "27.1.1"), the same rule as xctl's version::display.
+pub fn version_name(version: &str) -> String {
+    use xeeonos_apps_common::Readable;
+    match xeeonos_apps_common::readable(version) {
+        Readable::Testing(base) => tr("{version} (testing build)").replace("{version}", base),
+        Readable::Stable(base) => base.to_string(),
+        Readable::Development(base) => {
+            tr("{version} (development build)").replace("{version}", base)
+        }
+        Readable::Other(name) => name.to_string(),
+    }
+}

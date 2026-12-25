@@ -198,9 +198,12 @@ the defaults are in `zz-xeeonos.gschema.override`.
     frame.
 
     As the overview opens and closes (three fingers up or down, the Super
-    key), the bar stays in its place and fades, as in GNOME (its own style
-    change, 250 ms, or as long as a gesture takes to settle); the clear
-    bar's veil fades in the same time. The dock moves with the overview, and
+    key), the bar stays in its place. The solid bar fades, as in GNOME (its
+    own style change, 250 ms, or as long as a gesture takes to settle);
+    with the clear bar, the wallpaper's picture starts as the whole screen,
+    bar included, and its top edge comes down to GNOME's on the way, 1:1 with
+    the gesture (GNOME's picture is only the work area: the bar's part of the
+    wallpaper vanished in one frame). The dock moves with the overview, and
     with a window dragged over it.
 
     It also closes the login overview when XeeonOS Dock was enabled after
@@ -251,6 +254,16 @@ the defaults are in `zz-xeeonos.gschema.override`.
     the time on Clocks, the weather on Weather.
   - **AppIndicator** (Arch package): icons of background applications in the
     top bar.
+- **Sounds** (`desktop/sounds`): the sound theme Duetto, two round notes
+  that go up for "yes" (notification, device plugged in) and down for "no"
+  (unplugged, low battery). GNOME Shell's own files
+  (`/usr/share/gnome-shell/sounds`) are replaced with the same sounds.
+  Settings > Sound > Alert Sound offers only "Duetto" and
+  "None" (None turns every event sound off, as in GNOME); a user who had
+  chosen one of GNOME's alerts goes back to Duetto at the next login
+  (`xeeonos-desktop-files.service`). Settings >
+  Sound > Login Sound (`io.github.xeeonos.desktop login-sound`, off by
+  default) adds a greeting that XeeonOS Shell plays once after the login.
 - **Login screen**: GDM runs GNOME Shell without extensions, so
   `desktop/build.sh` adds `desktop/gdm/xeeonos-gdm.css` (a deep blue sky in
   the colours of "Colline" with a soft glow behind the user list,

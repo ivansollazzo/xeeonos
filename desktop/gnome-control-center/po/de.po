@@ -783,8 +783,8 @@ msgid "Lo_gin Sound"
 msgstr "_Anmeldeton"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:787
-msgid "Plays a short greeting after you log in"
-msgstr "Spielt nach dem Anmelden eine kurze Begrüßung ab"
+msgid "Plays a short sound after you log in"
+msgstr "Spielt nach dem Anmelden einen kurzen Klang ab"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:33
 msgid "Could not restart into Recovery"

@@ -777,8 +777,8 @@ msgid "Lo_gin Sound"
 msgstr "Som ao _entrar"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:787
-msgid "Plays a short greeting after you log in"
-msgstr "Reproduz uma breve saudação depois que você entra"
+msgid "Plays a short sound after you log in"
+msgstr "Reproduz um breve som depois que você entra"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:33
 msgid "Could not restart into Recovery"

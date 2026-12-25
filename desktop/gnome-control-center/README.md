@@ -34,9 +34,8 @@ patches/              small changes to GNOME's files, applied in order
   0010                  a page opened from the Overview slides in over it;
                         back (swipe, arrow, Alt+Left) returns to the Overview
   0011                  Sound: the login sound switch
-  0012                  Sound > Alert Sound: "Duetto" (the default) among
-                        the choices; opening the page no longer changes the
-                        alert to GNOME's "Click"
+  0012                  Sound > Alert Sound: only None and Duetto, in place
+                        of GNOME's four sounds
 po/                   our texts (domain xeeonos-settings), update.sh
 ```
 

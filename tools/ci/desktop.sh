@@ -97,6 +97,10 @@ as_test gsettings get org.gnome.desktop.interface accent-color | sed s,^,ACCENT-
 as_test gsettings get org.gnome.desktop.background picture-uri-dark | sed s,^,WALLPAPER-,
 test -s /usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl && echo WALLPAPER-FILE-OK
 as_test gsettings get org.gnome.desktop.sound theme-name | sed s,^,SOUND-THEME-,
+# An alert of GNOME's chosen before XeeonOS had its own: back to Duetto at login.
+as_test gsettings set org.gnome.desktop.sound theme-name __custom
+as_test systemctl --user restart xeeonos-desktop-files.service
+as_test gsettings get org.gnome.desktop.sound theme-name | sed s,^,SOUND-MIGRATED-,
 as_test gsettings get io.github.xeeonos.desktop login-sound | sed s,^,SOUND-login-,
 sounds_ok=1
 for file in /usr/share/gnome-shell/sounds/*; do
@@ -871,6 +875,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "WALLPAPER-'file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'" \
     --expect "WALLPAPER-FILE-OK" \
     --expect "SOUND-THEME-'duetto'" \
+    --expect "SOUND-MIGRATED-'duetto'" \
     --expect "SOUND-login-false" \
     --expect "SOUND-FILES-duetto" \
     --expect "DOCK-trash-true" \

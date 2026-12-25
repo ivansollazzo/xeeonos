@@ -1,134 +1,338 @@
 diff --git a/panels/sound/cc-alert-chooser-page.blp b/panels/sound/cc-alert-chooser-page.blp
 --- a/panels/sound/cc-alert-chooser-page.blp
 +++ b/panels/sound/cc-alert-chooser-page.blp
-@@ -17,6 +17,20 @@
-           [prefix]
-           CheckButton none_button {
-             valign: center;
-+            toggled => $toggled_cb(template);
-+          }
-+        }
-+
-+        /* XeeonOS: the alert of the default sound theme. */
-+        Adw.ActionRow {
+@@ -22,50 +22,12 @@
+         }
+ 
+         Adw.ActionRow {
+-          title: _("Click");
+-          activatable-widget: click_button;
++          /* XeeonOS: the alert of the sound theme, in place of GNOME's four. */
 +          title: "Duetto";
 +          activatable-widget: duetto_button;
-+
-+          [prefix]
+ 
+           [prefix]
+-          CheckButton click_button {
+-            valign: center;
+-            group: none_button;
+-            activate => $activate_cb(template);
+-            toggled => $toggled_cb(template);
+-          }
+-        }
+-
+-        Adw.ActionRow {
+-          title: _("String");
+-          activatable-widget: string_button;
+-
+-          [prefix]
+-          CheckButton string_button {
+-            valign: center;
+-            group: none_button;
+-            activate => $activate_cb(template);
+-            toggled => $toggled_cb(template);
+-          }
+-        }
+-
+-        Adw.ActionRow {
+-          title: _("Swing");
+-          activatable-widget: swing_button;
+-
+-          [prefix]
+-          CheckButton swing_button {
+-            valign: center;
+-            group: none_button;
+-            activate => $activate_cb(template);
+-            toggled => $toggled_cb(template);
+-          }
+-        }
+-
+-        Adw.ActionRow {
+-          title: _("Hum");
+-          activatable-widget: hum_button;
+-
+-          [prefix]
+-          CheckButton hum_button {
 +          CheckButton duetto_button {
-+            valign: center;
-+            group: none_button;
-+            activate => $activate_cb(template);
-             toggled => $toggled_cb(template);
-           }
-         }
+             valign: center;
+             group: none_button;
+             activate => $activate_cb(template);
 diff --git a/panels/sound/cc-alert-chooser-page.c b/panels/sound/cc-alert-chooser-page.c
 --- a/panels/sound/cc-alert-chooser-page.c
 +++ b/panels/sound/cc-alert-chooser-page.c
-@@ -28,6 +28,7 @@
+@@ -28,10 +28,7 @@
      AdwNavigationPage parent_instance;
  
      GtkCheckButton *none_button;
+-    GtkCheckButton *click_button;
+-    GtkCheckButton *string_button;
+-    GtkCheckButton *swing_button;
+-    GtkCheckButton *hum_button;
 +    GtkCheckButton *duetto_button;
-     GtkCheckButton *click_button;
-     GtkCheckButton *string_button;
-     GtkCheckButton *swing_button;
-@@ -40,6 +41,10 @@
+ 
+     GSoundContext *context;
+     GSettings *sound_settings;
+@@ -39,151 +36,15 @@
+ 
  G_DEFINE_FINAL_TYPE (CcAlertChooserPage, cc_alert_chooser_page, ADW_TYPE_NAVIGATION_PAGE)
  
- #define CUSTOM_THEME_NAME "__custom"
-+
-+/* XeeonOS: Duetto, the default sound theme, has its own alert. It is the one
-+ * in use until another is chosen here (that makes the __custom theme). */
+-#define CUSTOM_THEME_NAME "__custom"
++/* XeeonOS: the alert is the one of the sound theme (Duetto) or none, so there
++ * is no __custom theme in the home folder with GNOME's four alerts. */
 +#define DUETTO_BELL "/usr/share/sounds/duetto/stereo/bell.oga"
  
- static gchar *
- get_theme_dir (void)
-@@ -177,13 +182,27 @@
-     g_settings_set_string (self->sound_settings, "theme-name", CUSTOM_THEME_NAME);
- }
- 
-+static gboolean
-+is_duetto (GSettings *sound_settings)
-+{
-+    g_autofree gchar *theme = g_settings_get_string (sound_settings, "theme-name");
-+    return g_strcmp0 (theme, CUSTOM_THEME_NAME) != 0;
-+}
-+
+-static gchar *
+-get_theme_dir (void)
 +static void
-+set_duetto (CcAlertChooserPage *self)
-+{
-+    g_settings_set_boolean (self->sound_settings, "event-sounds", TRUE);
-+    g_settings_reset (self->sound_settings, "theme-name");
-+}
-+
- static void
- play_sound (CcAlertChooserPage *self, const gchar *name)
++play_sound (CcAlertChooserPage *self, const gchar *path)
  {
-     g_autofree gchar *path = NULL;
+-    return g_build_filename (g_get_user_data_dir (), "sounds", CUSTOM_THEME_NAME, NULL);
+-}
+-
+-static gchar *
+-get_sound_path (const gchar *name)
+-{
+-    g_autofree gchar *filename = NULL;
+-
+-    filename = g_strdup_printf ("%s.ogg", name);
+-    return g_build_filename (SOUND_DATA_DIR, "gnome", "default", "alerts", filename, NULL);
+-}
+-
+-static gchar *
+-get_alert_name (void)
+-{
+-    g_autofree gchar *dir = NULL;
+-    g_autofree gchar *path = NULL;
+-    g_autoptr(GFile) file = NULL;
+-    g_autoptr(GFileInfo) info = NULL;
+-    const gchar *target;
+-    g_autofree gchar *basename = NULL;
      g_autoptr(GError) error = NULL;
  
+-    dir = get_theme_dir ();
+-    path = g_build_filename (dir, "bell-terminal.ogg", NULL);
+-    file = g_file_new_for_path (path);
+-
+-    info = g_file_query_info (file, G_FILE_ATTRIBUTE_STANDARD_SYMLINK_TARGET, G_FILE_QUERY_INFO_NONE, NULL, &error);
+-    if (info == NULL) {
+-        if (!g_error_matches (error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND))
+-            g_warning ("Failed to get sound theme symlink %s: %s", path, error->message);
+-        return NULL;
+-    }
+-    target = g_file_info_get_attribute_byte_string (info, G_FILE_ATTRIBUTE_STANDARD_SYMLINK_TARGET);
+-    if (target == NULL)
+-        return NULL;
+-
+-    basename = g_path_get_basename (target);
+-    if (g_str_has_suffix (basename, ".ogg"))
+-        basename[strlen (basename) - 4] = '\0';
+-
+-    return g_steal_pointer (&basename);
+-}
+-
+-static void
+-set_sound_symlink (const gchar *alert_name, const gchar *name)
+-{
+-    g_autofree gchar *dir = NULL;
+-    g_autofree gchar *source_filename = NULL;
+-    g_autofree gchar *source_path = NULL;
+-    g_autofree gchar *target_path = NULL;
+-    g_autoptr(GFile) file = NULL;
+-    g_autoptr(GError) error = NULL;
+-
+-    dir = get_theme_dir ();
+-    source_filename = g_strdup_printf ("%s.ogg", alert_name);
+-    source_path = g_build_filename (dir, source_filename, NULL);
+-    target_path = get_sound_path (name);
+-
+-    file = g_file_new_for_path (source_path);
+-    if (!g_file_delete (file, NULL, &error)) {
+-        if (!g_error_matches (error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND))
+-            g_warning ("Failed to remove existing sound symbolic link %s: %s", source_path, error->message);
+-    }
+-    if (!g_file_make_symbolic_link (file, target_path, NULL, &error))
+-        g_warning ("Failed to make sound theme symbolic link %s->%s: %s", source_path, target_path, error->message);
+-}
+-
+-static void
+-update_dir_mtime (const char *dir_path)
+-{
+-    g_autoptr(GFile) dir = NULL;
+-    g_autoptr(GDateTime) now = NULL;
+-    g_autoptr(GError) mtime_error = NULL;
+-
+-    now = g_date_time_new_now_utc ();
+-    dir = g_file_new_for_path (dir_path);
+-    if (!g_file_set_attribute_uint64 (dir, G_FILE_ATTRIBUTE_TIME_MODIFIED, g_date_time_to_unix (now),
+-                                      G_FILE_QUERY_INFO_NONE, NULL, &mtime_error)) {
+-        g_warning ("Failed to update directory modification time for %s: %s", dir_path, mtime_error->message);
+-    }
+-}
+-
+-static void
+-set_custom_theme (CcAlertChooserPage *self, const gchar *name)
+-{
+-    g_autofree gchar *dir_path = NULL;
+-    g_autofree gchar *theme_path = NULL;
+-    g_autofree gchar *sounds_path = NULL;
+-    g_autoptr(GKeyFile) theme_file = NULL;
+-    g_autoptr(GVariant) default_theme = NULL;
+-    g_autoptr(GError) load_error = NULL;
+-    g_autoptr(GError) save_error = NULL;
+-
+-    dir_path = get_theme_dir ();
+-    g_mkdir_with_parents (dir_path, USER_DIR_MODE);
+-
+-    theme_path = g_build_filename (dir_path, "index.theme", NULL);
+-
+-    default_theme = g_settings_get_default_value (self->sound_settings, "theme-name");
+-
+-    theme_file = g_key_file_new ();
+-    if (!g_key_file_load_from_file (theme_file, theme_path, G_KEY_FILE_KEEP_COMMENTS, &load_error)) {
+-        if (!g_error_matches (load_error, G_FILE_ERROR, G_FILE_ERROR_NOENT))
+-            g_printerr ("Failed to load theme file %s: %s", theme_path, load_error->message);
+-    }
+-    g_key_file_set_string (theme_file, "Sound Theme", "Name", _("Custom"));
+-    if (default_theme != NULL)
+-        g_key_file_set_string (theme_file, "Sound Theme", "Inherits", g_variant_get_string (default_theme, NULL));
+-    g_key_file_set_string (theme_file, "Sound Theme", "Directories", ".");
+-
+-    if (!g_key_file_save_to_file (theme_file, theme_path, &save_error)) {
+-        g_warning ("Failed to save theme file %s: %s", theme_path, save_error->message);
+-    }
+-
+-    set_sound_symlink ("bell-terminal", name);
+-    set_sound_symlink ("bell-window-system", name);
+-
+-    /* Ensure canberra's event-sound-cache will get updated when g-s-d
+-     * clears the cached samples.
+-     */
+-    sounds_path = g_build_filename (g_get_user_data_dir (), "sounds", NULL);
+-    update_dir_mtime (sounds_path);
+-
+-    /* Ensure the g-s-d sound plugin which does non-recursive monitoring
+-     * notices the change even if the theme directory already existed.
+-     */
+-    update_dir_mtime (dir_path);
+-
+-    g_settings_set_boolean (self->sound_settings, "event-sounds", TRUE);
+-    g_settings_set_string (self->sound_settings, "theme-name", CUSTOM_THEME_NAME);
+-}
+-
+-static void
+-play_sound (CcAlertChooserPage *self, const gchar *name)
+-{
+-    g_autofree gchar *path = NULL;
+-    g_autoptr(GError) error = NULL;
+-
 -    path = get_sound_path (name);
-+    path = g_str_equal (name, "duetto") ? g_strdup (DUETTO_BELL) : get_sound_path (name);
      if (!gsound_context_play_simple (self->context, NULL, &error, GSOUND_ATTR_MEDIA_FILENAME, path, NULL)) {
          g_warning ("Failed to play alert sound %s: %s", path, error->message);
      }
-@@ -192,7 +211,9 @@
+@@ -192,29 +53,14 @@
  static void
  activate_cb (CcAlertChooserPage *self)
  {
 -    if (gtk_check_button_get_active (self->click_button))
+-        play_sound (self, "click");
+-    else if (gtk_check_button_get_active (self->string_button))
+-        play_sound (self, "string");
+-    else if (gtk_check_button_get_active (self->swing_button))
+-        play_sound (self, "swing");
+-    else if (gtk_check_button_get_active (self->hum_button))
+-        play_sound (self, "hum");
 +    if (gtk_check_button_get_active (self->duetto_button))
-+        play_sound (self, "duetto");
-+    else if (gtk_check_button_get_active (self->click_button))
-         play_sound (self, "click");
-     else if (gtk_check_button_get_active (self->string_button))
-         play_sound (self, "string");
-@@ -207,6 +228,8 @@
++        play_sound (self, DUETTO_BELL);
+ }
+ 
+ static void
+ toggled_cb (CcAlertChooserPage *self)
  {
-     if (gtk_check_button_get_active (self->none_button))
-         g_settings_set_boolean (self->sound_settings, "event-sounds", FALSE);
-+    else if (gtk_check_button_get_active (self->duetto_button))
-+        set_duetto (self);
-     else if (gtk_check_button_get_active (self->click_button))
-         set_custom_theme (self, "click");
-     else if (gtk_check_button_get_active (self->string_button))
-@@ -248,6 +271,7 @@
+-    if (gtk_check_button_get_active (self->none_button))
+-        g_settings_set_boolean (self->sound_settings, "event-sounds", FALSE);
+-    else if (gtk_check_button_get_active (self->click_button))
+-        set_custom_theme (self, "click");
+-    else if (gtk_check_button_get_active (self->string_button))
+-        set_custom_theme (self, "string");
+-    else if (gtk_check_button_get_active (self->swing_button))
+-        set_custom_theme (self, "swing");
+-    else if (gtk_check_button_get_active (self->hum_button))
+-        set_custom_theme (self, "hum");
++    g_settings_set_boolean (self->sound_settings, "event-sounds", !gtk_check_button_get_active (self->none_button));
+ }
+ 
+ static void
+@@ -248,10 +94,7 @@
                                                   "/org/gnome/control-center/sound/cc-alert-chooser-page.ui");
  
      gtk_widget_class_bind_template_child (widget_class, CcAlertChooserPage, none_button);
+-    gtk_widget_class_bind_template_child (widget_class, CcAlertChooserPage, click_button);
+-    gtk_widget_class_bind_template_child (widget_class, CcAlertChooserPage, string_button);
+-    gtk_widget_class_bind_template_child (widget_class, CcAlertChooserPage, swing_button);
+-    gtk_widget_class_bind_template_child (widget_class, CcAlertChooserPage, hum_button);
 +    gtk_widget_class_bind_template_child (widget_class, CcAlertChooserPage, duetto_button);
-     gtk_widget_class_bind_template_child (widget_class, CcAlertChooserPage, click_button);
-     gtk_widget_class_bind_template_child (widget_class, CcAlertChooserPage, string_button);
-     gtk_widget_class_bind_template_child (widget_class, CcAlertChooserPage, swing_button);
-@@ -273,8 +297,10 @@
  
-     alert_name = get_alert_name ();
+     gtk_widget_class_bind_template_callback (widget_class, activate_cb);
+     gtk_widget_class_bind_template_callback (widget_class, toggled_cb);
+@@ -260,7 +103,6 @@
+ void
+ cc_alert_chooser_page_init (CcAlertChooserPage *self)
+ {
+-    g_autofree gchar *alert_name = NULL;
+     g_autoptr(GError) error = NULL;
  
+     gtk_widget_init_template (GTK_WIDGET (self));
+@@ -271,27 +113,10 @@
+ 
+     self->sound_settings = g_settings_new (KEY_SOUNDS_SCHEMA);
+ 
+-    alert_name = get_alert_name ();
+-
 -    /* If user has selected an old sound alert, migrate them to click. */
 -    if (g_strcmp0 (alert_name, "click") != 0 && g_strcmp0 (alert_name, "hum") != 0
-+    /* If user has selected an old sound alert, migrate them to click.
-+     * XeeonOS: not when no alert was ever chosen, or opening this page would
-+     * change it. */
-+    if (!is_duetto (self->sound_settings) && g_strcmp0 (alert_name, "click") != 0 && g_strcmp0 (alert_name, "hum") != 0
-         && g_strcmp0 (alert_name, "string") != 0 && g_strcmp0 (alert_name, "swing") != 0) {
-         set_custom_theme (self, "click");
-         g_set_str (&alert_name, "click");
-@@ -282,6 +308,8 @@
- 
+-        && g_strcmp0 (alert_name, "string") != 0 && g_strcmp0 (alert_name, "swing") != 0) {
+-        set_custom_theme (self, "click");
+-        g_set_str (&alert_name, "click");
+-    }
+-
      if (!g_settings_get_boolean (self->sound_settings, "event-sounds"))
          set_button_active (self, self->none_button, TRUE);
-+    else if (is_duetto (self->sound_settings))
+-    else if (g_strcmp0 (alert_name, "click") == 0)
+-        set_button_active (self, self->click_button, TRUE);
+-    else if (g_strcmp0 (alert_name, "hum") == 0)
+-        set_button_active (self, self->hum_button, TRUE);
+-    else if (g_strcmp0 (alert_name, "string") == 0)
+-        set_button_active (self, self->string_button, TRUE);
+-    else if (g_strcmp0 (alert_name, "swing") == 0)
+-        set_button_active (self, self->swing_button, TRUE);
+-    else if (alert_name != NULL)
+-        g_warning ("Current alert sound has unknown name %s", alert_name);
++    else
 +        set_button_active (self, self->duetto_button, TRUE);
-     else if (g_strcmp0 (alert_name, "click") == 0)
-         set_button_active (self, self->click_button, TRUE);
-     else if (g_strcmp0 (alert_name, "hum") == 0)
-@@ -312,6 +340,8 @@
+ }
  
+ CcAlertChooserPage *
+@@ -303,23 +128,12 @@
+ const gchar *
+ get_selected_alert_display_name (void)
+ {
+-    g_autofree gchar *alert_name = NULL;
+     g_autoptr(GSettings) sound_settings = NULL;
+ 
+     sound_settings = g_settings_new (KEY_SOUNDS_SCHEMA);
+ 
+-    alert_name = get_alert_name ();
+-
      if (!g_settings_get_boolean (sound_settings, "event-sounds"))
          return _("None");
-+    else if (is_duetto (sound_settings))
+-    else if (g_strcmp0 (alert_name, "click") == 0)
+-        return _("Click");
+-    else if (g_strcmp0 (alert_name, "hum") == 0)
+-        return _("Hum");
+-    else if (g_strcmp0 (alert_name, "string") == 0)
+-        return _("String");
+-    else if (g_strcmp0 (alert_name, "swing") == 0)
+-        return _("Swing");
+     else
+-        return _("Unknown");
 +        return "Duetto";
-     else if (g_strcmp0 (alert_name, "click") == 0)
-         return _("Click");
-     else if (g_strcmp0 (alert_name, "hum") == 0)
+ }

@@ -252,8 +252,10 @@ the defaults are in `zz-xeeonos.gschema.override`.
   that go up for "yes" (notification, device plugged in) and down for "no"
   (unplugged, low battery). GNOME Shell's own files
   (`/usr/share/gnome-shell/sounds`) are replaced with the same sounds.
-  Settings > Sound > Alert Sound changes the alert only ("Duetto", the
-  default, or one of GNOME's). Settings >
+  Settings > Sound > Alert Sound offers only "Duetto" and
+  "None" (None turns every event sound off, as in GNOME); a user who had
+  chosen one of GNOME's alerts goes back to Duetto at the next login
+  (`xeeonos-desktop-files.service`). Settings >
   Sound > Login Sound (`io.github.xeeonos.desktop login-sound`, off by
   default) adds a greeting that XeeonOS Shell plays once after the login.
 - **Login screen**: GDM runs GNOME Shell without extensions, so

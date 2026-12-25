@@ -777,7 +777,7 @@ xeeonos_sound_panel_extend (GtkWidget *alert)
     row = adw_switch_row_new ();
     adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), XE_("Lo_gin Sound"));
     adw_preferences_row_set_use_underline (ADW_PREFERENCES_ROW (row), TRUE);
-    adw_action_row_set_subtitle (ADW_ACTION_ROW (row), XE_("Plays a short sound after you log in"));
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (row), XE_("Play a short sound when you log in"));
     settings = g_settings_new (DESKTOP_SCHEMA);
     g_settings_bind (settings, "login-sound", row, "active", G_SETTINGS_BIND_DEFAULT);
     g_object_set_data_full (G_OBJECT (row), "xe-settings", settings, g_object_unref);

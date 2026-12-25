@@ -782,8 +782,8 @@ msgid "Lo_gin Sound"
 msgstr "Son d’ouverture de _session"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c:787
-msgid "Plays a short sound after you log in"
-msgstr "Joue un court son après l’ouverture de session"
+msgid "Play a short sound when you log in"
+msgstr "Jouer un court son à l’ouverture de session"
 
 #: desktop/gnome-control-center/panels/xeeonos/xe-maintenance.c:33
 msgid "Could not restart into Recovery"

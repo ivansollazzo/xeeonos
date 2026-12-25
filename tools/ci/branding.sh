@@ -20,9 +20,8 @@
 #    keyboard is a USB one, with no PS/2 keyboard (as on most computers): its
 #    drivers must be in the initrd. The password has a "-", typed with the
 #    Italian layout (the key that is "/" on a US keyboard): the initrd uses
-#    the system's layout. Esc shows the full log on the kernel's text
-#    console (plymouth.prefer-fbcon; the screenshot is printed in the log to
-#    look at), Esc again the password field.
+#    the system's layout. Esc shows the full log (in Adwaita Mono, not
+#    squares: the screenshot is printed in the log to look at).
 #
 # While Plymouth runs it owns the console, so the answers go straight to the
 # serial port. plymouth.ignore-serial-consoles: draw on the screen although
@@ -36,7 +35,6 @@ rm -f out/efivars-branding.fd out/screen-*.ppm
 cat > out/branding-1.sh <<'EOF'
 exec > /dev/ttyS0 2>&1
 grep -q quiet.splash.loglevel=3 /proc/cmdline && echo CMDLINE-SILENT
-grep -qw plymouth.prefer-fbcon /proc/cmdline && echo CMDLINE-FBCON
 sed s,^,PRINTK-, /proc/sys/kernel/printk
 plymouth --ping && echo PLYMOUTH-RUNNING
 plymouth-set-default-theme | sed s,^,THEME-,
@@ -82,7 +80,6 @@ tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
     --credential "branding-1=out/branding-1.sh" \
     --run "/bin/sh /run/credentials/@system/branding-1" \
     --expect "CMDLINE-SILENT" \
-    --expect "CMDLINE-FBCON" \
     --expect "PRINTK-3\\s" \
     --expect "PLYMOUTH-RUNNING" \
     --expect "THEME-xeeonos" \

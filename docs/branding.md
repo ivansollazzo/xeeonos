@@ -73,14 +73,15 @@ shutdown, when it has changed; in the initrd
 `xeeonos-plymouth-language.service` reads it and sends the texts to the
 theme (`/usr/lib/xeeonos/plymouth-language`: Italian, German, French,
 Spanish, Portuguese; English otherwise). The font is Adwaita Sans, the
-same as GNOME's, in the initrd too (`mkosi.initrd.conf`): Plymouth,
-without fontconfig in the initrd, opens `/usr/share/fonts/Plymouth.ttf`, a
-link to it. Esc shows the full log on the kernel's text console, in the
-kernel's own font (`plymouth.prefer-fbcon` on the kernel command line), and
-Esc again brings the boot screen back. Plymouth's own log viewer is not
-used: it needs a monospace font in regular and bold, and when a face was
-missing it ran `fc-match` for every line once the system had started, which
-held Recovery back for about 90 seconds.
+same as GNOME's, in the initrd too (`mkosi.initrd.conf`), with Adwaita Mono
+(regular and bold: systemd writes the names of the services in bold) for the
+full log that Esc shows: Plymouth, without fontconfig in the initrd, opens
+`/usr/share/fonts/Plymouth.ttf`, `Plymouth-monospace.ttf` and
+`Plymouth-monospace-bold.ttf`, links to the three. Without the bold face the
+names of the services were squares, and Plymouth ran `fc-match` for every
+line once the system had started, which held Recovery back for about 90
+seconds. (`plymouth.prefer-fbcon`, the kernel's own console for the log,
+crashes the script plugin of this Plymouth in `ply_console_viewer_hide`.)
 
 ### When a step takes long
 

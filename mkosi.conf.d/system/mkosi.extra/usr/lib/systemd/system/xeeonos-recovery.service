@@ -11,7 +11,7 @@ Conflicts=getty@tty1.service
 Type=idle
 # The boot screen covers the console: close it before the dialogs. At most
 # 10 s: a Plymouth that does not answer must not hold Recovery back (its
-# log viewer once took 90 s; now Esc uses the kernel's console instead).
+# log viewer once took 90 s, missing its bold font).
 ExecStartPre=-/usr/bin/timeout 10 /usr/bin/plymouth quit
 # The graphical Recovery (XeeonOS Assistant), or the text version of xctl.
 ExecStart=/usr/lib/xeeonos/assistant recovery

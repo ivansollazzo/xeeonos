@@ -46,7 +46,11 @@ if test -n "$user"; then
     pgrep -u "$user" -l -x gnome-shell | sed s,^,GREETER-,
     # Time for a screenshot of the login screen (its logo: 32 pixels high).
     echo SHOW-GREETER
-    sleep 40
+    sleep 35
+    # The password page (Enter on the user, a few letters typed, then
+    # Escape back to the list), pressed from outside.
+    echo SHOW-PASSWORD
+    sleep 30
 else
     diag gdm-greeter
 fi
@@ -751,6 +755,9 @@ TIMEOUT=3000 tools/boot-test.sh \
     --setup out/setup.txt \
     --wait "SHOW-GREETER" 20 \
     --shot "SHOW-GREETER" out/screen-greeter.ppm \
+    --keys "SHOW-PASSWORD" "ret" --wait "SHOW-PASSWORD" 6 \
+    --keys "SHOW-PASSWORD" "x x x x x x x x" --wait "SHOW-PASSWORD" 2 \
+    --shot "SHOW-PASSWORD" out/screen-password.ppm --keys "SHOW-PASSWORD" "esc" \
     --wait "SHOW-DESKTOP" 20 \
     --shot "SHOW-DESKTOP" out/screen-desktop.ppm \
     --wait "SHOW-WINDOW" 15 \
@@ -970,7 +977,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "XeeonOS Shell: login overview done \(overview visible: false\)" \
     out/disk.raw out/serial-desktop.log || rc=$?
 # The screenshots in the log, also when something above failed.
-for shot in greeter desktop window qs-window cal-window qs-window125 cal-window125 \
+for shot in greeter password desktop window qs-window cal-window qs-window125 cal-window125 \
     qs-window150 cal-window150 qs-window200 cal-window200 \
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
     glasswin-100 glasswin-125 glasswin-150 \

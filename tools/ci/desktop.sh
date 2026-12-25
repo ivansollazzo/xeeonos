@@ -175,7 +175,12 @@ geom() {
 # corners of the window glass at every scale (Ivan's 4K at 150% showed the
 # glass past the rounded top-left corner). GLASSWIN- lines: where XeeonOS
 # Shell put the glass.
-glass_window() { # <name>
+glass_window() { # <name> [settings|files] [dark|light] [noinset]
+    local app=${2:-settings} style=${3:-dark} id=org.gnome.Settings
+    [ "$app" = files ] && id=org.gnome.Nautilus
+    # EXPERIMENT (to be removed): the shell leaves out the 1-device-pixel
+    # inset of the window glass while this file exists.
+    if [ "${4:-}" = noinset ]; then touch /tmp/xeeonos-glass-noinset; else rm -f /tmp/xeeonos-glass-noinset; fi
     # A red wallpaper (so the glass, the blurred wallpaper, is red) and the
     # dark style; behind Settings a maximized terminal window of its own
     # (dark), which closes by itself when its command ends, after the shot
@@ -189,16 +194,21 @@ glass_window() { # <name>
     wall_dark=$(as_test gsettings get org.gnome.desktop.background picture-uri-dark)
     as_test gsettings set org.gnome.desktop.background picture-uri file:///tmp/xeeonos-red.svg
     as_test gsettings set org.gnome.desktop.background picture-uri-dark file:///tmp/xeeonos-red.svg
-    as_test gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+    [ "$style" = dark ] && as_test gsettings set org.gnome.desktop.interface color-scheme prefer-dark
     runuser -u test -- env $session_vars ptyxis --new-window --maximize -- sleep 90 >>/tmp/ptyxis.log 2>&1 &
     sleep 15
-    runuser -u test -- env $session_vars gnome-control-center system >>/tmp/settings-glass.log 2>&1 &
+    if [ "$app" = files ]; then
+        runuser -u test -- env $session_vars nautilus --new-window >>/tmp/files-glass.log 2>&1 &
+    else
+        runuser -u test -- env $session_vars gnome-control-center system >>/tmp/settings-glass.log 2>&1 &
+    fi
     sleep 25
     echo "SHOW-GLASSWIN-$1"
     sleep 25
-    journalctl -b --no-pager -o cat _UID="$uid" | grep 'XeeonOS Shell: window glass of org.gnome.Settings frame' \
+    journalctl -b --no-pager -o cat _UID="$uid" | grep "XeeonOS Shell: window glass of $id frame" \
         | tail -1 | sed "s,^.*frame ,GLASSWIN-$1 frame ,"
-    pkill -u test -x gnome-control-c || true
+    if [ "$app" = files ]; then pkill -u test -x nautilus || true; else pkill -u test -x gnome-control-c || true; fi
+    rm -f /tmp/xeeonos-glass-noinset
     as_test gsettings set org.gnome.desktop.background picture-uri "$wall"
     as_test gsettings set org.gnome.desktop.background picture-uri-dark "$wall_dark"
     as_test gsettings set org.gnome.desktop.interface color-scheme default
@@ -286,6 +296,8 @@ scale() { # <scale>
 # logical pixels; at 200% it never does: it opens maximized, square).
 scale 1.25
 glass_window 125
+glass_window files125 files
+glass_window files125-noinset files dark noinset
 scale 1.5
 echo SHOW-QS-window150
 sleep 45
@@ -294,6 +306,10 @@ echo SHOW-CAL-window150
 sleep 45
 geom cal-window150 datemenu
 glass_window 150
+glass_window files150 files
+glass_window files150-noinset files dark noinset
+glass_window files150-light files light
+glass_window files150-light-noinset files light noinset
 scale 2
 echo SHOW-QS-window200
 sleep 45
@@ -690,7 +706,7 @@ runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
 SCRIPT
 rm -f out/screen-*.ppm
 rc=0
-TIMEOUT=3000 tools/boot-test.sh \
+TIMEOUT=3600 tools/boot-test.sh \
     --setup out/setup.txt \
     --wait "SHOW-GREETER" 20 \
     --shot "SHOW-GREETER" out/screen-greeter.ppm \
@@ -710,11 +726,17 @@ TIMEOUT=3000 tools/boot-test.sh \
     --keys "SHOW-CAL-window125" "meta_l-v" --wait "SHOW-CAL-window125" 8 \
     --shot "SHOW-CAL-window125" out/screen-cal-window125.ppm --keys "SHOW-CAL-window125" "esc" \
     --wait "SHOW-GLASSWIN-125" 12 --shot "SHOW-GLASSWIN-125" out/screen-glasswin-125.ppm \
+    --wait "SHOW-GLASSWIN-files125" 12 --shot "SHOW-GLASSWIN-files125" out/screen-glasswin-files125.ppm \
+    --wait "SHOW-GLASSWIN-files125-noinset" 12 --shot "SHOW-GLASSWIN-files125-noinset" out/screen-glasswin-files125-noinset.ppm \
     --keys "SHOW-QS-window150" "meta_l-s" --wait "SHOW-QS-window150" 12 \
     --shot "SHOW-QS-window150" out/screen-qs-window150.ppm --keys "SHOW-QS-window150" "esc" \
     --keys "SHOW-CAL-window150" "meta_l-v" --wait "SHOW-CAL-window150" 12 \
     --shot "SHOW-CAL-window150" out/screen-cal-window150.ppm --keys "SHOW-CAL-window150" "esc" \
     --wait "SHOW-GLASSWIN-150" 12 --shot "SHOW-GLASSWIN-150" out/screen-glasswin-150.ppm \
+    --wait "SHOW-GLASSWIN-files150" 12 --shot "SHOW-GLASSWIN-files150" out/screen-glasswin-files150.ppm \
+    --wait "SHOW-GLASSWIN-files150-noinset" 12 --shot "SHOW-GLASSWIN-files150-noinset" out/screen-glasswin-files150-noinset.ppm \
+    --wait "SHOW-GLASSWIN-files150-light" 12 --shot "SHOW-GLASSWIN-files150-light" out/screen-glasswin-files150-light.ppm \
+    --wait "SHOW-GLASSWIN-files150-light-noinset" 12 --shot "SHOW-GLASSWIN-files150-light-noinset" out/screen-glasswin-files150-light-noinset.ppm \
     --keys "SHOW-QS-window200" "meta_l-s" --wait "SHOW-QS-window200" 12 \
     --shot "SHOW-QS-window200" out/screen-qs-window200.ppm --keys "SHOW-QS-window200" "esc" \
     --keys "SHOW-CAL-window200" "meta_l-v" --wait "SHOW-CAL-window200" 12 \
@@ -900,6 +922,8 @@ for shot in greeter desktop window qs-window cal-window qs-window125 cal-window1
     qs-window150 cal-window150 qs-window200 cal-window200 \
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
     glasswin-100 glasswin-125 glasswin-150 \
+    glasswin-files125 glasswin-files125-noinset glasswin-files150 glasswin-files150-noinset \
+    glasswin-files150-light glasswin-files150-light-noinset \
     settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-multitasking \
     settings-privacy settings-nodock settings-glass gtk3-light gtk3-dark; do
     if [[ -e out/screen-$shot.ppm ]]; then

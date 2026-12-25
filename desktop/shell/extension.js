@@ -2068,7 +2068,8 @@ class WindowGlass extends Clutter.Actor {
         // drawn (the window's edge falls inside it): the glass stays one
         // device pixel inside the frame there, its corners concentric.
         const scale = global.display.get_monitor_scale(win.get_monitor());
-        const inset = scale % 1 ? 1 / scale : 0;
+        // EXPERIMENT (to be removed): no inset while Test desktop asks.
+        const inset = GLib.file_test('/tmp/xeeonos-glass-noinset', GLib.FileTest.EXISTS) ? 0 : scale % 1 ? 1 / scale : 0;
         // The frame is in the stage's logical pixels, as GTK's sizes.
         const [sx, sw] = sidebarStrip(sidebar, frame.width);
         const sy = Math.min(sidebar?.top ?? 0, frame.height - 1);

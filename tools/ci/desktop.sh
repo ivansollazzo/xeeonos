@@ -96,6 +96,13 @@ done
 as_test gsettings get org.gnome.desktop.interface accent-color | sed s,^,ACCENT-,
 as_test gsettings get org.gnome.desktop.background picture-uri-dark | sed s,^,WALLPAPER-,
 test -s /usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl && echo WALLPAPER-FILE-OK
+as_test gsettings get org.gnome.desktop.sound theme-name | sed s,^,SOUND-THEME-,
+sounds_ok=1
+for file in /usr/share/gnome-shell/sounds/*; do
+    ours=/usr/share/sounds/xeeonos/stereo/$(basename "$file")
+    [[ -s $ours && $(sha256sum < "$file") == "$(sha256sum < "$ours")" ]] || { sounds_ok=0; echo "SOUND-FILE-not-ours-$file"; }
+done
+[[ $sounds_ok = 1 && -s /usr/share/sounds/xeeonos/stereo/bell-window-system.oga ]] && echo SOUND-FILES-xeeonos
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-trash | sed s,^,DOCK-trash-,
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-mounts | sed s,^,DOCK-drives-,
 as_test gsettings get org.gnome.shell.extensions.xeeonos-desktop-icons show-trash | sed s,^,ICONS-trash-,
@@ -857,6 +864,8 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "ACCENT-'slate'" \
     --expect "WALLPAPER-'file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'" \
     --expect "WALLPAPER-FILE-OK" \
+    --expect "SOUND-THEME-'xeeonos'" \
+    --expect "SOUND-FILES-xeeonos" \
     --expect "DOCK-trash-true" \
     --expect "DOCK-drives-false" \
     --expect "ICONS-trash-false" \

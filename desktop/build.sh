@@ -13,6 +13,7 @@
 #     background added;
 #   - the theme of GTK 3 applications (gtk3/): adw-gtk3 in the XeeonOS
 #     colours;
+#   - the sounds (sounds/): the theme "xeeonos" and GNOME Shell's own files;
 #   - the glass module (glass/): marks the windows of libadwaita
 #     applications that show a sidebar (docs/desktop.md, "Glass").
 # AppIndicator comes from Arch (gnome-shell-extension-appindicator).
@@ -59,6 +60,9 @@ install -Dm0644 "$here/icons/view-app-grid-user-symbolic.svg" \
 
 # The theme of GTK 3 applications.
 "$here/gtk3/install.sh" "$root"
+
+# The sounds.
+"$here/sounds/install.sh" "$root"
 
 # Glass: a GIO module (GIO_EXTRA_MODULES, environment.d and the Flatpak
 # override). It links only GLib, so the same file works in every Flatpak

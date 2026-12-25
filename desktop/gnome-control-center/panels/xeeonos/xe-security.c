@@ -551,11 +551,16 @@ open_clicked (Firewall *f)
     adw_dialog_present (ADW_DIALOG (o->dialog), GTK_WIDGET (f->page));
 }
 
-/* Who opened a port, when it is known. */
+/* Who opened a port, when it is known: the SSH server while it is on
+ * (xctl ssh-server), the extension Sharing. Only ports opened by hand get a
+ * close button; the others close with what opened them. */
 static const char *
-port_owner (const char *number)
+port_owner (const char *number, JsonObject *state)
 {
-    if (g_str_equal (number, "22"))
+    JsonObject *ssh = xe_obj (state, "ssh");
+
+    if (g_str_equal (number, "22")
+        && (xe_bool (ssh, "running", FALSE) || xe_bool (ssh, "enabled", FALSE)))
         return XE_("Secure Shell");
     if (g_str_equal (number, "53317"))
         return XE_("Sharing (opened by the extension)");
@@ -592,12 +597,16 @@ firewall_state (JsonObject *state, gpointer data)
     for (guint i = 0; i < order->len; i++) {
         const char *number = g_ptr_array_index (order, i);
         guint bits = GPOINTER_TO_UINT (g_hash_table_lookup (protos, number));
-        const char *owner = port_owner (number);
+        const char *owner = port_owner (number, state);
         g_autofree char *title = g_strdup_printf ("%s %s", number,
                                                   bits == 3 ? XE_("TCP and UDP") : bits == 1 ? "TCP" : "UDP");
         GtkWidget *row = xe_row (title, owner ? owner : XE_("Opened by hand"), NULL);
-        GtkWidget *close = gtk_button_new_from_icon_name ("user-trash-symbolic");
+        GtkWidget *close;
 
+        adw_preferences_group_add (f->ports, row);
+        if (owner != NULL)
+            continue;
+        close = gtk_button_new_from_icon_name ("user-trash-symbolic");
         gtk_widget_set_valign (close, GTK_ALIGN_CENTER);
         gtk_widget_add_css_class (close, "flat");
         gtk_widget_set_tooltip_text (close, XE_("Close Port"));
@@ -606,7 +615,6 @@ firewall_state (JsonObject *state, gpointer data)
         g_object_set_data (G_OBJECT (close), "xe-udp", GINT_TO_POINTER ((bits & 2) != 0));
         g_signal_connect (close, "clicked", G_CALLBACK (close_clicked), f);
         adw_action_row_add_suffix (ADW_ACTION_ROW (row), close);
-        adw_preferences_group_add (f->ports, row);
     }
     /* What the extensions that are on open (docs/firewall.md): closed by
      * turning the extension off, so no close button here. */

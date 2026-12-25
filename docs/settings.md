@@ -135,10 +135,11 @@ descriptions are translated with the pages' own texts
   The page reads the state from `/var/lib/xeeonos/encryption`
   (written at boot by `xeeonos-encryption-state.service` and by xctl), so
   it needs no root to show it ([encryption.md](encryption.md)).
-- **Firewall**: closed to incoming connections; the open ports, each
-  removable, and **Open a Port…** (`xctl firewall allow|deny`); below them
-  what the extensions that are on open (printing, scanner), without a close
-  button: they close when the extension is turned off.
+- **Firewall**: closed to incoming connections; the open ports and
+  **Open a Port…** (`xctl firewall allow|deny`). Only the ports opened by
+  hand have a close button: 22 while the SSH server is on, 53317 of Sharing
+  and what the included extensions open (printing, scanner) close with what
+  opened them.
 - **Snapshots**: the copies of the data partition, and **Take Now**; bringing one back happens in Recovery
   ([snapshots.md](snapshots.md)).
 - **Disk Health**: what the daily check found, and **Check Now**.

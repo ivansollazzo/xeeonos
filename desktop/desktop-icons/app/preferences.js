@@ -776,26 +776,26 @@ class Preferences {
                 .get_string(this._Enums.DCONF_TERMINAL_EXEC_KEY);
         }
 
-        let terminal;
-        let terminalappinfo;
+        // XeeonOS: the terminal of the system is Ptyxis (GNOME Console is
+        // not installed, and newer GNOME has no setting for the default
+        // terminal, so defaultTerminal is usually null): Ptyxis first,
+        // then the others, the one named by the old setting before them.
+        const terminals = [
+            'org.gnome.Ptyxis.desktop',
+            'org.gnome.Console.desktop',
+            'org.gnome.Terminal.desktop',
+        ];
+        if (defaultTerminal === 'gnome-terminal')
+            terminals.unshift('org.gnome.Terminal.desktop');
+        else if (defaultTerminal === 'gnome-console')
+            terminals.unshift('org.gnome.Console.desktop');
 
-        switch (defaultTerminal) {
-        case 'gnome-terminal':
-            terminal = 'org.gnome.Terminal.desktop';
-            terminalappinfo = DesktopAppInfo.new(terminal);
-            if (!terminalappinfo) {
-                terminal = 'org.gnome.Ptyxis.desktop';
-                terminalappinfo = DesktopAppInfo.new(terminal);
-            }
-
-            break;
-        case 'gnome-console':
-        default:
-            terminal = 'org.gnome.Console.desktop';
-            terminalappinfo = DesktopAppInfo.new(terminal);
+        for (const terminal of terminals) {
+            const terminalappinfo = DesktopAppInfo.new(terminal);
+            if (terminalappinfo)
+                return [terminalappinfo];
         }
-
-        return  terminalappinfo ? [terminalappinfo] : [];
+        return [];
     }
 
     async _updateTerminalXdgConf() {
@@ -1026,6 +1026,13 @@ class Preferences {
 
     get TerminalExecString() {
         return this._terminalExecString;
+    }
+
+    // XeeonOS: a terminal to open folders in (the menus hide the item
+    // without one).
+    get hasTerminal() {
+        return Boolean(this._terminal) ||
+            Boolean(GLib.find_program_in_path(this._Enums.XDG_TERMINAL_EXEC));
     }
 
     get TerminalName() {

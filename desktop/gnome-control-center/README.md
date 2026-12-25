@@ -15,7 +15,7 @@ panels/xeeonos/       our pages, in C (GTK 4 + libadwaita), GPL-3.0-or-later
   xe-glass.c            Appearance > Glass Effect (row and page)
   xe-hooks.c            what the patches call: rows in System, Privacy,
                         Power (Hibernation), About, Secure Shell,
-                        Multitasking (workspace indicator)
+                        Multitasking (workspace indicator), Sound (login sound)
   cc-desktop-icons-panel.c  the Desktop panel (XeeonOS Desktop Icons, desktop/desktop-icons)
   cc-overview-panel.c   the Overview panel, the first page of Settings
   cc-dock-panel.c       the Dock panel (XeeonOS Dock, desktop/dock)
@@ -33,6 +33,7 @@ patches/              small changes to GNOME's files, applied in order
   0009                  Multitasking: the workspace indicator switch
   0010                  a page opened from the Overview slides in over it;
                         back (swipe, arrow, Alt+Left) returns to the Overview
+  0011                  Sound: the login sound switch
 po/                   our texts (domain xeeonos-settings), update.sh
 ```
 

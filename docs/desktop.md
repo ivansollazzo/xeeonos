@@ -248,11 +248,13 @@ the defaults are in `zz-xeeonos.gschema.override`.
     the time on Clocks, the weather on Weather.
   - **AppIndicator** (Arch package): icons of background applications in the
     top bar.
-- **Sounds** (`desktop/sounds`): the sound theme `xeeonos`, two round notes
+- **Sounds** (`desktop/sounds`): the sound theme Duetto, two round notes
   that go up for "yes" (notification, device plugged in) and down for "no"
   (unplugged, low battery). GNOME Shell's own files
   (`/usr/share/gnome-shell/sounds`) are replaced with the same sounds.
-  Settings > Sound > Alert Sound still changes the alert only.
+  Settings > Sound > Alert Sound still changes the alert only. Settings >
+  Sound > Login Sound (`io.github.xeeonos.desktop login-sound`, off by
+  default) adds a greeting that XeeonOS Shell plays once after the login.
 - **Login screen**: GDM runs GNOME Shell without extensions, so
   `desktop/build.sh` adds `desktop/gdm/xeeonos-gdm.css` (the blurred dark
   X as background) to the shell theme

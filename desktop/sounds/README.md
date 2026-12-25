@@ -1,6 +1,6 @@
-# XeeonOS sounds
+# Duetto, the XeeonOS sounds
 
-The sound theme `xeeonos`: two short round notes that go **up for "yes"** and
+Duetto ("duet") is the sound theme `duetto`: two short round notes that go **up for "yes"** and
 **down for "no"**. Plugging something in and taking it out are the same two
 notes, mirrored.
 
@@ -16,9 +16,10 @@ notes, mirrored.
 | `dialog-error` | two low clashing hits | apps |
 | `bell` | one | the alert sound (Tab without results in a terminal...) |
 | `audio-volume-change` | one, quiet | GNOME Shell, volume keys |
-| `screen-capture` | two soft clicks | GNOME Shell, screenshots |
+| `screen-capture` | the shutter of a camera | GNOME Shell, screenshots |
+| `desktop-login` | three, up | XeeonOS Shell, after the login; off by default (Settings > Sound > Login Sound) |
 
-- `xeeonos/` is the theme as installed in `/usr/share/sounds`. Names it does
+- `duetto/` is the theme as installed in `/usr/share/sounds`. Names it does
   not have come from the freedesktop theme.
 - GNOME Shell plays its sounds from `/usr/share/gnome-shell/sounds`, not from
   the theme, so `install.sh` replaces those files too.
@@ -26,7 +27,7 @@ notes, mirrored.
   `zz-xeeonos.gschema.override`.
 - `generate.py` draws every file from the notes written in it. The files are
   kept in the repository, so the image has exactly the ones that were chosen.
-  To change a sound: edit the notes, run `./generate.py xeeonos/stereo`,
+  To change a sound: edit the notes, run `./generate.py duetto/stereo`,
   listen.
 
 Loudness (EBU R128, loudest moment): -18 LUFS, a little more for low battery

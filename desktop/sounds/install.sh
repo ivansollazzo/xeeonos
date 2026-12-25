@@ -3,11 +3,11 @@
 #   install.sh <root>
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-theme=$1/usr/share/sounds/xeeonos
+theme=$1/usr/share/sounds/duetto
 shell=$1/usr/share/gnome-shell/sounds
 
-install -Dm0644 "$here/xeeonos/index.theme" "$theme/index.theme"
-install -Dm0644 -t "$theme/stereo" "$here"/xeeonos/stereo/*.oga
+install -Dm0644 "$here/duetto/index.theme" "$theme/index.theme"
+install -Dm0644 -t "$theme/stereo" "$here"/duetto/stereo/*.oga
 
 # Other names for the same event. Without them the inherited theme
 # (freedesktop) would answer with a sound of another family.
@@ -21,5 +21,5 @@ also screen-capture camera-shutter
 # GNOME Shell plays these from its own folder, not from the sound theme.
 # Every sound it ships must have ours: a new one fails the build here.
 for file in /usr/share/gnome-shell/sounds/*; do
-    install -Dm0644 "$here/xeeonos/stereo/$(basename "$file")" "$shell/$(basename "$file")"
+    install -Dm0644 "$here/duetto/stereo/$(basename "$file")" "$shell/$(basename "$file")"
 done

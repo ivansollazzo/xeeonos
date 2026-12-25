@@ -13,7 +13,7 @@
 #     background added;
 #   - the theme of GTK 3 applications (gtk3/): adw-gtk3 in the XeeonOS
 #     colours;
-#   - the sounds (sounds/): the theme "xeeonos" and GNOME Shell's own files;
+#   - the sounds (sounds/): the theme Duetto and GNOME Shell's own files;
 #   - the glass module (glass/): marks the windows of libadwaita
 #     applications that show a sidebar (docs/desktop.md, "Glass").
 # AppIndicator comes from Arch (gnome-shell-extension-appindicator).

@@ -50,9 +50,9 @@ clocks=true
 weather=true
 show-temperature=true
 
-# The XeeonOS sounds (desktop/sounds).
+# Duetto, the XeeonOS sounds (desktop/sounds).
 [org.gnome.desktop.sound]
-theme-name='xeeonos'
+theme-name='duetto'
 
 # Ptyxis: the XeeonOS terminal colours (palette copied to every user by
 # the user unit xeeonos-desktop-files.service).

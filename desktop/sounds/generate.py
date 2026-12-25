@@ -3,7 +3,7 @@
 
     ./generate.py OUTPUT_DIR      needs Python, numpy and ffmpeg (libvorbis)
 
-The results are kept in xeeonos/stereo: the image build only copies them, so
+The results are kept in duetto/stereo: the image build only copies them, so
 what is installed is exactly what was listened to and measured.
 """
 import os
@@ -33,6 +33,7 @@ SOUNDS = {
     'dialog-information': (-18, 1, [(0, 'F#4', .75), (.10, 'B4', 1)]),
     'dialog-warning': (-18, .8, [(0, 'F#4', .85), (.15, 'F#4', 1)]),
     'dialog-error': (-17, .8, [(0, 'G#3', .9), (0, 'D4', .7), (.13, 'G#3', 1), (.13, 'D4', .8)]),
+    'desktop-login': (-18, 2.2, [(0, 'D3', .5), (.02, 'D4', .6), (.20, 'A4', .75), (.42, 'D5', 1), (.42, 'A3', .4)]),
 }
 
 
@@ -95,14 +96,29 @@ def tone(note, strength=1, ring=1):
     return np.array([x, x])
 
 
-def click(seconds, lo, hi, fade, seed):
+def blow(seed, lo, hi, fade, modes, thump=0, body=200):
+    """Metal and plastic hitting each other: a burst of noise, the parts that
+    ring for a few milliseconds and the dull knock of the camera's body."""
+    t = clock(.12)
+    rng = np.random.default_rng(seed)
+    start = soft_start(t, .0004)
+    burst = rng.standard_normal((2, len(t))) * .35 + rng.standard_normal(len(t))
+    x = np.array([band(channel, lo, hi) for channel in burst * start * np.exp(-t / fade)])
+    x /= np.abs(x).max()
+    for f, level, last in modes:
+        x = x + level * start * np.sin(2 * np.pi * f * t + rng.uniform(0, 6)) * np.exp(-t / last)
+    return x + thump * soft_start(t, .001) * np.sin(2 * np.pi * body * t) * np.exp(-t / .013)
+
+
+def curtain(seconds, seed):
+    """The shutter's curtain running across: a faint rustle between the blows."""
     t = clock(seconds)
-    x = np.random.default_rng(seed).standard_normal((2, len(t))) * soft_start(t, .002) * np.exp(-t / fade)
-    x = np.array([band(channel, lo, hi) for channel in x * .4 + x.mean(axis=0)])
+    x = np.random.default_rng(seed).standard_normal((2, len(t))) * np.sin(np.pi * t / seconds) ** 2
+    x = np.array([band(channel, 2200, 7000) for channel in x])
     return x / np.abs(x).max()
 
 
-def mix(events, wet=.065):
+def mix(events, wet=.065, top=5000):
     """events: (seconds, stereo sound, pan -1..1). wet: how much of the room."""
     n = max(int(at * SR) + x.shape[1] for at, x, _ in events)
     dry = np.zeros((2, n))
@@ -112,7 +128,7 @@ def mix(events, wet=.065):
     dry = np.tanh(.5 * dry) / .5  # tames the peaks
     size = n + ROOM.shape[1]
     D, R = np.fft.rfft(dry, size), np.fft.rfft(ROOM, size)
-    return np.fft.irfft(shape(D * (1 + wet * R), np.fft.rfftfreq(size, 1 / SR), 110, 5000), size)
+    return np.fft.irfft(shape(D * (1 + wet * R), np.fft.rfftfreq(size, 1 / SR), 110, top), size)
 
 
 def pan(note):
@@ -120,11 +136,30 @@ def pan(note):
     return .6 * max(-.35, min(.35, (hz(note) - 390) / 500))
 
 
-def shutter():
-    """Screenshot: two rounded clicks, the second with a short note on top."""
-    return mix([(at, x * .13, side) for at, x, side in (
-        (0, .5 * click(.06, 350, 2600, .006, 1), -.06), (.08, .8 * click(.09, 250, 1900, .011, 2), .06),
-        (.08, tone('A4', .2, .4), 0))], .04)
+# The screenshot is the shutter of a camera: the mirror flips up, the curtain
+# runs, everything falls back in place with a small bounce.
+SHUTTERS = {
+    'reflex': [
+        (0, .85 * blow(1, 1300, 8000, .007, ((1380, .30, .008), (2240, .28, .007), (3470, .20, .005), (5100, .12, .004)), .18, 190), -.10),
+        (.012, .15 * curtain(.075, 2), 0),
+        (.082, .28 * blow(3, 2500, 9000, .0015, ((4100, .2, .003),)), .06),
+        (.089, 1.0 * blow(4, 1700, 9500, .011, ((1720, .26, .010), (2890, .30, .009), (4250, .22, .007), (6100, .12, .005)), .14, 240), .10),
+        (.108, .30 * blow(5, 1500, 7000, .0035, ((2100, .3, .006), (3600, .2, .005))), .04)],
+    'compatta': [
+        (0, .8 * blow(11, 2200, 9500, .0028, ((2650, .30, .005), (4150, .25, .004), (6300, .15, .003)), .06, 320), -.06),
+        (.046, 1.0 * blow(12, 1900, 9500, .0075, ((2300, .30, .007), (3750, .28, .006), (5600, .16, .004)), .07, 300), .06),
+        (.057, .22 * blow(13, 2500, 9000, .0020, ((4400, .3, .004),)), .02)],
+    'meccanica': [
+        (0, .9 * blow(21, 900, 7000, .0065, ((980, .30, .011), (1760, .30, .009), (2950, .22, .007)), .30, 160), -.12),
+        (.015, .14 * curtain(.10, 22), 0),
+        (.112, 1.0 * blow(23, 1200, 8500, .0095, ((1300, .28, .012), (2380, .30, .010), (3900, .20, .007)), .22, 200), .12),
+        *[(.150 + .016 * k, .20 * .85 ** k * blow(30 + k, 2400, 8000, .0016, ((3300 + 90 * k, .4, .003),)), .10) for k in range(6)]],
+}
+SHUTTER = 'reflex'
+
+
+def shutter(name=SHUTTER):
+    return mix([(at, .3 * x, side) for at, x, side in SHUTTERS[name]], .05, 11000)
 
 
 def trim(x):
@@ -163,4 +198,4 @@ if __name__ == '__main__':
     for event, (target, ring, notes) in SOUNDS.items():
         x = mix([(at, .13 * tone(note, strength, ring), pan(note)) for at, note, strength in notes])
         write(os.path.join(out, event + '.oga'), x, target)
-    write(os.path.join(out, 'screen-capture.oga'), shutter(), -24)
+    write(os.path.join(out, 'screen-capture.oga'), shutter(), -24.5)

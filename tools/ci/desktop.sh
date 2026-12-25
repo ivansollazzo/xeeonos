@@ -97,12 +97,13 @@ as_test gsettings get org.gnome.desktop.interface accent-color | sed s,^,ACCENT-
 as_test gsettings get org.gnome.desktop.background picture-uri-dark | sed s,^,WALLPAPER-,
 test -s /usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl && echo WALLPAPER-FILE-OK
 as_test gsettings get org.gnome.desktop.sound theme-name | sed s,^,SOUND-THEME-,
+as_test gsettings get io.github.xeeonos.desktop login-sound | sed s,^,SOUND-login-,
 sounds_ok=1
 for file in /usr/share/gnome-shell/sounds/*; do
-    ours=/usr/share/sounds/xeeonos/stereo/$(basename "$file")
+    ours=/usr/share/sounds/duetto/stereo/$(basename "$file")
     [[ -s $ours && $(sha256sum < "$file") == "$(sha256sum < "$ours")" ]] || { sounds_ok=0; echo "SOUND-FILE-not-ours-$file"; }
 done
-[[ $sounds_ok = 1 && -s /usr/share/sounds/xeeonos/stereo/bell-window-system.oga ]] && echo SOUND-FILES-xeeonos
+[[ $sounds_ok = 1 && -s /usr/share/sounds/duetto/stereo/bell-window-system.oga ]] && echo SOUND-FILES-duetto
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-trash | sed s,^,DOCK-trash-,
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-mounts | sed s,^,DOCK-drives-,
 as_test gsettings get org.gnome.shell.extensions.xeeonos-desktop-icons show-trash | sed s,^,ICONS-trash-,
@@ -369,6 +370,9 @@ echo SHOW-SETTINGS-desktop
 sleep 25
 settings_page multitasking
 echo SHOW-SETTINGS-multitasking
+sleep 25
+settings_page sound
+echo SHOW-SETTINGS-sound
 sleep 25
 as_test gsettings get io.github.xeeonos.desktop workspace-popup | sed s,^,WSPOPUP-default-,
 # Privacy & Security: Disk Encryption, Firewall and the Browsers group with
@@ -754,6 +758,8 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-desktop" out/screen-settings-desktop.ppm \
     --wait "SHOW-SETTINGS-multitasking" 12 \
     --shot "SHOW-SETTINGS-multitasking" out/screen-settings-multitasking.ppm \
+    --wait "SHOW-SETTINGS-sound" 12 \
+    --shot "SHOW-SETTINGS-sound" out/screen-settings-sound.ppm \
     --wait "SHOW-SETTINGS-privacy" 12 \
     --shot "SHOW-SETTINGS-privacy" out/screen-settings-privacy.ppm \
     --wait "SHOW-SETTINGS-dock" 12 \
@@ -864,8 +870,9 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "ACCENT-'slate'" \
     --expect "WALLPAPER-'file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'" \
     --expect "WALLPAPER-FILE-OK" \
-    --expect "SOUND-THEME-'xeeonos'" \
-    --expect "SOUND-FILES-xeeonos" \
+    --expect "SOUND-THEME-'duetto'" \
+    --expect "SOUND-login-false" \
+    --expect "SOUND-FILES-duetto" \
     --expect "DOCK-trash-true" \
     --expect "DOCK-drives-false" \
     --expect "ICONS-trash-false" \
@@ -909,7 +916,7 @@ for shot in greeter desktop window qs-window cal-window qs-window125 cal-window1
     qs-window150 cal-window150 qs-window200 cal-window200 \
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
     glasswin-100 glasswin-125 glasswin-150 \
-    settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-multitasking \
+    settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-multitasking settings-sound \
     settings-privacy settings-nodock settings-glass gtk3-light gtk3-dark; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full

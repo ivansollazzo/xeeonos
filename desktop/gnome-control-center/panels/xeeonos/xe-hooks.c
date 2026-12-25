@@ -757,3 +757,36 @@ xeeonos_multitasking_panel_extend (CcPanel *panel)
     g_object_set_data_full (G_OBJECT (row), "xe-settings", settings, g_object_unref);
     adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
 }
+
+/* ---- Sound ---- */
+
+/* Sounds: the switch for the greeting that XeeonOS Shell plays after the
+ * login; off by default. `alert` is GNOME's Alert Sound row, last in the
+ * group. */
+void
+xeeonos_sound_panel_extend (GtkWidget *alert)
+{
+    g_autoptr(GSettingsSchema) schema = NULL;
+    GtkWidget *group, *row;
+    GSettings *settings;
+
+    xe_init ();
+    schema = g_settings_schema_source_lookup (g_settings_schema_source_get_default (), DESKTOP_SCHEMA, TRUE);
+    if (schema == NULL || !g_settings_schema_has_key (schema, "login-sound")) {
+        g_warning ("XeeonOS: key %s login-sound missing, no login sound row", DESKTOP_SCHEMA);
+        return;
+    }
+    group = gtk_widget_get_ancestor (alert, ADW_TYPE_PREFERENCES_GROUP);
+    if (group == NULL) {
+        g_warning ("XeeonOS: no Sounds group in the Sound panel");
+        return;
+    }
+    row = adw_switch_row_new ();
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), XE_("Lo_gin Sound"));
+    adw_preferences_row_set_use_underline (ADW_PREFERENCES_ROW (row), TRUE);
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (row), XE_("Plays a short greeting after you log in"));
+    settings = g_settings_new (DESKTOP_SCHEMA);
+    g_settings_bind (settings, "login-sound", row, "active", G_SETTINGS_BIND_DEFAULT);
+    g_object_set_data_full (G_OBJECT (row), "xe-settings", settings, g_object_unref);
+    adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
+}

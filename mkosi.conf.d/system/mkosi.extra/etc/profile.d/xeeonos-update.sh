@@ -11,8 +11,9 @@ _xeeonos_name() { # <note file>
         read -r code
     } < "$1"
     case $version in
-        *-testing.* | *-*T*) version="${version%%-*} (testing build)" ;;
-        *-*S*) version=${version%%-*} ;;
+        *.*.*-*S*) version=${version%%-*} ;;
+        *-*T*) version="${version%%-*} (testing build)" ;;
+        *-*D*) version="${version%%-*} (development build)" ;;
     esac
     printf '%s' "$version${code:+, build number $code,}"
     unset version code

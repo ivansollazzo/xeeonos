@@ -93,16 +93,16 @@ function words() {
 }
 
 // The name people read, the same rule as xctl's version::display:
-// 27.1-2T3 and 26.12-testing.481 -> "27.1 (testing build)", 27.1.1-1S25 and
-// 26.12.7 -> "27.1.1", 27.1-2D7 -> "27.1 (development build)".
+// 27.1-2T3 -> "27.1 (testing build)", 27.1.1-1S25 -> "27.1.1", 27.1-2D7 ->
+// "27.1 (development build)"; a name without a code stays as it is.
 function displayVersion(version) {
-    const m = /^(\d+\.\d+)(\.\d+)?(?:-(?:(\d+)([A-Z])\d+|(testing)\.\d+(?:\.\d+)*))?$/.exec(version ?? '');
+    const m = /^(\d+\.\d+)(\.\d+)?-\d+([A-Z])\d+$/.exec(version ?? '');
     if (!m)
         return version;
-    const [, month, fix, , letter, oldTesting] = m;
-    if (!fix && (letter === 'T' || oldTesting))
+    const [, month, fix, letter] = m;
+    if (!fix && letter === 'T')
         return `${month} (testing build)`;
-    if (fix && (letter === 'S' || (!letter && !oldTesting)))
+    if (fix && letter === 'S')
         return `${month}${fix}`;
     if (letter === 'D')
         return `${month}${fix ?? ''} (development build)`;

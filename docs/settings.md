@@ -148,7 +148,10 @@ descriptions are translated with the pages' own texts
 
 **Password.** Every change asks for the password of an administrator,
 whoever is at the computer (an administrator types their own); polkit
-remembers it for 5 minutes. The Dock and Desktop pages need none: their
+remembers it for 5 minutes. Restart into Recovery is the exception: an
+administrator at the computer (local, active session) restarts without
+it, because Recovery asks for an administrator's password first anyway
+(docs/recovery.md), as when it is picked in the boot menu. The Dock and Desktop pages need none: their
 settings are the person's own.
 
 ## How it works

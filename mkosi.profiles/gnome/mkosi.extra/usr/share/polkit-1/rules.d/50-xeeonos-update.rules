@@ -1,7 +1,8 @@
 // The XeeonOS pages of Settings (docs/settings.md): installing updates
 // (system or system extensions), cancelling them, restarting into Recovery
-// and turning system extensions on or off always ask for the password of an
-// administrator, whoever is at the computer; polkit remembers it for a few
+// and turning system extensions on or off ask for the password of an
+// administrator, whoever is at the computer (restarting into Recovery: not
+// for an administrator at the computer, see below); polkit remembers it for a few
 // minutes (auth_admin_keep), so one update does not ask twice. The services
 // the pages start and stop (everything else they change runs
 // `pkexec /usr/bin/xctl ...`, io.github.xeeonos.xctl.policy):
@@ -19,6 +20,15 @@ polkit.addRule(function(action, subject) {
     }
     var unit = action.lookup("unit");
     var verb = action.lookup("verb");
+    // Restarting into Recovery: no password for an administrator at the
+    // computer (local, active session). It only sets the next boot to
+    // Recovery and restarts; Recovery itself asks for an administrator's
+    // password before anything (docs/recovery.md), as from the boot menu.
+    // Anyone else, or from a remote session: the password, as below.
+    if (verb == "start" && unit == "xeeonos-restart-recovery.service" &&
+        subject.local && subject.active && subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
     if ((verb == "start" || verb == "stop") &&
         (unit == "xeeonos-update.service" ||
          unit == "xeeonos-update-extensions.service" ||

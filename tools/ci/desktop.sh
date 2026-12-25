@@ -675,6 +675,12 @@ echo "POLKIT-exit-$?"
 # (What polkit answered, for the log: pkcheck does not always print the
 # details, such as polkit.retains_authorization_after_challenge.)
 sed s,^,POLKIT-OUT-, /tmp/pkcheck.out
+# Restarting into Recovery: no password for an administrator at the
+# computer (Recovery asks for it itself); exit 0 = allowed at once.
+pkcheck --action-id org.freedesktop.systemd1.manage-units \
+    --process "$(pgrep -u test -x gnome-shell | head -n 1)" \
+    --detail unit xeeonos-restart-recovery.service --detail verb start > /tmp/pkcheck.out 2>&1
+echo "POLKIT-recovery-exit-$?"
 for unit in xeeonos-update xeeonos-update-extensions; do
     mkdir -p /run/systemd/system/$unit.service.d
 done
@@ -888,6 +894,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "EXTJSON-.*flatpak:Flatpak printing:Printing scanner:Scanner" \
     --expect "EXTUNIT-phase=failed" \
     --expect "POLKIT-exit-2" \
+    --expect "POLKIT-recovery-exit-0" \
     --expect "UPDSTATUS-phase=failed" \
     --expect "UPDSTATUS-detail=/nonexistent has no SHA256SUMS" \
     --expect "EXTSTATUS-phase=failed" \

@@ -52,7 +52,10 @@ reinstalling. `xctl recovery --info` tells it what to offer (JSON).
 
 - From the running system: `sudo xctl recovery` asks whether to restart into
   Recovery. Only the next boot starts Recovery; the one after is normal again.
-- From the Updates app: menu ☰ → **Restart into Recovery…**.
+- From the Updates app: menu ☰ → **Restart into Recovery…**; from
+  Settings: System → Startup & Recovery → **Restart into Recovery**. An
+  administrator at the computer needs no password there (Recovery asks for
+  it first anyway); anyone else gives an administrator's password.
 - From the boot menu: it is hidden; hold **Space** while the computer starts
   (or set a timeout with `sudo xctl boot-menu --set-timeout <seconds>`), then
   choose **Recovery** ([boot-menu.md](boot-menu.md)).

@@ -852,6 +852,24 @@ pub fn tour(steps: Vec<Box<dyn Fn()>>) {
     });
 }
 
+/// `version_name` with the build number for a testing or development build
+/// (`27.1-2T3` -> "27.1 (testing build), build number 2T3"), the same rule
+/// as xctl's version::labeled: two builds of one month would otherwise read
+/// the same. A stable version or a name without a code: `version_name`.
+pub fn version_label(version: &str) -> String {
+    use xeeonos_apps_common::Readable;
+    let name = version_name(version);
+    match xeeonos_apps_common::readable(version) {
+        Readable::Testing(_) | Readable::Development(_) => {
+            let code = version.split_once('-').map_or("", |(_, code)| code);
+            tr("{version}, build number {code}")
+                .replace("{version}", &name)
+                .replace("{code}", code)
+        }
+        _ => name,
+    }
+}
+
 /// The name people read for a version (`27.1-2T3` -> "27.1 (testing build)",
 /// `27.1.1-1S25` -> "27.1.1"), the same rule as xctl's version::display.
 pub fn version_name(version: &str) -> String {

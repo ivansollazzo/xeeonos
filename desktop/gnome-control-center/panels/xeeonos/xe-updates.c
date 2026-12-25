@@ -245,6 +245,22 @@ xe_version_display (const char *version)
     return g_strdup (version);
 }
 
+/* The name with the build number for a testing or development build
+ * ("27.1 (testing build), build number 2T3"), the same rule as xctl's
+ * version::labeled: two builds of one month would otherwise read the same.
+ * A stable version, or a name without a build code, as xe_version_display. */
+char *
+xe_version_labeled (const char *version)
+{
+    g_autofree char *name = xe_version_display (version);
+    g_autofree char *code = code_of (version);
+
+    if (code == NULL || strchr (code, 'S') != NULL || g_strcmp0 (name, version) == 0)
+        return g_steal_pointer (&name);
+    /* Translators: "27.1 (testing build), build number 2T3". */
+    return g_strdup_printf (XE_("%s, build number %s"), name, code);
+}
+
 static gboolean
 is_testing (const char *version)
 {

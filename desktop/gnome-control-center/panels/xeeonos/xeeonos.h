@@ -99,6 +99,7 @@ GtkWidget    *xeeonos_update_dot_new    (void);
 /* "XeeonOS is up to date" / "XeeonOS 27.1.1 is ready" for the row. */
 char         *xe_update_summary         (void);
 char         *xe_version_display        (const char *version);
+char         *xe_version_labeled        (const char *version);
 /* What the main button of the Updates page does now, for a new version of
  * XeeonOS: nothing, Install or Restart Now (the Overview shows it too). */
 typedef enum { XE_UPDATE_NONE, XE_UPDATE_INSTALL, XE_UPDATE_RESTART } XeUpdateAction;

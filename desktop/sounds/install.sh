@@ -13,6 +13,7 @@ install -Dm0644 -t "$theme/stereo" "$here"/duetto/stereo/*.oga
 # (freedesktop) would answer with a sound of another family.
 also() { ln -s "$1.oga" "$theme/stereo/$2.oga"; }
 also bell bell-window-system
+also bell bell-terminal
 also message-new-instant message
 also message-new-instant message-new-email
 also dialog-information dialog-question

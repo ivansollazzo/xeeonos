@@ -1365,7 +1365,7 @@ msgstr "Schreibtisch in Dateimanager anzeigen"
 
 #: app/shortcuts.js:16
 msgid "Open in Terminal"
-msgstr "In Konsole öffnen"
+msgstr "Im Terminal öffnen"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:17

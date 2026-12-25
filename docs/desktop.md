@@ -312,7 +312,8 @@ workspace changes, with the keyboard or the mouse wheel over the dock) is
 off by default: at the bottom of the screen it covered the dock. Settings >
 Multitasking > Workspaces turns it on (`io.github.xeeonos.desktop
 workspace-popup`); XeeonOS Shell then shows it just above the dock of its
-monitor.
+monitor, always at the same height: where the dock is when shown, also
+while the dock slides away during the switch or stays hidden.
 
 Turning XeeonOS Dock off (Extensions app or `gnome-extensions disable`)
 gives GNOME's own behaviour: the dash in the overview, the overview open

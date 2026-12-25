@@ -2677,24 +2677,38 @@ class Gtk3Theme {
 // shows the same one when the mouse wheel changes it over the dock: there
 // it covered the dock. Settings > Multitasking turns it on or off
 // (io.github.xeeonos.desktop workspace-popup, off by default); when on, it
-// is placed just above the dock of its monitor.
+// is placed just above the dock of its monitor, always at the same height:
+// where the dock is when shown, also while the dock is hidden.
 const INDICATOR_GAP = 12; // logical pixels between the dock and the popup
 
-// The top edge, in stage pixels, of the dock shown on monitor `index`, or
-// null (no dock there, or hidden).
+// The top edge, in stage pixels, of the dock of monitor `index` where it
+// rests when shown, or null (no dock there, or not at the bottom). Never
+// where it is drawn now: the dock slides out and back in while the
+// workspace changes (it follows the workspaces) or when it hides, and the
+// popup, placed while it slides, landed lower by as much as it had slid
+// (on the dock, or at GNOME's place below it once it was out).
 function dockTop(index) {
     const monitor = Main.layoutManager.monitors[index];
     if (!monitor)
         return null;
     for (const actor of Main.uiGroup.get_children()) {
-        if (actor.name !== 'dashtodockContainer' || !actor.visible)
+        if (actor.name !== 'dashtodockContainer')
             continue;
         if ((actor.monitorIndex ?? Main.layoutManager.primaryIndex) !== index)
             continue;
-        const box = actor.dash?._background;
-        if (!box)
+        // The dock's box when shown (XeeonOS Dock, docking.js), and the
+        // background inside it, by allocation: neither moves with the
+        // slide nor with the dash's own show animation.
+        const rest = actor._staticBoxGeometry;
+        const box = actor._box;
+        let background = actor.dash?._background;
+        if (!rest || !box || !background || rest.height <= 0)
             continue;
-        const [, y] = box.get_transformed_position();
+        let y = rest.y;
+        for (; background && background !== box; background = background.get_parent())
+            y += background.allocation.y1;
+        if (!background)
+            continue;
         if (y < monitor.y + monitor.height && y > monitor.y + monitor.height / 2)
             return y;
     }

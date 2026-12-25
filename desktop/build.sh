@@ -1,8 +1,9 @@
 #!/bin/bash
 # The XeeonOS desktop look (docs/desktop.md), installed into the image by
 # mkosi.profiles/gnome/mkosi.build.chroot:
-#   - wallpapers: the cut X of the logo, light and dark (wallpaper/*.svg,
-#     drawn here at 3840x2160);
+#   - the wallpaper "Colline", light and dark (glass hills,
+#     wallpaper/hills.py, drawn here at 3840x2160), and the login screen
+#     background (wallpaper/login.py);
 #   - GNOME Shell extensions in /usr/share/gnome-shell/extensions: XeeonOS
 #     Shell (shell/), XeeonOS Dock (dock/, our fork of Dash to Dock, kept
 #     here), XeeonOS Desktop Icons (desktop-icons/, our fork of Gtk4 DING,
@@ -13,6 +14,7 @@
 #     background added;
 #   - the theme of GTK 3 applications (gtk3/): adw-gtk3 in the XeeonOS
 #     colours;
+#   - the sounds (sounds/): the theme Duetto and GNOME Shell's own files;
 #   - the glass module (glass/): marks the windows of libadwaita
 #     applications that show a sidebar (docs/desktop.md, "Glass").
 # AppIndicator comes from Arch (gnome-shell-extension-appindicator).
@@ -25,13 +27,13 @@ trap 'rm -rf "$work"' EXIT
 # Wallpapers.
 walls=$root/usr/share/backgrounds/xeeonos
 mkdir -p "$walls"
-for name in xeeonos-x-light xeeonos-x-dark; do
-    rsvg-convert -w 3840 -h 2160 -o "$work/$name.png" "$here/wallpaper/$name.svg"
-    cjxl --quiet -d 0.5 -e 7 "$work/$name.png" "$walls/$name.jxl"
+for theme in light dark; do
+    python3 "$here/wallpaper/hills.py" "$theme" "$work/xeeonos-hills-$theme.png"
+    cjxl --quiet -d 0.5 -e 7 "$work/xeeonos-hills-$theme.png" "$walls/xeeonos-hills-$theme.jxl"
 done
-# The login screen background: already blurred, so a small picture is
+# The login screen background: a smooth gradient, so a small picture is
 # enough (St stretches it smoothly).
-rsvg-convert -w 1920 -h 1080 -o "$walls/xeeonos-x-dark-blur.png" "$here/wallpaper/xeeonos-x-dark-blur.svg"
+python3 "$here/wallpaper/login.py" "$walls/xeeonos-login.png"
 install -Dm0644 "$here/wallpaper/xeeonos.xml" "$root/usr/share/gnome-background-properties/xeeonos.xml"
 
 # Extensions.
@@ -59,6 +61,9 @@ install -Dm0644 "$here/icons/view-app-grid-user-symbolic.svg" \
 
 # The theme of GTK 3 applications.
 "$here/gtk3/install.sh" "$root"
+
+# The sounds.
+"$here/sounds/install.sh" "$root"
 
 # Glass: a GIO module (GIO_EXTRA_MODULES, environment.d and the Flatpak
 # override). It links only GLib, so the same file works in every Flatpak

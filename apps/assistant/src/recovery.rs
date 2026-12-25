@@ -129,8 +129,8 @@ fn unlock_page(ctx: &Rcx, info: Value, accounts: Vec<String>) -> adw::Navigation
 }
 
 async fn main_page(ctx: &Rcx, info: &Value, unlocked: Option<String>) -> adw::NavigationPage {
-    let version = info["version"].as_str().unwrap_or("").to_string();
-    let previous = info["previous"].as_str().map(String::from);
+    let version = ui::version_name(info["version"].as_str().unwrap_or(""));
+    let previous = info["previous"].as_str().map(ui::version_name);
     let online = net::online().await;
     let enc = &info["encryption"];
 

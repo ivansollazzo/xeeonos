@@ -12,7 +12,7 @@ use crate::version::read_os_release;
 /// A /usr slot (partition) on the system disk.
 struct Slot {
     device: String, // e.g. "vda3"
-    label: String,  // e.g. "xeeonos_26.12-testing.42", or "_empty"
+    label: String,  // e.g. "xeeonos_26.12-1T42", or "_empty"
 }
 
 pub fn run(args: &[String]) -> Result<()> {

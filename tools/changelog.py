@@ -20,7 +20,7 @@ publish job). Sections:
   - Known issues: the open "accepted-bug" issues (Arch bugs shipped with a
     security fix).
 The previous version is the newest tag of the channel on GitHub
-(v<YY.MM>.<S> for stable, v<YY.MM>-testing.<n> for testing) other than
+(v<YY.MM>.<S>-<c>S<n> for stable, v<YY.MM>-<c>T<n> for testing) other than
 <version>. Needs a full clone with the tags, and gh (GH_TOKEN) for the pull
 request titles and the issues. A part that cannot be worked out says so;
 the script itself does not fail because of it.
@@ -57,9 +57,13 @@ def previous_tag(version, channel):
     tags = run("git", "ls-remote", "--tags", "--refs", "origin", "v*").split()
     tags = [t.rsplit("/", 1)[-1] for t in tags if t.startswith("refs/tags/")]
     if channel == "testing":
-        mine = [t for t in tags if re.fullmatch(r"v\d+\.\d+-testing\.\d+", t)]
+        mine = [t for t in tags if re.fullmatch(r"v\d+\.\d+-\d+T\d+", t)]
+        # The first testing build named with its code comes after
+        # v26.12-testing.506, the last one without; that pre-release and its
+        # tag go when the new one is published (build.yml).
+        mine = mine or [t for t in tags if re.fullmatch(r"v\d+\.\d+-testing\.\d+", t)]
     else:
-        mine = [t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
+        mine = [t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+-\d+S\d+", t)]
     mine = [t for t in mine if t != f"v{version}"]
     return max(mine, key=version_key) if mine else None
 

@@ -95,7 +95,20 @@ for uuid in xeeonos-shell@xeeonos.github.io xeeonos-dock@xeeonos.github.io \
 done
 as_test gsettings get org.gnome.desktop.interface accent-color | sed s,^,ACCENT-,
 as_test gsettings get org.gnome.desktop.background picture-uri-dark | sed s,^,WALLPAPER-,
-test -s /usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl && echo WALLPAPER-FILE-OK
+test -s /usr/share/backgrounds/xeeonos/xeeonos-hills-dark.jxl && test -s /usr/share/backgrounds/xeeonos/xeeonos-hills-light.jxl \
+    && echo WALLPAPER-FILE-OK
+as_test gsettings get org.gnome.desktop.sound theme-name | sed s,^,SOUND-THEME-,
+# An alert of GNOME's chosen before XeeonOS had its own: back to Duetto at login.
+as_test gsettings set org.gnome.desktop.sound theme-name __custom
+as_test systemctl --user restart xeeonos-desktop-files.service
+as_test gsettings get org.gnome.desktop.sound theme-name | sed s,^,SOUND-MIGRATED-,
+as_test gsettings get io.github.xeeonos.desktop login-sound | sed s,^,SOUND-login-,
+sounds_ok=1
+for file in /usr/share/gnome-shell/sounds/*; do
+    ours=/usr/share/sounds/duetto/stereo/$(basename "$file")
+    [[ -s $ours && $(sha256sum < "$file") == "$(sha256sum < "$ours")" ]] || { sounds_ok=0; echo "SOUND-FILE-not-ours-$file"; }
+done
+[[ $sounds_ok = 1 && -s /usr/share/sounds/duetto/stereo/bell-window-system.oga ]] && echo SOUND-FILES-duetto
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-trash | sed s,^,DOCK-trash-,
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-mounts | sed s,^,DOCK-drives-,
 as_test gsettings get org.gnome.shell.extensions.xeeonos-desktop-icons show-trash | sed s,^,ICONS-trash-,
@@ -105,7 +118,7 @@ test "$(sha256sum < /home/test/.config/gtk-4.0/xeeonos.css)" = "$(sha256sum < /u
 grep -q '^@import url("xeeonos.css");' /home/test/.config/gtk-4.0/gtk.css && echo GTKCSS-imported
 test -s /home/test/.local/share/org.gnome.Ptyxis/palettes/xeeonos.palette && echo PALETTE-copied
 grep -Eq '^filesystems=(.*;)?xdg-config/gtk-4.0:ro;' /var/lib/flatpak/overrides/global && echo FLATPAK-override
-grep -aq xeeonos-x-dark-blur /usr/share/gnome-shell/gnome-shell-theme.gresource && echo GDM-THEME-xeeonos
+grep -aq xeeonos-login.png /usr/share/gnome-shell/gnome-shell-theme.gresource && echo GDM-THEME-xeeonos
 test -x /usr/bin/ptyxis && echo TERMINAL-ptyxis
 # For the log: what the shell said about the extensions, and the palette
 # folders Ptyxis knows (its palette key is not documented).
@@ -175,24 +188,13 @@ geom() {
 # corners of the window glass at every scale (Ivan's 4K at 150% showed the
 # glass past the rounded top-left corner). GLASSWIN- lines: where XeeonOS
 # Shell put the glass.
-glass_window() { # <name> [settings|files] [dark|light] [noinset] [WxH] [colour]
-    local app=${2:-settings} style=${3:-dark} id=org.gnome.Settings size=${5:-} colour=${6:-#ff0000}
-    [ "$app" = files ] && id=org.gnome.Nautilus
-    # EXPERIMENT: the size of the Files window (its place on the screen
-    # follows: GNOME centres it).
-    if [ -n "$size" ]; then
-        as_test gsettings set org.gnome.nautilus.window-state initial-size "(${size%x*}, ${size#*x})"
-        as_test gsettings set org.gnome.nautilus.window-state maximized false
-    fi
-    # EXPERIMENT (to be removed): the shell leaves out the 1-device-pixel
-    # inset of the window glass while this file exists.
-    if [ "${4:-}" = noinset ]; then touch /tmp/xeeonos-glass-noinset; else rm -f /tmp/xeeonos-glass-noinset; fi
+glass_window() { # <name>
     # A red wallpaper (so the glass, the blurred wallpaper, is red) and the
     # dark style; behind Settings a maximized terminal window of its own
     # (dark), which closes by itself when its command ends, after the shot
     # (Ptyxis stays running without windows). Red outside the window's
     # rounded corners = glass that spills out.
-    printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="'"$colour"'"/></svg>' \
+    printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#ff0000"/></svg>' \
         > /tmp/xeeonos-red.svg
     chmod 644 /tmp/xeeonos-red.svg
     local wall wall_dark
@@ -200,23 +202,16 @@ glass_window() { # <name> [settings|files] [dark|light] [noinset] [WxH] [colour]
     wall_dark=$(as_test gsettings get org.gnome.desktop.background picture-uri-dark)
     as_test gsettings set org.gnome.desktop.background picture-uri file:///tmp/xeeonos-red.svg
     as_test gsettings set org.gnome.desktop.background picture-uri-dark file:///tmp/xeeonos-red.svg
-    [ "$style" = dark ] && as_test gsettings set org.gnome.desktop.interface color-scheme prefer-dark
-    # EXPERIMENT: with a colour other than red, no terminal behind: the
-    # wallpaper itself is behind the window (as on Ivan's desktop).
-    [ "$colour" = "#ff0000" ] && runuser -u test -- env $session_vars ptyxis --new-window --maximize -- sleep 90 >>/tmp/ptyxis.log 2>&1 &
+    as_test gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+    runuser -u test -- env $session_vars ptyxis --new-window --maximize -- sleep 90 >>/tmp/ptyxis.log 2>&1 &
     sleep 15
-    if [ "$app" = files ]; then
-        runuser -u test -- env $session_vars nautilus --new-window >>/tmp/files-glass.log 2>&1 &
-    else
-        runuser -u test -- env $session_vars gnome-control-center system >>/tmp/settings-glass.log 2>&1 &
-    fi
+    runuser -u test -- env $session_vars gnome-control-center system >>/tmp/settings-glass.log 2>&1 &
     sleep 25
     echo "SHOW-GLASSWIN-$1"
     sleep 25
-    journalctl -b --no-pager -o cat _UID="$uid" | grep "XeeonOS Shell: window glass of $id frame" \
+    journalctl -b --no-pager -o cat _UID="$uid" | grep 'XeeonOS Shell: window glass of org.gnome.Settings frame' \
         | tail -1 | sed "s,^.*frame ,GLASSWIN-$1 frame ,"
-    if [ "$app" = files ]; then pkill -u test -x nautilus || true; else pkill -u test -x gnome-control-c || true; fi
-    rm -f /tmp/xeeonos-glass-noinset
+    pkill -u test -x gnome-control-c || true
     as_test gsettings set org.gnome.desktop.background picture-uri "$wall"
     as_test gsettings set org.gnome.desktop.background picture-uri-dark "$wall_dark"
     as_test gsettings set org.gnome.desktop.interface color-scheme default
@@ -304,8 +299,6 @@ scale() { # <scale>
 # logical pixels; at 200% it never does: it opens maximized, square).
 scale 1.25
 glass_window 125
-glass_window files125 files
-glass_window files125-noinset files dark noinset
 scale 1.5
 echo SHOW-QS-window150
 sleep 45
@@ -314,12 +307,6 @@ echo SHOW-CAL-window150
 sleep 45
 geom cal-window150 datemenu
 glass_window 150
-glass_window grey150-891x551 files dark "" 891x551 "#7e8290"
-glass_window grey150-890x551 files dark "" 890x551 "#7e8290"
-glass_window grey150-891x550 files dark "" 891x550 "#7e8290"
-glass_window grey150-889x549 files dark "" 889x549 "#7e8290"
-glass_window files150 files dark "" 890x550
-glass_window files150-light files light "" 890x550
 scale 2
 echo SHOW-QS-window200
 sleep 45
@@ -388,6 +375,9 @@ echo SHOW-SETTINGS-desktop
 sleep 25
 settings_page multitasking
 echo SHOW-SETTINGS-multitasking
+sleep 25
+settings_page sound
+echo SHOW-SETTINGS-sound
 sleep 25
 as_test gsettings get io.github.xeeonos.desktop workspace-popup | sed s,^,WSPOPUP-default-,
 # Privacy & Security: Disk Encryption, Firewall and the Browsers group with
@@ -537,14 +527,27 @@ if test -x /usr/bin/flatpak; then
     flatpak override --system --show | grep -E '^GTK_DATA_PREFIX=' | sed s,^,GTK3-FLATPAK-,
     test -s /var/lib/xeeonos/gtk3/share/themes/XeeonOS-slate-dark/gtk-3.0/gtk.css && echo GTK3-FLATPAK-copied
 fi
+# Both default wallpapers ("Colline") are dark, so the top bar never turns
+# light with them: a pale wallpaper for a moment, in the light style, so
+# the light bar (light veil, dark text) is still exercised.
+printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#e8eef5"/></svg>' \
+    > /tmp/xeeonos-pale.svg
+chmod 644 /tmp/xeeonos-pale.svg
+pale_saved=$(as_test gsettings get org.gnome.desktop.background picture-uri)
+as_test gsettings set org.gnome.desktop.background picture-uri file:///tmp/xeeonos-pale.svg
+sleep 8
+echo SHOW-PALE-bar
+sleep 20
+as_test gsettings set org.gnome.desktop.background picture-uri "$pale_saved"
+sleep 5
 # What XeeonOS Shell did with the top bar and the dock meanwhile.
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS Shell: (top bar|dock glass|bar veil|look|menu|overview glass|no small|glass on|window glass|icon labels)' \
     | uniq | sed s,^,LOOK-,
 echo "LOOK-GLASSES-$glasses"
 # The bar's black part and the dock slid with the workspaces (SHOW-SWITCH).
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS (Shell: bar strips|Dock: followed)' | head -5 | sed s,^,SWITCH-,
-# The bar faded and the dock went with the overview, opened and closed (SHOW- steps above).
-journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS (Shell: bar fades|Dock: followed the overview)' | head -6 | sed s,^,OVERVIEW-,
+# The bar changed and the dock went with the overview, opened and closed (SHOW- steps above).
+journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'XeeonOS (Shell: bar (clear|fades) with|Dock: followed the overview)' | head -6 | sed s,^,OVERVIEW-,
 # Any window that covers the dock keeps it hidden, not only the one in front.
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock intellihide-mode | sed s,^,DOCK-hides-for-,
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'JS ERROR|JS WARNING|Gjs-WARNING|Exception' \
@@ -716,7 +719,7 @@ runuser -u test -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
 SCRIPT
 rm -f out/screen-*.ppm
 rc=0
-TIMEOUT=3600 tools/boot-test.sh \
+TIMEOUT=3000 tools/boot-test.sh \
     --setup out/setup.txt \
     --wait "SHOW-GREETER" 20 \
     --shot "SHOW-GREETER" out/screen-greeter.ppm \
@@ -736,19 +739,11 @@ TIMEOUT=3600 tools/boot-test.sh \
     --keys "SHOW-CAL-window125" "meta_l-v" --wait "SHOW-CAL-window125" 8 \
     --shot "SHOW-CAL-window125" out/screen-cal-window125.ppm --keys "SHOW-CAL-window125" "esc" \
     --wait "SHOW-GLASSWIN-125" 12 --shot "SHOW-GLASSWIN-125" out/screen-glasswin-125.ppm \
-    --wait "SHOW-GLASSWIN-files125" 12 --shot "SHOW-GLASSWIN-files125" out/screen-glasswin-files125.ppm \
-    --wait "SHOW-GLASSWIN-files125-noinset" 12 --shot "SHOW-GLASSWIN-files125-noinset" out/screen-glasswin-files125-noinset.ppm \
     --keys "SHOW-QS-window150" "meta_l-s" --wait "SHOW-QS-window150" 12 \
     --shot "SHOW-QS-window150" out/screen-qs-window150.ppm --keys "SHOW-QS-window150" "esc" \
     --keys "SHOW-CAL-window150" "meta_l-v" --wait "SHOW-CAL-window150" 12 \
     --shot "SHOW-CAL-window150" out/screen-cal-window150.ppm --keys "SHOW-CAL-window150" "esc" \
     --wait "SHOW-GLASSWIN-150" 12 --shot "SHOW-GLASSWIN-150" out/screen-glasswin-150.ppm \
-    --wait "SHOW-GLASSWIN-grey150-891x551" 12 --shot "SHOW-GLASSWIN-grey150-891x551" out/screen-glasswin-grey150-891x551.ppm \
-    --wait "SHOW-GLASSWIN-grey150-890x551" 12 --shot "SHOW-GLASSWIN-grey150-890x551" out/screen-glasswin-grey150-890x551.ppm \
-    --wait "SHOW-GLASSWIN-grey150-891x550" 12 --shot "SHOW-GLASSWIN-grey150-891x550" out/screen-glasswin-grey150-891x550.ppm \
-    --wait "SHOW-GLASSWIN-grey150-889x549" 12 --shot "SHOW-GLASSWIN-grey150-889x549" out/screen-glasswin-grey150-889x549.ppm \
-    --wait "SHOW-GLASSWIN-files150" 12 --shot "SHOW-GLASSWIN-files150" out/screen-glasswin-files150.ppm \
-    --wait "SHOW-GLASSWIN-files150-light" 12 --shot "SHOW-GLASSWIN-files150-light" out/screen-glasswin-files150-light.ppm \
     --keys "SHOW-QS-window200" "meta_l-s" --wait "SHOW-QS-window200" 12 \
     --shot "SHOW-QS-window200" out/screen-qs-window200.ppm --keys "SHOW-QS-window200" "esc" \
     --keys "SHOW-CAL-window200" "meta_l-v" --wait "SHOW-CAL-window200" 12 \
@@ -781,6 +776,8 @@ TIMEOUT=3600 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-desktop" out/screen-settings-desktop.ppm \
     --wait "SHOW-SETTINGS-multitasking" 12 \
     --shot "SHOW-SETTINGS-multitasking" out/screen-settings-multitasking.ppm \
+    --wait "SHOW-SETTINGS-sound" 12 \
+    --shot "SHOW-SETTINGS-sound" out/screen-settings-sound.ppm \
     --wait "SHOW-SETTINGS-privacy" 12 \
     --shot "SHOW-SETTINGS-privacy" out/screen-settings-privacy.ppm \
     --wait "SHOW-SETTINGS-dock" 12 \
@@ -793,6 +790,8 @@ TIMEOUT=3600 tools/boot-test.sh \
     --shot "SHOW-GTK3-light" out/screen-gtk3-light.ppm \
     --wait "SHOW-GTK3-dark" 12 \
     --shot "SHOW-GTK3-dark" out/screen-gtk3-dark.ppm \
+    --wait "SHOW-PALE-bar" 12 \
+    --shot "SHOW-PALE-bar" out/screen-pale-bar.ppm \
     --credential desktop-test=out/desktop-test.sh \
     --run "/bin/sh /run/credentials/@system/desktop-test" \
     --expect "GREETER-[0-9]+ gnome-shell" \
@@ -889,8 +888,12 @@ TIMEOUT=3600 tools/boot-test.sh \
     --expect "EXTENSION-appindicatorsupport@rgcjonas.gmail.com-ACTIVE" \
     --expect "EXTENSION-dynamic-calendar-and-clocks-icons-reborn@thecalamityjoe87.github.com-ACTIVE" \
     --expect "ACCENT-'slate'" \
-    --expect "WALLPAPER-'file:///usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl'" \
+    --expect "WALLPAPER-'file:///usr/share/backgrounds/xeeonos/xeeonos-hills-dark.jxl'" \
     --expect "WALLPAPER-FILE-OK" \
+    --expect "SOUND-THEME-'duetto'" \
+    --expect "SOUND-MIGRATED-'duetto'" \
+    --expect "SOUND-login-false" \
+    --expect "SOUND-FILES-duetto" \
     --expect "DOCK-trash-true" \
     --expect "DOCK-drives-false" \
     --expect "ICONS-trash-false" \
@@ -912,7 +915,7 @@ TIMEOUT=3600 tools/boot-test.sh \
     --expect "FLASH-bar-stayed-clear" \
     --expect "SWITCH-XeeonOS Shell: bar strips while switching workspace: 1" \
     --expect "SWITCH-XeeonOS Dock: followed the workspaces \(0 1" \
-    --expect "OVERVIEW-XeeonOS Shell: bar fades with the overview" \
+    --expect "OVERVIEW-XeeonOS Shell: bar clear with the overview" \
     --expect "OVERVIEW-XeeonOS Dock: followed the overview" \
     --expect "DOCK-hides-for-'ALL_WINDOWS'" \
     --expect "LOOK-XeeonOS Shell: top bar clear \(on dark\)" \
@@ -934,9 +937,7 @@ for shot in greeter desktop window qs-window cal-window qs-window125 cal-window1
     qs-window150 cal-window150 qs-window200 cal-window200 \
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
     glasswin-100 glasswin-125 glasswin-150 \
-    glasswin-files125 glasswin-files125-noinset glasswin-files150 \
-    glasswin-files150-light glasswin-grey150-891x551 glasswin-grey150-890x551 glasswin-grey150-891x550 glasswin-grey150-889x549 \
-    settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-multitasking \
+    settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-multitasking settings-sound \
     settings-privacy settings-nodock settings-glass gtk3-light gtk3-dark; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full

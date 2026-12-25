@@ -966,10 +966,12 @@ class DesktopBackgroundMenu {
             _('Show Desktop In {0}').replace('{0}', this._Prefs.NautilusName),
             'app.showDesktopInFiles'
         );
-        desktopTerminalMenu.append(
-            _('Open In {0}').replace('{0}', this._Prefs.TerminalName),
-            'app.openDesktopInTerminal'
-        );
+        // XeeonOS: "Open in Terminal" (Ptyxis, see Preferences), only
+        // when a terminal is installed.
+        if (this._Prefs.hasTerminal) {
+            desktopTerminalMenu.append(
+                _('Open in Terminal'), 'app.openDesktopInTerminal');
+        }
         this.desktopBackgroundGioMenu.append_section(
             null, desktopTerminalMenu);
 

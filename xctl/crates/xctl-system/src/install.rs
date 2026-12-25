@@ -1015,21 +1015,21 @@ mod tests {
         let names: Vec<String> = [
             "SHA256SUMS",
             "ci-hello.conf",
-            "xeeonos_26.11-testing.9.build.txt",
-            "xeeonos_26.11-testing.9.ci-hello.xext",
-            "xeeonos_26.11-testing.9.efi",
-            "xeeonos_26.11-testing.9.pkgdb.tar.zst",
-            "xeeonos_26.11-testing.9.usr-x86-64-verity.3cbb.raw.zst",
-            "xeeonos_26.11-testing.9.usr-x86-64.d699.raw.zst",
+            "xeeonos_26.11-1T9.build.txt",
+            "xeeonos_26.11-1T9.ci-hello.xext",
+            "xeeonos_26.11-1T9.efi",
+            "xeeonos_26.11-1T9.pkgdb.tar.zst",
+            "xeeonos_26.11-1T9.usr-x86-64-verity.3cbb.raw.zst",
+            "xeeonos_26.11-1T9.usr-x86-64.d699.raw.zst",
         ]
         .map(String::from)
         .to_vec();
         assert_eq!(
             files_to_install(&names).unwrap(),
             [
-                "xeeonos_26.11-testing.9.efi",
-                "xeeonos_26.11-testing.9.usr-x86-64-verity.3cbb.raw.zst",
-                "xeeonos_26.11-testing.9.usr-x86-64.d699.raw.zst",
+                "xeeonos_26.11-1T9.efi",
+                "xeeonos_26.11-1T9.usr-x86-64-verity.3cbb.raw.zst",
+                "xeeonos_26.11-1T9.usr-x86-64.d699.raw.zst",
             ]
         );
         assert!(files_to_install(&["SHA256SUMS".to_string()]).is_err());

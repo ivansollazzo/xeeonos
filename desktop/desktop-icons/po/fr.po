@@ -1437,7 +1437,7 @@ msgstr "Afficher le bureau dans les fichiers"
 
 #: app/shortcuts.js:16
 msgid "Open in Terminal"
-msgstr "Ouvrir un terminal"
+msgstr "Ouvrir dans le terminal"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:17

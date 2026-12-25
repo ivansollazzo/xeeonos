@@ -32,6 +32,7 @@ import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Graphene from 'gi://Graphene';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -42,6 +43,7 @@ import {PopupMenu} from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as WorkspaceAnimation from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 import * as WorkspaceSwitcherPopup from 'resource:///org/gnome/shell/ui/workspaceSwitcherPopup.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 
 const STATE_DIR = '/var/lib/xeeonos';
 const SYSTEM_UPDATE = 'update-available';
@@ -93,19 +95,19 @@ function words() {
 }
 
 // The name people read, the same rule as xctl's version::display:
-// 27.1-2T3 and 26.12-testing.481 -> "27.1 (testing build)", 27.1.1-1S25 and
-// 26.12.7 -> "27.1.1", 27.1-2D7 -> "27.1 (development build)".
+// 27.1-2T3 -> "27.1 (testing build)", 27.1.1-1S25 -> "27.1.1", 27.1-2D7 ->
+// "27.1 (development build)"; a name without a code stays as it is.
 function displayVersion(version) {
-    const m = /^(\d+\.\d+)(\.\d+)?(?:-(?:(\d+)([A-Z])\d+|(testing)\.\d+(?:\.\d+)*))?$/.exec(version ?? '');
+    const m = /^(\d+\.\d+)(\.\d+)?-\d+([A-Z])\d+$/.exec(version ?? '');
     if (!m)
         return version;
-    const [, month, fix, , letter, oldTesting] = m;
-    if (!fix && (letter === 'T' || oldTesting))
+    const [, month, fix, letter] = m;
+    if (!fix && letter === 'T')
         return `${month} (testing build)`;
-    if (fix && (letter === 'S' || (!letter && !oldTesting)))
+    if (fix && letter === 'S')
         return `${month}${fix}`;
-    if (!fix && letter === 'D')
-        return `${month} (development build)`;
+    if (letter === 'D')
+        return `${month}${fix ?? ''} (development build)`;
     return version;
 }
 
@@ -500,17 +502,22 @@ class BarVeil extends St.DrawingArea {
 // cancelled gesture), and the bar itself clear. Over a strip, the bar's
 // text and icons take the solid bar's colours: this shader turns the grey
 // pixels of the bar (text, symbolic icons) to the opposite grey inside the
-// `spans` (two, from x to x, in the bar's pixels; empty when x1 <= x0),
+// `spans` (two, from x to x, in the bar's pixels; empty when x1 <= x0) or
+// the `box` (left, right, top, 1 when used: the overview, below),
 // when the clear bar's text would not show on the strip (dark text over a
 // dark strip, or light over light). Coloured pixels (app icons) stay.
 const INK_DECLARATIONS = `
 uniform float width;
 uniform vec4 spans;
+uniform vec4 box;
+uniform float height;
 `;
 const INK_CODE = `
 float x = cogl_tex_coord_in[0].x * width;
 float inside = max(clamp(min(x - spans.x, spans.y - x) + 0.5, 0.0, 1.0),
                    clamp(min(x - spans.z, spans.w - x) + 0.5, 0.0, 1.0));
+float y = cogl_tex_coord_in[0].y * height;
+inside = max(inside, clamp(min(min(x - box.x, box.y - x), y - box.z) + 0.5, 0.0, 1.0) * box.w);
 float a = cogl_color_out.a;
 if (inside > 0.0 && a > 0.0) {
     vec3 c = cogl_color_out.rgb / a;
@@ -536,6 +543,22 @@ class BarInk extends Clutter.ShaderEffect {
         });
         this.set_uniform_float('width', 1, [width]);
         this.set_uniform_float('spans', 4, flat);
+        this.set_uniform_float('box', 4, [0, 0, 0, 0]);
+        this.queue_repaint();
+    }
+
+    // Below `top` between `left` and `right` (the workspace's picture as the
+    // overview opens or closes).
+    placeBox(width, height, left, right, top) {
+        this.set_uniform_float('width', 1, [width]);
+        this.set_uniform_float('height', 1, [height]);
+        this.set_uniform_float('spans', 4, [-1, -1, -1, -1]);
+        // From the bar's own edges: no soft edge on its first pixels.
+        this.set_uniform_float('box', 4, [
+            left <= 0 ? -1 : left,
+            right >= width ? width + 1 : right,
+            top <= 0 ? -1 : top,
+            1]);
         this.queue_repaint();
     }
 });
@@ -551,11 +574,15 @@ class BarInk extends Clutter.ShaderEffect {
 // which hid the veil for the whole slide: each picture whose workspace has
 // a clear bar gets a veil of its own, which slides with it.
 //
-// While the overview opens or closes the bar stays where it is and fades, as
-// in GNOME: its panel changes style ("showing", "hiding"; 250 ms, or as long
-// as the gesture takes to settle), so the solid bar and the text are GNOME's
-// own fade. GNOME knows nothing of the clear bar's veil: a copy of it over
-// the overview's back fades in the same time (_fade*).
+// While the overview opens or closes the bar stays where it is, as in GNOME.
+// Solid (a maximized window), it fades: that is GNOME's own change of style
+// ("showing", "hiding"; 250 ms, or as long as the gesture takes to settle).
+// Clear, the wallpaper behind it belongs to the picture of the workspace that
+// shrinks: GNOME's picture is only the work area, so the bar's part of the
+// wallpaper vanished in one frame and came back in one. Here the picture
+// starts as the whole screen, bar included, and its top edge comes down to
+// GNOME's on the way (_lift*), 1:1 with the gesture. The bar's text is the
+// overview's white, dark over the picture of a light wallpaper (BarInk).
 class TopBar {
     constructor(wallpaper) {
         this._wallpaper = wallpaper;
@@ -576,21 +603,23 @@ class TopBar {
             'window-created', (_d, w) => this._watch(w, false),
             'restacked', () => this._frame.queue(),
             this);
-        global.window_manager.connectObject('switch-workspace', () => this._frame.queue(), this);
-        this._fade = null;
+        global.window_manager.connectObject('switch-workspace', () => {
+            if (Main.overview.visible)
+                this._liftBegin();
+            this._frame.queue();
+        }, this);
+        this._lift = null;
         Main.overview.connectObject(
             'showing', () => {
-                this._fadeBegin(255);
+                this._liftBegin();
                 this.update();
             },
-            'shown', () => this._fadeEnd(),
             'hiding', () => {
-                this._fadeEnd();
-                this._fadeBegin(0);
+                this._liftBegin();
                 this.update();
             },
             'hidden', () => {
-                this._fadeEnd();
+                this._liftEnd();
                 this.update();
             },
             this);
@@ -753,104 +782,136 @@ class TopBar {
         this._unswitchId = 0;
     }
 
-    // The clear bar's veil goes with the overview: from `opacity` (255
-    // opening, 0 closing) to the other end. A copy of the bar's own strip
-    // of the desktop (wallpaper and veil) over the overview's back, under
-    // everything else in it.
-    _fadeBegin(opacity) {
+    // While the overview is there: GNOME's picture of the active workspace
+    // (again when another one becomes active).
+    _liftBegin() {
         const monitor = Main.layoutManager.primaryMonitor;
-        const clear = monitor && this.light !== null && !this._covered();
-        if (!this._fadeLogged) {
-            this._fadeLogged = true;
-            console.log(`XeeonOS Shell: bar fades with the overview (${clear ? 'clear' : 'solid'})`);
-        }
-        if (!clear)
-            return;
-        const back = new Clutter.Actor({
-            name: 'xeeonosBarFade',
-            reactive: false,
-            clip_to_allocation: true,
-            opacity,
-        });
-        back.set_position(monitor.x, monitor.y);
-        back.set_size(monitor.width, Main.panel.height);
-        const desktop = new Clutter.Clone({source: Main.layoutManager._backgroundGroup});
-        desktop.set_position(-monitor.x, -monitor.y);
-        back.add_child(desktop);
-        const group = Main.layoutManager.overviewGroup;
-        const glass = group.get_children().find(a => a.name === 'xeeonosOverviewGlass') ?? null;
-        if (glass)
-            group.insert_child_above(back, glass);
-        else
-            group.insert_child_at_index(back, 0);
-        const fade = {back, veil: this._fadeVeil(monitor, opacity)};
-        this._fade = fade;
-        // A moment later: GNOME sets how long the bar's fade takes right
-        // after "hiding", when a gesture ends.
-        Promise.resolve().then(() => {
-            if (this._fade !== fade)
-                return;
-            const duration = Main.panel.get_theme_node().get_transition_duration();
-            for (const actor of [fade.back, fade.veil]) {
-                actor?.ease({
-                    opacity: 255 - opacity,
-                    duration,
-                    mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD,
-                });
-            }
-        }).catch(logError);
-    }
-
-    // The veil is twice as high as the bar: its lower half lies on GNOME's
-    // picture of the workspace, under the pictures of the windows. In a
-    // holder without a size: GNOME gives the workspace the proportions its
-    // children ask for, and the veil itself (as wide as the monitor) kept
-    // it as wide as the monitor while it got lower: the wallpaper looked
-    // stretched, and the veil lay across the middle of the screen (26.12
-    // testing.492).
-    _fadeVeil(monitor, opacity) {
         const views = Main.overview._overview?.controls?._workspacesDisplay?._workspacesViews;
-        const picture = views?.[monitor.index]?.getActiveWorkspace?.()?._background;
-        if (!picture?._bin)
-            return null;
+        const picture = views?.[monitor?.index]?.getActiveWorkspace?.()?._background;
+        if (this._lift?.picture === picture)
+            return;
+        this._liftEnd();
+        if (!picture?._bin || !picture._bgManager || this.light === null)
+            return;
+        // The veil on the picture, under the pictures of the windows. In a
+        // holder without a size: GNOME gives the workspace the proportions
+        // its children ask for, and the veil itself (as wide as the monitor)
+        // kept it as wide as the monitor while it got lower: the wallpaper
+        // looked stretched, and the veil lay across the middle of the
+        // screen (26.12 testing.492).
         const holder = new Clutter.Actor({
-            name: 'xeeonosBarFadeVeil',
+            name: 'xeeonosBarLift',
             reactive: false,
             x_expand: true,
             y_expand: true,
             x_align: Clutter.ActorAlign.START,
             y_align: Clutter.ActorAlign.START,
-            opacity,
         });
         holder.set_size(0, 0);
         const veil = new Clutter.Clone({source: this._veil});
+        // Cut like the picture's round corners.
+        const mask = new WindowMask();
+        veil.add_effect(mask);
         holder.add_child(veil);
         picture._bin.add_child(holder);
-        // The picture is the monitor's work area, `zoom` times as large.
-        const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
-        const place = () => {
-            const zoom = (picture.allocation.x2 - picture.allocation.x1) / area.width;
-            if (!(zoom > 0)) // not laid out yet
-                return;
-            veil.set_scale(zoom, zoom);
-            veil.translation_x = (monitor.x - area.x) * zoom;
-            veil.translation_y = (monitor.y - area.y) * zoom;
-        };
-        picture.connectObject('notify::allocation', place, holder);
-        place();
+        const lift = {picture, holder, veil, mask, ink: null};
+        this._lift = lift;
         // GNOME may destroy the picture (and this with it) before the end.
         holder.connect('destroy', () => {
-            if (this._fade?.veil === holder)
-                this._fade.veil = null;
+            lift.holder = null;
+            if (this._lift === lift)
+                this._liftEnd();
         });
-        return holder;
+        picture.connectObject('notify::allocation', () => this._liftPlace(), holder);
+        // The text's colours last, when all of the overview is in its place.
+        global.stage.connectObject('before-paint', () => this._liftInk(), holder);
+        this._liftPlace();
+        if (!this._liftLogged) {
+            this._liftLogged = true;
+            console.log(`XeeonOS Shell: bar ${this._covered() ? 'fades' : 'clear'} with the overview`);
+        }
     }
 
-    _fadeEnd() {
-        const fade = this._fade;
-        this._fade = null;
-        fade?.veil?.destroy();
-        fade?.back.destroy();
+    // GNOME has placed the picture for this frame: how much of the bar's part
+    // of the wallpaper it shows (all of it on the desktop, nothing in the
+    // overview or when a window touches the bar), and the veil on it.
+    _liftPlace() {
+        const {picture, holder, veil, mask} = this._lift;
+        const monitor = Main.layoutManager.primaryMonitor;
+        const area = monitor && Main.layoutManager.getWorkAreaForMonitor(monitor.index);
+        const width = picture.allocation.x2 - picture.allocation.x1;
+        const zoom = area ? width / area.width : 0;
+        if (!(zoom > 0)) // not laid out yet
+            return;
+        const value = Main.overview._overview.controls._stateAdjustment.value;
+        const left = this._covered() ? 0 : 1 - Math.clamp(value, 0, 1);
+        const strip = (area.y - monitor.y) * left;
+        this._liftCrop(picture, area, monitor, strip, zoom);
+        holder.opacity = Math.round(255 * left);
+        veil.set_scale(zoom, zoom);
+        veil.translation_x = (monitor.x - area.x) * zoom;
+        veil.translation_y = (monitor.y - area.y) * zoom;
+
+        mask.shape(monitor.width, this._veil.height,
+            [area.x - monitor.x, area.y - monitor.y - strip],
+            [area.width, area.height + strip],
+            picture._bgManager.backgroundActor.content.rounded_clip_radius);
+        this._lift.top = left > 0 ? -strip * zoom : null;
+    }
+
+    _liftInk() {
+        const lift = this._lift;
+        const monitor = Main.layoutManager.primaryMonitor;
+        const wanted = this.light && monitor && (lift.top ?? null) !== null;
+        if (wanted && !lift.ink) {
+            lift.ink = new BarInk();
+            Main.panel.add_effect(lift.ink);
+        } else if (!wanted && lift.ink) {
+            Main.panel.remove_effect(lift.ink);
+            lift.ink = null;
+            lift.box = null;
+        }
+        if (!wanted)
+            return;
+        const [x, y] = lift.picture.get_transformed_position();
+        const left = x - monitor.x;
+        const box = [left, left + lift.picture.width, y - monitor.y + lift.top];
+        if (lift.box?.every((n, i) => n === box[i])) // nothing moved: no new frame
+            return;
+        lift.box = box;
+        lift.ink.placeBox(Main.panel.width, Main.panel.height, ...box);
+    }
+
+    // `strip` pixels of the wallpaper above the work area. Two things cut
+    // GNOME's picture: the wallpaper's own rounded rectangle, in the
+    // monitor's pixels, and the actor around it.
+    _liftCrop(picture, area, monitor, strip, zoom) {
+        const rect = new Graphene.Rect();
+        rect.init(area.x - monitor.x, area.y - monitor.y - strip,
+            area.width, area.height + strip);
+        picture._bgManager.backgroundActor.content.set_rounded_clip_bounds(rect);
+        picture._bin.clip_to_allocation = strip <= 0;
+        if (strip > 0)
+            picture._bin.set_clip(0, -strip * zoom, area.width * zoom, (area.height + strip) * zoom);
+        else
+            picture._bin.remove_clip();
+    }
+
+    _liftEnd() {
+        const lift = this._lift;
+        if (!lift)
+            return;
+        this._lift = null;
+        if (lift.ink)
+            Main.panel.remove_effect(lift.ink);
+        if (lift.holder) { // else the picture is gone too
+            const monitor = Main.layoutManager.primaryMonitor;
+            if (monitor && lift.picture._bgManager) {
+                const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
+                this._liftCrop(lift.picture, area, monitor, 0, 1);
+            }
+            lift.holder.destroy();
+        }
         if (!this._state.startsWith('on '))
             this._veil.hide();
     }
@@ -948,14 +1009,15 @@ class TopBar {
         if (Main.overview.visibleTarget)
             state = 'overview';
         else if (monitor && (this._switch || !this._covered()))
-            state = light ? 'on light' : 'on dark';
+            // Until the overview is gone its dark back is behind the bar.
+            state = light && !Main.overview.visible ? 'on light' : 'on dark';
         if (state === this._state && !again)
             return;
         const changed = state !== this._state;
         this._state = state;
         if (state.startsWith('on ') && monitor)
             this._veil.place(monitor, light);
-        else if (!this._fade) // its copies need it until they have faded
+        else if (!this._lift) // its copy on the picture needs it
             this._veil.hide();
         if (!changed)
             return;
@@ -979,7 +1041,7 @@ class TopBar {
     }
 
     destroy() {
-        this._fadeEnd();
+        this._liftEnd();
         this._switchEnd();
         this._cancelUnswitch();
         Main.panel.remove_style_class_name('xeeonos-switching');
@@ -2068,8 +2130,7 @@ class WindowGlass extends Clutter.Actor {
         // drawn (the window's edge falls inside it): the glass stays one
         // device pixel inside the frame there, its corners concentric.
         const scale = global.display.get_monitor_scale(win.get_monitor());
-        // EXPERIMENT (to be removed): no inset while Test desktop asks.
-        const inset = GLib.file_test('/tmp/xeeonos-glass-noinset', GLib.FileTest.EXISTS) ? 0 : scale % 1 ? 1 / scale : 0;
+        const inset = scale % 1 ? 1 / scale : 0;
         // The frame is in the stage's logical pixels, as GTK's sizes.
         const [sx, sw] = sidebarStrip(sidebar, frame.width);
         const sy = Math.min(sidebar?.top ?? 0, frame.height - 1);
@@ -2684,6 +2745,49 @@ function placeAboveDock(popup) {
     }
 }
 
+// --- The login sound -------------------------------------------------------
+
+// Settings > Sound > Login Sound (io.github.xeeonos.desktop login-sound, off
+// by default): `desktop-login` of the sound theme, once per login. GNOME has
+// no such sound. The screen lock turns this extension off and on again, but
+// the module stays loaded, so this variable lasts as long as the session.
+let greeted = false;
+
+class LoginSound {
+    constructor() {
+        this._timer = 0;
+        if (greeted)
+            return;
+        greeted = true;
+        const settings = new Gio.Settings({schema_id: 'io.github.xeeonos.desktop'});
+        const sound = new Gio.Settings({schema_id: 'org.gnome.desktop.sound'});
+        if (!settings.get_boolean('login-sound') || !sound.get_boolean('event-sounds'))
+            return;
+        // PipeWire starts together with the shell: wait (up to 10 s) for a
+        // real output, or the sound would go nowhere.
+        const mixer = Volume.getMixerControl();
+        let waited = 0;
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+            waited += 250;
+            const sink = mixer.get_default_sink();
+            const ready = sink && sink.name !== 'auto_null';
+            if (!ready && waited < 10000)
+                return GLib.SOURCE_CONTINUE;
+            this._timer = 0;
+            if (ready)
+                global.display.get_sound_player().play_from_theme('desktop-login', 'Login', null);
+            console.log(`XeeonOS Shell: login sound ${ready ? 'played' : 'skipped, no output'} (${waited} ms)`);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    destroy() {
+        if (this._timer)
+            GLib.source_remove(this._timer);
+        this._timer = 0;
+    }
+}
+
 // --- The extension ---------------------------------------------------------
 
 export default class XeeonosShell extends Extension {
@@ -2692,6 +2796,7 @@ export default class XeeonosShell extends Extension {
         this._wallpaper = new SmallWallpaper(cache, () => this._glass?.wallpaperChanged());
         this._glass = new Glass(this._wallpaper);
         this._login = new LoginOverview();
+        this._loginSound = new LoginSound();
         this._gtk3Theme = new Gtk3Theme();
         this._workspaceIndicator = new WorkspaceIndicator();
         this._updates = new UpdateIndicator();
@@ -2701,6 +2806,8 @@ export default class XeeonosShell extends Extension {
     disable() {
         this._updates?.destroy();
         this._login?.destroy();
+        this._loginSound?.destroy();
+        this._loginSound = null;
         this._gtk3Theme?.destroy();
         this._gtk3Theme = null;
         this._workspaceIndicator?.destroy();

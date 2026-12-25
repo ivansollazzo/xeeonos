@@ -23,9 +23,9 @@ pub const EXIT_CLOSED: i32 = 1;
 /// "Use the text version": the launcher starts the xctl windows instead.
 pub const EXIT_TEXT: i32 = 3;
 
-/// The blurred wallpaper behind the installer and Recovery windows (the
-/// same as the login screen's; desktop/build.sh, live/mkosi.build.chroot).
-const BACKDROP: &str = "/usr/share/backgrounds/xeeonos/xeeonos-x-dark-blur.png";
+/// The background behind the installer and Recovery windows (the same as
+/// the login screen's; desktop/build.sh, live/mkosi.build.chroot).
+const BACKDROP: &str = "/usr/share/backgrounds/xeeonos/xeeonos-login.png";
 
 /// xctl; XEEONOS_XCTL replaces it in tests (a script with canned answers).
 pub static XCTL: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
@@ -850,4 +850,18 @@ pub fn tour(steps: Vec<Box<dyn Fn()>>) {
         i.set(n + 1);
         glib::ControlFlow::Continue
     });
+}
+
+/// The name people read for a version (`27.1-2T3` -> "27.1 (testing build)",
+/// `27.1.1-1S25` -> "27.1.1"), the same rule as xctl's version::display.
+pub fn version_name(version: &str) -> String {
+    use xeeonos_apps_common::Readable;
+    match xeeonos_apps_common::readable(version) {
+        Readable::Testing(base) => tr("{version} (testing build)").replace("{version}", base),
+        Readable::Stable(base) => base.to_string(),
+        Readable::Development(base) => {
+            tr("{version} (development build)").replace("{version}", base)
+        }
+        Readable::Other(name) => name.to_string(),
+    }
 }

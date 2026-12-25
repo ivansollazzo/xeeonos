@@ -13,6 +13,7 @@ panels/xeeonos/       our pages, in C (GTK 4 + libadwaita), GPL-3.0-or-later
   xe-security.c         Privacy & Security > Disk Encryption, Firewall
   xe-maintenance.c      System > Snapshots, Disk Health, Startup & Recovery
   xe-glass.c            Appearance > Glass Effect (row and page)
+  xe-terminal.c         Apps > Default Apps > Terminal (xdg-terminal-exec)
   xe-hooks.c            what the patches call: rows in System, Privacy,
                         Power (Hibernation), About, Secure Shell,
                         Multitasking (workspace indicator)
@@ -33,6 +34,8 @@ patches/              small changes to GNOME's files, applied in order
   0009                  Multitasking: the workspace indicator switch
   0010                  a page opened from the Overview slides in over it;
                         back (swipe, arrow, Alt+Left) returns to the Overview
+  0011                  Apps > Default Apps: the Terminal row; `applications
+                        default-apps` on the command line opens that page
 po/                   our texts (domain xeeonos-settings), update.sh
 ```
 

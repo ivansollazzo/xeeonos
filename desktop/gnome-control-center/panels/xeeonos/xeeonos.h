@@ -128,6 +128,8 @@ void xeeonos_about_page_extend    (AdwNavigationPage *page);
 /* Secure Shell: `xctl ssh-server on|off` (server and port 22 together). */
 void xeeonos_secure_shell_set     (AdwSwitchRow *row);
 void xeeonos_secure_shell_get     (AdwSwitchRow *row);
+/* Apps > Default Apps: the Terminal row under Photos (xe-terminal.c). */
+void xeeonos_default_terminal_add (GtkWidget *photos_row);
 
 /* The Overview panel (cc-overview-panel.c), the first page. */
 GType cc_overview_panel_get_type (void);

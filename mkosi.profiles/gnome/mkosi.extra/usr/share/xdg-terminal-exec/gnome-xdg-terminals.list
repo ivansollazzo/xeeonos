@@ -1,0 +1,4 @@
+# XeeonOS: the default terminal of GNOME is Ptyxis (docs/desktop.md,
+# "Default terminal"). The choice in Settings > Apps > Default Apps goes
+# first in ~/.config/xdg-terminals.list, which comes before this file.
+org.gnome.Ptyxis.desktop

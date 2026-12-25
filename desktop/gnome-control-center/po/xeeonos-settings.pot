@@ -1762,3 +1762,11 @@ msgstr ""
 #: desktop/gnome-control-center/panels/xeeonos/xe-hooks.c
 msgid "Compatible Flatpak browsers can talk to installed Flatpak apps, for example password managers."
 msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-terminal.c
+msgid "_Terminal"
+msgstr ""
+
+#: desktop/files-terminal/xeeonos-files-terminal.c
+msgid "Open in Terminal"
+msgstr ""

@@ -363,6 +363,15 @@ sleep 25
 settings_page multitasking
 echo SHOW-SETTINGS-multitasking
 sleep 25
+# The default terminal (docs/desktop.md): Apps > Default Apps with the
+# Terminal row (Ptyxis, the only one installed); xdg-terminal-exec picks
+# Ptyxis for the session.
+settings_page applications default-apps
+echo SHOW-SETTINGS-default-apps
+sleep 25
+runuser -u test -- env $session_vars xdg-terminal-exec --print-id 2>&1 | sed s,^,TERMINAL-default-,
+test -s /usr/share/locale/it/LC_MESSAGES/xeeonos-settings.mo &&
+    grep -q 'Apri nel terminale' /usr/share/locale/it/LC_MESSAGES/xeeonos-settings.mo && echo TERMINAL-IT-translated
 as_test gsettings get io.github.xeeonos.desktop workspace-popup | sed s,^,WSPOPUP-default-,
 # Privacy & Security: Disk Encryption, Firewall and the Browsers group with
 # the switch for the browser connectors (extension flatpak), on.
@@ -456,6 +465,9 @@ sleep 25
 journalctl -b --no-pager -o cat _UID="$uid" | grep -q 'XeeonOS Shell: window glass behind org.gnome.Nautilus' &&
     echo TRASH-glass
 sed s,^,TRASH-sidebar-, "$glassdir/sidebar/org.gnome.Nautilus" 2>/dev/null
+# "Open in Terminal" (desktop/files-terminal): Files loaded the extension.
+files_pid=$(pgrep -u test -x nautilus | head -n 1)
+test -n "$files_pid" && grep -q libxeeonos-files-terminal.so "/proc/$files_pid/maps" && echo FILES-TERMINAL-loaded
 # Ctrl+W: closes the only tab, and so the window, not the application.
 as_test gdbus call --session --dest org.gnome.Nautilus --object-path /org/gnome/Nautilus/window/1 \
     --method org.gtk.Actions.Activate close-current-view '[]' '{}' 2>&1 | sed s,^,TRASH-close-,
@@ -473,6 +485,16 @@ journalctl -b --no-pager -o cat _UID="$uid" | grep -q 'Bail out!' || echo TRASH-
 journalctl -b --no-pager -o cat _UID="$uid" | grep -E 'Bail out|assertion|XeeonOS Shell: window glass.*Nautilus' \
     | tail -10 | cut -c1-300 | sed s,^,TRASH-LOG-,
 sed s,^,TRASH-NAUTILUS-, /tmp/nautilus.log | head -10
+pkill -u test -x nautilus || true
+sleep 5
+# The right-click menu of an empty folder background in Files, for the eye:
+# "Open in Terminal" above Properties (Shift+F10 opens it).
+runuser -u test -- env $session_vars nautilus --new-window ~test >/tmp/nautilus-menu.log 2>&1 &
+sleep 20
+echo SHOW-FILES-open
+sleep 8
+echo SHOW-FILES-menu
+sleep 15
 pkill -u test -x nautilus || true
 sleep 5
 # GTK 3 applications (desktop/gtk3): the theme follows the accent colour and
@@ -747,6 +769,8 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-desktop" out/screen-settings-desktop.ppm \
     --wait "SHOW-SETTINGS-multitasking" 12 \
     --shot "SHOW-SETTINGS-multitasking" out/screen-settings-multitasking.ppm \
+    --wait "SHOW-SETTINGS-default-apps" 12 \
+    --shot "SHOW-SETTINGS-default-apps" out/screen-settings-default-apps.ppm \
     --wait "SHOW-SETTINGS-privacy" 12 \
     --shot "SHOW-SETTINGS-privacy" out/screen-settings-privacy.ppm \
     --wait "SHOW-SETTINGS-dock" 12 \
@@ -755,6 +779,8 @@ TIMEOUT=3000 tools/boot-test.sh \
     --shot "SHOW-SETTINGS-nodock" out/screen-settings-nodock.ppm \
     --wait "SHOW-SETTINGS-glass" 12 \
     --shot "SHOW-SETTINGS-glass" out/screen-settings-glass.ppm \
+    --wait "SHOW-FILES-open" 12 --keys "SHOW-FILES-open" "shift-f10" \
+    --shot "SHOW-FILES-menu" out/screen-files-menu.ppm --keys "SHOW-FILES-menu" "esc" \
     --wait "SHOW-GTK3-light" 12 \
     --shot "SHOW-GTK3-light" out/screen-gtk3-light.ppm \
     --wait "SHOW-GTK3-dark" 12 \
@@ -785,6 +811,10 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "TRASH-glass-closing" \
     --expect "TRASH-shell-alive" \
     --expect "TRASH-no-abort" \
+    --expect "FILES-TERMINAL-loaded" \
+    --expect "TERMINAL-default-org.gnome.Ptyxis.desktop" \
+    --expect "TERMINAL-IT-translated" \
+    --expect "SETTINGS-page-applications-exit-0" \
     --expect "GTK3-light-'XeeonOS-slate'" \
     --expect "GTK3-light-colours rgb\(250,250,250\) rgb\(111,131,150\)" \
     --expect "GTK3-dark-'XeeonOS-teal-dark'" \
@@ -901,7 +931,7 @@ for shot in greeter desktop window qs-window cal-window qs-window125 cal-window1
     qs-light cal-light grid-light search-light qs-dark cal-dark grid-dark search-dark \
     glasswin-100 glasswin-125 glasswin-150 \
     settings-updates settings-overview settings-extensions settings-desktop settings-dock settings-multitasking \
-    settings-privacy settings-nodock settings-glass gtk3-light gtk3-dark; do
+    settings-default-apps settings-privacy settings-nodock settings-glass files-menu gtk3-light gtk3-dark; do
     if [[ -e out/screen-$shot.ppm ]]; then
         python3 tools/ci/check-screen.py "out/screen-$shot.ppm" show-full
     fi

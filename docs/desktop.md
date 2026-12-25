@@ -73,6 +73,20 @@ the defaults are in `zz-xeeonos.gschema.override`.
   `desktop/gtk3/README.md`, with the credits.
 - **Terminal**: Ptyxis with the XeeonOS palette (`xeeonos.palette`, copied
   to `~/.local/share/org.gnome.Ptyxis/palettes`, default of new profiles).
+- **Default terminal**: one choice for the whole desktop, in Settings >
+  Apps > Default Apps > Terminal (`panels/xeeonos/xe-terminal.c`, patch
+  `0011-default-terminal.patch`; the row lists the installed apps with
+  `Categories=TerminalEmulator`). Everything opens "a terminal" through
+  `xdg-terminal-exec` (the proposed Default Terminal Specification): GLib
+  for apps with `Terminal=true`, "Open in Terminal" in Files and on the
+  desktop. The row writes the choice first in `~/.config/xdg-terminals.list`;
+  without one, Ptyxis (`/usr/share/xdg-terminal-exec/gnome-xdg-terminals.list`).
+  "Open in Terminal" in Files (`desktop/files-terminal`, a Files extension)
+  is on a folder and on the empty background, above Properties (where Files
+  puts the items of extensions). It is hidden when the chosen terminal
+  brings its own item into Files (GNOME Console: Files' "Open in Console";
+  GNOME Terminal with its Files extension), and in places that are not
+  folders on disk (Trash, Recent, Starred).
 - **GNOME Shell extensions** (system ones, in
   `/usr/share/gnome-shell/extensions`, on for every user):
   - **XeeonOS Shell** (`desktop/shell`, ours): GNOME's own shell theme

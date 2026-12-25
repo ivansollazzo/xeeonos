@@ -1242,8 +1242,12 @@ class FileItemActions {
         if (xdgTerminalExec) {
             try {
                 commandLine = commandLine ? commandLine : '';
+                // XeeonOS: the folder as --dir, so a terminal that is
+                // already running (Ptyxis) opens there and not in its own
+                // folder (docs/desktop.md, "Default terminal").
+                const dir = `--dir=${GLib.shell_quote(workingdir)}`;
                 const [args] =
-                    GLib.shell_parse_argv(`${xdgTerminalExec} ${commandLine}`)
+                    GLib.shell_parse_argv(`${xdgTerminalExec} ${dir} ${commandLine}`)
                         .slice(1);
                 this._DesktopIconsUtil.trySpawn(workingdir, args, null);
                 console.log('Executed xdg-terminal-exec');

@@ -1860,3 +1860,11 @@ msgstr "Kompatible Flatpak-Browser können mit installierten Flatpak-Apps kommun
 
 #~ msgid "XeeonOS"
 #~ msgstr "XeeonOS"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-terminal.c
+msgid "_Terminal"
+msgstr "_Terminal"
+
+#: desktop/files-terminal/xeeonos-files-terminal.c
+msgid "Open in Terminal"
+msgstr "Im Terminal öffnen"

@@ -14,7 +14,9 @@
 #   - the theme of GTK 3 applications (gtk3/): adw-gtk3 in the XeeonOS
 #     colours;
 #   - the glass module (glass/): marks the windows of libadwaita
-#     applications that show a sidebar (docs/desktop.md, "Glass").
+#     applications that show a sidebar (docs/desktop.md, "Glass");
+#   - "Open in Terminal" in Files (files-terminal/, docs/desktop.md,
+#     "Default terminal").
 # AppIndicator comes from Arch (gnome-shell-extension-appindicator).
 set -euo pipefail
 here=$SRCDIR/desktop
@@ -68,6 +70,16 @@ mkdir -p "$root/usr/lib/xeeonos/gio-modules"
 gcc -shared -fPIC -O2 -Wall -Wextra -Wno-unused-parameter -Werror -Wl,-z,relro,-z,now \
     $(pkg-config --cflags gio-2.0) -o "$root/usr/lib/xeeonos/gio-modules/libxeeonos-glass.so" \
     "$here/glass/xeeonos-glass.c" $(pkg-config --libs gio-2.0)
+
+# "Open in Terminal" in Files (files-terminal/): a Files (Nautilus)
+# extension; it opens the default terminal through xdg-terminal-exec.
+extdir=$(pkg-config --variable=extensiondir libnautilus-extension-4)
+mkdir -p "$root$extdir"
+# shellcheck disable=SC2046 # pkg-config prints several flags
+gcc -shared -fPIC -O2 -Wall -Wextra -Wno-unused-parameter -Werror -Wl,-z,relro,-z,now \
+    -DEXTENSION_DIR="\"$extdir\"" $(pkg-config --cflags libnautilus-extension-4) \
+    -o "$root$extdir/libxeeonos-files-terminal.so" "$here/files-terminal/xeeonos-files-terminal.c" \
+    $(pkg-config --libs libnautilus-extension-4)
 
 # Login screen: GDM runs GNOME Shell without extensions, so its look comes
 # from the shell theme itself. Unpack the theme of the installed GNOME

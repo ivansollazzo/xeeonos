@@ -136,7 +136,9 @@ descriptions are translated with the pages' own texts
   (written at boot by `xeeonos-encryption-state.service` and by xctl), so
   it needs no root to show it ([encryption.md](encryption.md)).
 - **Firewall**: closed to incoming connections; the open ports, each
-  removable, and **Open a Port…** (`xctl firewall allow|deny`).
+  removable, and **Open a Port…** (`xctl firewall allow|deny`); below them
+  what the extensions that are on open (printing, scanner), without a close
+  button: they close when the extension is turned off.
 - **Snapshots**: the copies of the data partition, and **Take Now**; bringing one back happens in Recovery
   ([snapshots.md](snapshots.md)).
 - **Disk Health**: what the daily check found, and **Check Now**.

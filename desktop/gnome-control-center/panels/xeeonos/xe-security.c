@@ -570,6 +570,8 @@ firewall_state (JsonObject *state, gpointer data)
     JsonArray *open = xe_arr (fw, "open");
     g_autoptr(GHashTable) protos = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
     g_autoptr(GPtrArray) order = g_ptr_array_new_with_free_func (g_free);
+    JsonArray *ext;
+    guint shown = 0;
 
     xe_clear_group (f->ports);
     gtk_widget_set_visible (f->off, fw != NULL && !xe_bool (fw, "active", FALSE));
@@ -606,7 +608,42 @@ firewall_state (JsonObject *state, gpointer data)
         adw_action_row_add_suffix (ADW_ACTION_ROW (row), close);
         adw_preferences_group_add (f->ports, row);
     }
-    if (order->len == 0)
+    /* What the extensions that are on open (docs/firewall.md): closed by
+     * turning the extension off, so no close button here. */
+    ext = xe_arr (fw, "extensions");
+    for (guint i = 0; ext != NULL && i < json_array_get_length (ext); i++) {
+        JsonObject *o = json_array_get_object_element (ext, i);
+        JsonArray *ports = xe_arr (o, "ports");
+        const char *name = xe_str (o, "name");
+        const char *who = NULL;
+        g_autoptr(GString) title = g_string_new (NULL);
+        g_autofree char *sub = NULL;
+
+        for (guint j = 0; ports != NULL && j < json_array_get_length (ports); j++) {
+            const char *p = json_array_get_string_element (ports, j);
+            g_auto(GStrv) parts = p ? g_strsplit (p, "/", 2) : NULL;
+            g_autofree char *proto = parts && parts[0] && parts[1] ? g_ascii_strup (parts[1], -1) : NULL;
+
+            if (proto == NULL)
+                continue;
+            if (title->len > 0)
+                g_string_append (title, ", ");
+            g_string_append_printf (title, "%s %s", parts[0], proto);
+        }
+        if (name == NULL || title->len == 0)
+            continue;
+        if (g_str_equal (name, "printing"))
+            who = XE_("Printing");
+        else if (g_str_equal (name, "scanner"))
+            who = XE_("Scanner");
+        sub = xe_bool (o, "local", FALSE)
+            /* TRANSLATORS: %s is an extension, e.g. "Printing" */
+            ? g_strdup_printf (XE_("%s (opened by the extension, local network only)"), who ? who : name)
+            : g_strdup_printf (XE_("%s (opened by the extension)"), who ? who : name);
+        adw_preferences_group_add (f->ports, xe_row (title->str, sub, NULL));
+        shown++;
+    }
+    if (order->len == 0 && shown == 0)
         adw_preferences_group_add (f->ports, xe_row (XE_("None"), XE_("Nothing can connect to this computer from outside."), NULL));
     g_object_unref (f->page);
 }

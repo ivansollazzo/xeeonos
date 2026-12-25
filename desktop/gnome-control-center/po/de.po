@@ -1871,6 +1871,16 @@ msgstr "steam-devices: Controller und VR-Headsets für Steam (Flathub)"
 msgid "thermald: keeps Intel processors cool before they slow down"
 msgstr "thermald: hält Intel-Prozessoren kühl, bevor sie langsamer werden"
 
+#. TRANSLATORS: %s is an extension, e.g. "Printing"
+#, c-format
+msgid "%s (opened by the extension, local network only)"
+msgstr "%s (von der Erweiterung geöffnet, nur lokales Netzwerk)"
+
+#, c-format
+msgid "%s (opened by the extension)"
+msgstr "%s (von der Erweiterung geöffnet)"
+
+
 #, c-format
 #~ msgid "%s · %s channel"
 #~ msgstr "%s · Kanal %s"

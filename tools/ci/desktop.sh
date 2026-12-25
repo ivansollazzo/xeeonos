@@ -201,7 +201,9 @@ glass_window() { # <name> [settings|files] [dark|light] [noinset] [WxH] [colour]
     as_test gsettings set org.gnome.desktop.background picture-uri file:///tmp/xeeonos-red.svg
     as_test gsettings set org.gnome.desktop.background picture-uri-dark file:///tmp/xeeonos-red.svg
     [ "$style" = dark ] && as_test gsettings set org.gnome.desktop.interface color-scheme prefer-dark
-    runuser -u test -- env $session_vars ptyxis --new-window --maximize -- sleep 90 >>/tmp/ptyxis.log 2>&1 &
+    # EXPERIMENT: with a colour other than red, no terminal behind: the
+    # wallpaper itself is behind the window (as on Ivan's desktop).
+    [ "$colour" = "#ff0000" ] && runuser -u test -- env $session_vars ptyxis --new-window --maximize -- sleep 90 >>/tmp/ptyxis.log 2>&1 &
     sleep 15
     if [ "$app" = files ]; then
         runuser -u test -- env $session_vars nautilus --new-window >>/tmp/files-glass.log 2>&1 &

@@ -1,0 +1,45 @@
+XeeonOS: Apps > Default Apps gets a Terminal row under Photos
+(panels/xeeonos/xe-terminal.c); `gnome-control-center applications
+default-apps` opens that page.
+
+diff --git a/panels/applications/cc-applications-panel.c b/panels/applications/cc-applications-panel.c
+--- a/panels/applications/cc-applications-panel.c
++++ b/panels/applications/cc-applications-panel.c
+@@ -1759,6 +1759,16 @@
+                            (gchar *) g_variant_get_type (v));
+             g_variant_unref (v);
+ 
++            /* XeeonOS: `gnome-control-center applications default-apps`
++             * opens Default Apps (CcPanel's subpage parameter). */
++            if (g_strcmp0 (first_arg, "default-apps") == 0) {
++                GObjectClass *panel_class = G_OBJECT_CLASS (cc_applications_panel_parent_class);
++                GParamSpec *panel_pspec = g_object_class_find_property (panel_class, "parameters");
++
++                panel_class->set_property (object, panel_pspec->param_id, value, panel_pspec);
++                return;
++            }
++
+             select_app (CC_APPLICATIONS_PANEL (object), first_arg, TRUE);
+         }
+ 
+diff --git a/panels/applications/cc-default-apps-page.c b/panels/applications/cc-default-apps-page.c
+--- a/panels/applications/cc-default-apps-page.c
++++ b/panels/applications/cc-default-apps-page.c
+@@ -125,12 +125,17 @@
+     gtk_widget_class_bind_template_callback (widget_class, on_row_selected_item_changed);
+ }
+ 
++/* XeeonOS (panels/xeeonos/xe-terminal.c): the Terminal row under Photos,
++ * the terminal the whole desktop opens (xdg-terminal-exec). */
++extern void xeeonos_default_terminal_add (GtkWidget *photos_row);
++
+ static void
+ cc_default_apps_page_init (CcDefaultAppsPage *self)
+ {
+     g_type_ensure (CC_TYPE_DEFAULT_APPS_ROW);
+ 
+     gtk_widget_init_template (GTK_WIDGET (self));
++    xeeonos_default_terminal_add (self->photos_row);
+ 
+     self->media_handling_settings = g_settings_new ("org.gnome.desktop.media-handling");
+ 

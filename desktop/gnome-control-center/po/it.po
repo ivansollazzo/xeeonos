@@ -1873,3 +1873,11 @@ msgstr "thermald: tiene freschi i processori Intel prima che rallentino"
 
 #~ msgid "XeeonOS"
 #~ msgstr "XeeonOS"
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-terminal.c
+msgid "_Terminal"
+msgstr "_Terminale"
+
+#: desktop/files-terminal/xeeonos-files-terminal.c
+msgid "Open in Terminal"
+msgstr "Apri nel terminale"

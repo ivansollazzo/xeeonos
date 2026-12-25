@@ -21,6 +21,7 @@ sources = files(
   'xe-hooks.c',
   'xe-maintenance.c',
   'xe-security.c',
+  'xe-terminal.c',
   'xe-updates.c',
   'xe-util.c',
 )

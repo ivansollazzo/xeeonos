@@ -13,6 +13,7 @@ panels/xeeonos/       our pages, in C (GTK 4 + libadwaita), GPL-3.0-or-later
   xe-security.c         Privacy & Security > Disk Encryption, Firewall
   xe-maintenance.c      System > Snapshots, Disk Health, Startup & Recovery
   xe-glass.c            Appearance > Glass Effect (row and page)
+  xe-terminal.c         Apps > Default Apps > Terminal (xdg-terminal-exec)
   xe-hooks.c            what the patches call: rows in System, Privacy,
                         Power (Hibernation), About, Secure Shell,
                         Multitasking (workspace indicator), Sound (login sound)
@@ -36,6 +37,8 @@ patches/              small changes to GNOME's files, applied in order
   0011                  Sound: the login sound switch
   0012                  Sound > Alert Sound: only None and Duetto, in place
                         of GNOME's four sounds
+  0013                  Apps > Default Apps: the Terminal row; `applications
+                        default-apps` on the command line opens that page
 po/                   our texts (domain xeeonos-settings), update.sh
 ```
 

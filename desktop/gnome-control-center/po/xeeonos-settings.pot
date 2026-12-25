@@ -1767,3 +1767,11 @@ msgstr ""
 #. Extension manifest (extensions.txt)
 msgid "thermald: keeps Intel processors cool before they slow down"
 msgstr ""
+
+#: desktop/gnome-control-center/panels/xeeonos/xe-terminal.c
+msgid "_Terminal"
+msgstr ""
+
+#: desktop/files-terminal/xeeonos-files-terminal.c
+msgid "Open in Terminal"
+msgstr ""

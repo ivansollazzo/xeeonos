@@ -1775,3 +1775,8 @@ msgstr ""
 #: desktop/files-terminal/xeeonos-files-terminal.c
 msgid "Open in Terminal"
 msgstr ""
+
+#. Translators: "27.1 (testing build), build number 2T3".
+#: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
+msgid "%s, build number %s"
+msgstr ""

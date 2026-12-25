@@ -343,7 +343,12 @@ recovery_state (JsonObject *state, gpointer data)
         menu_subtitle (r);
     }
     if (previous != NULL) {
-        g_autofree char *text = g_strdup_printf (XE_("XeeonOS %s starts at the next restart. Your files and settings are not touched."), previous);
+        /* The name people read, not the technical one (26.12-1T7); with a
+         * build number, a comma after it, as xctl's version::subject. */
+        g_autofree char *name = xe_version_labeled (previous);
+        g_autofree char *plain = xe_version_display (previous);
+        g_autofree char *subject = g_strcmp0 (name, plain) != 0 ? g_strconcat (name, ",", NULL) : g_strdup (name);
+        g_autofree char *text = g_strdup_printf (XE_("XeeonOS %s starts at the next restart. Your files and settings are not touched."), subject);
         adw_action_row_set_subtitle (ADW_ACTION_ROW (r->previous), text);
     } else {
         adw_action_row_set_subtitle (ADW_ACTION_ROW (r->previous), XE_("The version before this one starts at the next restart. Your files and settings are not touched."));

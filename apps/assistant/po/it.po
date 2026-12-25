@@ -971,3 +971,6 @@ msgstr "{version} (testing build)"
 
 msgid "{version} (development build)"
 msgstr "{version} (build di sviluppo)"
+
+msgid "{version}, build number {code}"
+msgstr "{version}, numero build {code}"

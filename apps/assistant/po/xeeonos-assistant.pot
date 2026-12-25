@@ -829,6 +829,9 @@ msgstr ""
 msgid "Power Off"
 msgstr ""
 
+msgid "{version}, build number {code}"
+msgstr ""
+
 msgid "{version} (testing build)"
 msgstr ""
 

@@ -1,0 +1,8 @@
+[Sound Theme]
+Name=Duetto
+Comment=The sounds of XeeonOS
+Inherits=freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

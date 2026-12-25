@@ -1,0 +1,20 @@
+diff --git a/panels/sound/cc-sound-panel.c b/panels/sound/cc-sound-panel.c
+--- a/panels/sound/cc-sound-panel.c
++++ b/panels/sound/cc-sound-panel.c
+@@ -261,12 +261,16 @@
+     g_type_ensure (CC_TYPE_LIST_ROW);
+ }
+ 
++/* XeeonOS (panels/xeeonos): the login sound switch. */
++extern void xeeonos_sound_panel_extend (GtkWidget *alert);
++
+ static void
+ cc_sound_panel_init (CcSoundPanel *self)
+ {
+     g_resources_register (cc_sound_get_resource ());
+ 
+     gtk_widget_init_template (GTK_WIDGET (self));
++    xeeonos_sound_panel_extend (GTK_WIDGET (self->alert_sound_row));
+ 
+     self->sound_settings = g_settings_new (KEY_SOUNDS_SCHEMA);
+     g_signal_connect_object (self->sound_settings, "changed::allow-volume-above-100-percent",

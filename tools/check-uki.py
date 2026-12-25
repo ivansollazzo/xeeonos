@@ -58,12 +58,15 @@ EARLY_FILES = [
     ["usr/lib/systemd/system/xeeonos-extensions-early.service"],
 ]
 # The boot screen's fonts (Plymouth without fontconfig opens these names):
-# Adwaita Sans for its words, Adwaita Mono for the log shown with Esc.
+# Adwaita Sans for its words, Adwaita Mono for the log shown with Esc (bold
+# for the names of the services, which systemd writes in bold).
 FONT_FILES = [
     ["usr/share/fonts/Plymouth.ttf"],
     ["usr/share/fonts/Plymouth-monospace.ttf"],
+    ["usr/share/fonts/Plymouth-monospace-bold.ttf"],
     ["usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf"],
     ["usr/share/fonts/Adwaita/AdwaitaMono-Regular.ttf"],
+    ["usr/share/fonts/Adwaita/AdwaitaMono-Bold.ttf"],
     ["usr/lib/xeeonos/plymouth-slow"],
 ]
 

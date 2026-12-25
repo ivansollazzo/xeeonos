@@ -96,7 +96,7 @@ done
 as_test gsettings get org.gnome.desktop.interface accent-color | sed s,^,ACCENT-,
 as_test gsettings get org.gnome.desktop.background picture-uri-dark | sed s,^,WALLPAPER-,
 test -s /usr/share/backgrounds/xeeonos/xeeonos-hills-dark.jxl && test -s /usr/share/backgrounds/xeeonos/xeeonos-hills-light.jxl \
-    && test -s /usr/share/backgrounds/xeeonos/xeeonos-x-dark.jxl && echo WALLPAPER-FILE-OK
+    && echo WALLPAPER-FILE-OK
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-trash | sed s,^,DOCK-trash-,
 as_test gsettings get org.gnome.shell.extensions.xeeonos-dock show-mounts | sed s,^,DOCK-drives-,
 as_test gsettings get org.gnome.shell.extensions.xeeonos-desktop-icons show-trash | sed s,^,ICONS-trash-,

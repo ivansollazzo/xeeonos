@@ -52,11 +52,9 @@ the defaults are in `zz-xeeonos.gschema.override`.
   with coloured glows, so the glass shows the colours behind it: light
   theme in a lighter ice blue, dark theme in vivid ice blue and cyan; the
   sky darkens toward the top so it meets the top bar's veil without a band
-  (`desktop/wallpaper/hills.py`, numpy + Pillow at build time). The cut X
-  of the logo with a slate glow (`desktop/wallpaper/*.svg`) is the second
-  choice. Both are drawn at 3840x2160 into
-  `/usr/share/backgrounds/xeeonos/*.jxl` and listed in Settings >
-  Appearance.
+  (`desktop/wallpaper/hills.py`, numpy + Pillow at build time, drawn at
+  3840x2160 into `/usr/share/backgrounds/xeeonos/*.jxl`, listed in
+  Settings > Appearance).
 - **Applications** (libadwaita): `~/.config/gtk-4.0/gtk.css` imports
   `xeeonos.css`, libadwaita's colour variables in the zinc greys. Both are
   copied at every login (user unit `xeeonos-desktop-files.service`):

@@ -2,7 +2,7 @@
 # Prints, on the console, what the initrd knows about the data partition:
 # why /dev/disk/by-designator/root (the opened data partition, which the boot
 # waits for) is missing. Called when the boot is about to fail (emergency
-# mode) and by xeeonos-factory-reset-watch.service. Read-only. (The initrd
+# mode). Read-only. (The initrd
 # has coreutils and sed, not grep.)
 echo "XeeonOS: data partition state (initrd)"
 echo "  factory reset: $(/usr/lib/systemd/systemd-factory-reset status 2>/dev/null; true)"

@@ -72,7 +72,7 @@ jobs:
             for b in 1 2; do
               total=$((total + 1))
               if tools/boot-test.sh --plymouth --efivars out/efivars-lab.fd \
-                  --cmdline "plymouth.ignore-serial-consoles plymouth.debug=file:/run/plymouth-debug.log" \
+                  --cmdline "plymouth.ignore-serial-consoles plymouth.debug=stream:/run/plymouth-debug.log" \
                   --credential "lab=out/lab.sh" \
                   --run "/bin/sh /run/credentials/@system/lab" \
                   --keys "PRESS-ESC-LOG" "esc" \

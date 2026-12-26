@@ -1,0 +1,104 @@
+# ONE-OFF, never merged: the normal boot with Esc pressed, repeated many
+# times on the images of PR #161 (build run 51958826339), asked by Ivan to be
+# sure the names in the Esc log are never squares again (extensions laid
+# over /usr, as on his PCs). Lives only on this lab branch; no schedule.
+name: Esc log lab (PR 161)
+on:
+  push:
+    branches: [claude/project-thread-2n4eoi-esc-lab]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  esc:
+    name: Esc log x6 (${{ matrix.job }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/vm-tools
+        with:
+          packages: swtpm xorriso
+      - name: Wait for the PR build to upload its images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 120); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51958826339/artifacts?per_page=100" \
+              --jq '[.artifacts[].name | select(. == "disk-image" or . == "image-key")] | length')
+            [ "$n" = 2 ] && exit 0
+            sleep 60
+          done
+          exit 1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '{disk-image,image-key}'
+          path: build
+          run-id: 51958826339
+          github-token: ${{ github.token }}
+      - name: Normal boot with Esc, 3 fresh disks x 2 boots
+        run: |
+          read -r _ version _ < "$(find build -name image-key.txt -print -quit)"
+          export VERSION=$version
+          echo "XeeonOS $VERSION"
+          source tools/ci/common.sh
+          mkdir -p logs
+          cat > out/lab.sh <<'SH'
+          exec > /dev/ttyS0 2>&1
+          plymouth --ping && echo PLYMOUTH-RUNNING
+          systemd-sysext status --no-pager | sed s,^,SYSEXT-,
+          mount --bind /dev/null /usr/bin/fc-match && echo FC-MATCH-BLOCKED
+          echo PRESS-ESC-LOG; sleep 8
+          # Extensions laid again over /usr while the log is drawn (the race
+          # seen on Ivan's PCs), and services whose names systemd writes in bold.
+          for n in 1 2 3; do
+              systemctl restart systemd-sysext.service
+              systemctl restart systemd-hostnamed.service systemd-timedated.service systemd-localed.service
+          done
+          echo SHOW-ESC-LOG; sleep 8
+          echo PRESS-ESC-BACK; sleep 8
+          umount /usr/bin/fc-match
+          grep -c "Text '.*' has dimensions" /run/plymouth-debug.log | sed s,^,FONT-TEXTS-,
+          grep -c "Could not load font" /run/plymouth-debug.log | sed s,^,FONT-ERRORS-,
+          SH
+          pass=0 total=0
+          for i in 1 2 3; do
+            rm -f out/efivars-lab.fd out/screen-*.ppm
+            fresh_disk
+            for b in 1 2; do
+              total=$((total + 1))
+              if tools/boot-test.sh --plymouth --efivars out/efivars-lab.fd \
+                  --cmdline "plymouth.ignore-serial-consoles plymouth.debug=file:/run/plymouth-debug.log" \
+                  --credential "lab=out/lab.sh" \
+                  --run "/bin/sh /run/credentials/@system/lab" \
+                  --keys "PRESS-ESC-LOG" "esc" \
+                  --screenshot "SHOW-ESC-LOG" "out/screen-esc-$i-$b.ppm" \
+                  --keys "PRESS-ESC-BACK" "esc" \
+                  --expect "PLYMOUTH-RUNNING" \
+                  --expect "SYSEXT-.*flatpak" \
+                  --expect "FC-MATCH-BLOCKED" \
+                  --expect "FONT-TEXTS-[1-9]" \
+                  --expect "FONT-ERRORS-0\\s" \
+                  --expect "reboot: Power down" \
+                  out/disk.raw "logs/serial-$i-$b.log" > "logs/run-$i-$b.txt" 2>&1 &&
+                 python3 tools/ci/check-screen.py "out/screen-esc-$i-$b.ppm" text >> "logs/run-$i-$b.txt" 2>&1; then
+                pass=$((pass + 1)); echo "disk $i boot $b: PASS"
+              else
+                echo "disk $i boot $b: FAIL"; tail -n 40 "logs/run-$i-$b.txt"
+                grep -aE "FONT-|SYSEXT-|FC-MATCH" "logs/serial-$i-$b.log" || true
+              fi
+              cp out/screen-esc-$i-$b.ppm logs/ 2>/dev/null || true
+            done
+          done
+          echo "RESULT job ${{ matrix.job }}: $pass/$total" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$pass" = "$total" ]
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: esc-lab-${{ matrix.job }}
+          path: logs
+          retention-days: 7

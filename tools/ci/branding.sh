@@ -85,7 +85,7 @@ plymouth quit; echo SCREENS-DONE
 EOF
 
 tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
-    --cmdline "plymouth.ignore-serial-consoles plymouth.debug=file:/run/plymouth-debug.log" \
+    --cmdline "plymouth.ignore-serial-consoles plymouth.debug=stream:/run/plymouth-debug.log" \
     --screenshot "SHOW-BOOT-SCREEN" out/screen-boot.ppm \
     --screenshot "SHOW-SLOW-BOOT" out/screen-slow-boot.ppm \
     --screenshot "SHOW-BAR-FULL" out/screen-bar-full.ppm \

@@ -1,0 +1,30 @@
+#!/usr/bin/bash
+# udev names the partitions of the system disk (/dev/disk/by-designator/...)
+# from what it found on the whole disk (systemd's 90-image-dissect.rules:
+# "dissect_image probe" on the disk, "dissect_image copy" on each
+# partition). When systemd-repart adds the data partition (first boot after
+# an install, or the boot after "Erase everything"), the kernel announces
+# the new partition, but nothing makes udev look at the whole disk again in
+# a set order: if the partition is handled before the disk, it keeps no name,
+# the unlock waits for /dev/disk/by-designator/root-luks for 90 s and the
+# boot ends in emergency mode (CI, Test iso-install, 26.12-1T19, first boot of
+# the installed disk: the partition was there as crypto_LUKS, without
+# ID_DISSECT_PART_DESIGNATOR). After a factory reset
+# systemd-factory-reset-complete already does this; after a first boot
+# nothing did.
+#
+# So, once systemd-repart has finished: a "change" for the disk the system
+# booted from and its partitions. udev handles the disk first (a partition's
+# event waits for its disk's), so each partition copies up-to-date data.
+# On a boot where nothing was created this changes nothing. (The initrd has
+# coreutils and sed, not grep.)
+for dev in /sys/class/block/*; do
+    dev=$(readlink -f "$dev")
+    props=$(udevadm info --query=property --path="$dev" 2>/dev/null)
+    case $props in
+        *DEVTYPE=disk*ID_PART_GPT_AUTO_ROOT_DISK=1*|*ID_PART_GPT_AUTO_ROOT_DISK=1*DEVTYPE=disk*)
+            udevadm trigger --action=change --parent-match="$dev"
+            ;;
+    esac
+done
+exit 0

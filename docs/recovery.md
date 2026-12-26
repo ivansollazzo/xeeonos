@@ -87,7 +87,12 @@ not safe. If no version starts at all, use the installation medium
   initrd asks for `systemd-cryptsetup@root` from the start of every boot
   (`dev-disk-by\x2ddesignator-root.device.d/10-xeeonos.conf`), so it opens
   the partition as soon as it appears: left to systemd's generator alone,
-  that start sometimes never came (CI, Test recovery). If the boot still
+  that start sometimes never came (CI, Test recovery). After
+  `systemd-repart` (here, and on the first boot after an install)
+  `xeeonos-repart-announce.service` asks udev to look at the system disk and
+  its partitions again, so that the new partition gets its name
+  (`/dev/disk/by-designator/root-luks`) even when udev handled it before the
+  disk (CI, Test iso-install). If the boot still
   fails, the emergency mode of this boot prints the state of the data
   partition and restarts: the next boot is an ordinary one, with the empty
   data partition already there.

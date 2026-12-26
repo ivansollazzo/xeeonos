@@ -1725,7 +1725,7 @@ class MenuGlass {
         const [bx, by] = this._offset(box, boxPointer);
         const [ox, oy] = this._offset(boxPointer._border, boxPointer);
         const [sx, sy] = this._offset(box, global.stage);
-        const [w, h] = box.get_allocation_box().get_size();
+        const [w, h] = box.allocation.get_size();
         if (w <= 0 || h <= 0) {
             this._notPlaced(menu, `content ${w}x${h}`);
             return;
@@ -1789,10 +1789,22 @@ class MenuGlass {
 
     // Position of `actor` inside `ancestor`, from the allocations only: the
     // menu's opening animation (translation, scale) does not move the glass.
+    //
+    // The last allocations as they are (the `allocation` property), never
+    // get_allocation_box(): that one lays the whole stage out first when
+    // any actor on the way is waiting for a new allocation, and _paint runs
+    // inside the border area's repaint, which St emits at once from
+    // queue_repaint(). A layout there allocates the border area again,
+    // whose allocation repaints it again, inside the first repaint: St
+    // frees the buffer that the first repaint is drawing into, and the
+    // shell crashes (26.12 testing, the calendar opened while a
+    // notification banner was up: SIGSEGV in cogl_buffer_unmap under
+    // st_drawing_area_queue_repaint). A menu that waits for a new place is
+    // allocated soon anyway, and its border area repainted with it.
     _offset(actor, ancestor) {
         let x = 0, y = 0;
         for (let a = actor; a && a !== ancestor; a = a.get_parent()) {
-            const box = a.get_allocation_box();
+            const box = a.allocation;
             x += box.x1;
             y += box.y1;
         }
@@ -1831,7 +1843,8 @@ class MenuGlass {
             const [bx, by] = this._offset(box, boxPointer);
             const [ox, oy] = this._offset(border, boxPointer);
             const [sx, sy] = this._offset(box, global.stage);
-            const x = bx - ox, y = by - oy, w = box.width, h = box.height;
+            const [w, h] = box.allocation.get_size();
+            const x = bx - ox, y = by - oy;
             const r = box.get_theme_node().get_border_radius(St.Corner.TOPLEFT);
             const monitor = Main.layoutManager.monitors.find(m =>
                 sx + w / 2 >= m.x && sx + w / 2 < m.x + m.width &&

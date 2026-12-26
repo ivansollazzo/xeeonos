@@ -1780,3 +1780,12 @@ msgstr ""
 #: desktop/gnome-control-center/panels/xeeonos/xe-updates.c
 msgid "%s, build number %s"
 msgstr ""
+
+#. TRANSLATORS: %s is an extension, e.g. "Printing"
+#, c-format
+msgid "%s (opened by the extension, local network only)"
+msgstr ""
+
+#, c-format
+msgid "%s (opened by the extension)"
+msgstr ""

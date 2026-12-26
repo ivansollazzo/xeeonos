@@ -551,11 +551,16 @@ open_clicked (Firewall *f)
     adw_dialog_present (ADW_DIALOG (o->dialog), GTK_WIDGET (f->page));
 }
 
-/* Who opened a port, when it is known. */
+/* Who opened a port, when it is known: the SSH server while it is on
+ * (xctl ssh-server), the extension Sharing. Only ports opened by hand get a
+ * close button; the others close with what opened them. */
 static const char *
-port_owner (const char *number)
+port_owner (const char *number, JsonObject *state)
 {
-    if (g_str_equal (number, "22"))
+    JsonObject *ssh = xe_obj (state, "ssh");
+
+    if (g_str_equal (number, "22")
+        && (xe_bool (ssh, "running", FALSE) || xe_bool (ssh, "enabled", FALSE)))
         return XE_("Secure Shell");
     if (g_str_equal (number, "53317"))
         return XE_("Sharing (opened by the extension)");
@@ -570,6 +575,8 @@ firewall_state (JsonObject *state, gpointer data)
     JsonArray *open = xe_arr (fw, "open");
     g_autoptr(GHashTable) protos = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
     g_autoptr(GPtrArray) order = g_ptr_array_new_with_free_func (g_free);
+    JsonArray *ext;
+    guint shown = 0;
 
     xe_clear_group (f->ports);
     gtk_widget_set_visible (f->off, fw != NULL && !xe_bool (fw, "active", FALSE));
@@ -590,12 +597,16 @@ firewall_state (JsonObject *state, gpointer data)
     for (guint i = 0; i < order->len; i++) {
         const char *number = g_ptr_array_index (order, i);
         guint bits = GPOINTER_TO_UINT (g_hash_table_lookup (protos, number));
-        const char *owner = port_owner (number);
+        const char *owner = port_owner (number, state);
         g_autofree char *title = g_strdup_printf ("%s %s", number,
                                                   bits == 3 ? XE_("TCP and UDP") : bits == 1 ? "TCP" : "UDP");
         GtkWidget *row = xe_row (title, owner ? owner : XE_("Opened by hand"), NULL);
-        GtkWidget *close = gtk_button_new_from_icon_name ("user-trash-symbolic");
+        GtkWidget *close;
 
+        adw_preferences_group_add (f->ports, row);
+        if (owner != NULL)
+            continue;
+        close = gtk_button_new_from_icon_name ("user-trash-symbolic");
         gtk_widget_set_valign (close, GTK_ALIGN_CENTER);
         gtk_widget_add_css_class (close, "flat");
         gtk_widget_set_tooltip_text (close, XE_("Close Port"));
@@ -604,9 +615,43 @@ firewall_state (JsonObject *state, gpointer data)
         g_object_set_data (G_OBJECT (close), "xe-udp", GINT_TO_POINTER ((bits & 2) != 0));
         g_signal_connect (close, "clicked", G_CALLBACK (close_clicked), f);
         adw_action_row_add_suffix (ADW_ACTION_ROW (row), close);
-        adw_preferences_group_add (f->ports, row);
     }
-    if (order->len == 0)
+    /* What the extensions that are on open (docs/firewall.md): closed by
+     * turning the extension off, so no close button here. */
+    ext = xe_arr (fw, "extensions");
+    for (guint i = 0; ext != NULL && i < json_array_get_length (ext); i++) {
+        JsonObject *o = json_array_get_object_element (ext, i);
+        JsonArray *ports = xe_arr (o, "ports");
+        const char *name = xe_str (o, "name");
+        const char *who = NULL;
+        g_autoptr(GString) title = g_string_new (NULL);
+        g_autofree char *sub = NULL;
+
+        for (guint j = 0; ports != NULL && j < json_array_get_length (ports); j++) {
+            const char *p = json_array_get_string_element (ports, j);
+            g_auto(GStrv) parts = p ? g_strsplit (p, "/", 2) : NULL;
+            g_autofree char *proto = parts && parts[0] && parts[1] ? g_ascii_strup (parts[1], -1) : NULL;
+
+            if (proto == NULL)
+                continue;
+            if (title->len > 0)
+                g_string_append (title, ", ");
+            g_string_append_printf (title, "%s %s", parts[0], proto);
+        }
+        if (name == NULL || title->len == 0)
+            continue;
+        if (g_str_equal (name, "printing"))
+            who = XE_("Printing");
+        else if (g_str_equal (name, "scanner"))
+            who = XE_("Scanner");
+        sub = xe_bool (o, "local", FALSE)
+            /* TRANSLATORS: %s is an extension, e.g. "Printing" */
+            ? g_strdup_printf (XE_("%s (opened by the extension, local network only)"), who ? who : name)
+            : g_strdup_printf (XE_("%s (opened by the extension)"), who ? who : name);
+        adw_preferences_group_add (f->ports, xe_row (title->str, sub, NULL));
+        shown++;
+    }
+    if (order->len == 0 && shown == 0)
         adw_preferences_group_add (f->ports, xe_row (XE_("None"), XE_("Nothing can connect to this computer from outside."), NULL));
     g_object_unref (f->page);
 }

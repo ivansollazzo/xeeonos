@@ -298,6 +298,12 @@ fn after_boot_refresh(same: bool, early: bool) -> Result<()> {
     if early {
         return Ok(());
     }
+    // The ports they open (docs/firewall.md): the firewall loaded before
+    // them. Not waited for: this runs during the boot.
+    let _ = run_program(
+        "systemctl",
+        &["--no-block", "try-reload-or-restart", FIREWALL],
+    );
     run_program("systemctl", &["daemon-reload"])
 }
 
@@ -457,8 +463,14 @@ pub(super) fn after_refresh() -> Result<()> {
     run_program("systemd-sysusers", &[])?;
     let _ = run_program("udevadm", &["control", "--reload"]);
     compile_schemas();
+    // The ports the extensions open, from /usr/lib/xeeonos/firewall.d
+    // (docs/firewall.md): open with them, closed without them.
+    let _ = run_program("systemctl", &["try-reload-or-restart", FIREWALL]);
     run_program("systemctl", &["daemon-reload"])
 }
+
+/// The firewall: its rules include what the extensions on open.
+const FIREWALL: &str = "xeeonos-firewall.service";
 
 /// The settings (GSettings schemas) of the applications in the extensions.
 /// The system's compiled list (/usr/share/glib-2.0/schemas/gschemas.compiled)

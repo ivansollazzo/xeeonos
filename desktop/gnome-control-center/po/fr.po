@@ -1873,6 +1873,16 @@ msgid "thermald: keeps Intel processors cool before they slow down"
 msgstr ""
 "thermald : garde les processeurs Intel au frais avant qu’ils ralentissent"
 
+#. TRANSLATORS: %s is an extension, e.g. "Printing"
+#, c-format
+msgid "%s (opened by the extension, local network only)"
+msgstr "%s (ouvert par l’extension, réseau local uniquement)"
+
+#, c-format
+msgid "%s (opened by the extension)"
+msgstr "%s (ouvert par l’extension)"
+
+
 #, c-format
 #~ msgid "%s · %s channel"
 #~ msgstr "%s · canal %s"

@@ -77,7 +77,11 @@ same as GNOME's, in the initrd too (`mkosi.initrd.conf`), with Adwaita Mono
 (regular and bold: systemd writes the names of the services in bold) for the
 full log that Esc shows: Plymouth, without fontconfig in the initrd, opens
 `/usr/share/fonts/Plymouth.ttf`, `Plymouth-monospace.ttf` and
-`Plymouth-monospace-bold.ttf`, links to the three. Without the bold face the
+`Plymouth-monospace-bold.ttf`, links to the three
+(`branding/plymouth/usr/share/fonts`). The installed system has the same
+links and fonts: Plymouth goes on running inside it once the initrd is
+over, and opens the font files again for every line, so the log of the
+rest of the start needs them there too. Without the bold face the
 names of the services were squares, and Plymouth ran `fc-match` for every
 line once the system had started, which held Recovery back for about 90
 seconds. (`plymouth.prefer-fbcon`, the kernel's own console for the log,

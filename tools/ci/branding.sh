@@ -52,6 +52,20 @@ echo SHOW-SLOW-BOOT; sleep 8; systemctl kill -s KILL ci-slow-step
 journalctl -b --no-pager -o cat -u xeeonos-plymouth-slow.service | sed s,^,SLOW-,
 systemctl start xeeonos-boot-done.service; sleep 2
 echo SHOW-BAR-FULL; sleep 15
+# Esc in the started system (Plymouth goes on inside /usr, with its fonts
+# there): the log, with the names of services started now readable. Its
+# fallback (fc-match, which only worked now and then) is blocked, and
+# Plymouth's debug log (plymouth.debug) must have no font it could not load:
+# the fonts in /usr are used, every time, not by luck.
+mount --bind /dev/null /usr/bin/fc-match && echo FC-MATCH-BLOCKED
+echo PRESS-ESC-LOG; sleep 8
+systemctl restart systemd-hostnamed.service systemd-timedated.service; sleep 3
+ls -L /usr/share/fonts/Plymouth.ttf /usr/share/fonts/Plymouth-monospace.ttf /usr/share/fonts/Plymouth-monospace-bold.ttf > /dev/null && echo FONTS-IN-SYSTEM
+echo SHOW-ESC-LOG-SYSTEM; sleep 8
+echo PRESS-ESC-BACK; sleep 8
+umount /usr/bin/fc-match
+grep -c "Text '.*' has dimensions" /run/plymouth-debug.log | sed s,^,FONT-TEXTS-,
+grep -c "Could not load font" /run/plymouth-debug.log | sed s,^,FONT-ERRORS-,
 bootpid=$(cat /run/plymouth/pid)
 systemctl start plymouth-reboot.service && echo REBOOT-SPLASH-STARTED
 newpid=$(pidof plymouthd)
@@ -71,10 +85,13 @@ plymouth quit; echo SCREENS-DONE
 EOF
 
 tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
-    --cmdline "plymouth.ignore-serial-consoles" \
+    --cmdline "plymouth.ignore-serial-consoles plymouth.debug=stream:/run/plymouth-debug.log" \
     --screenshot "SHOW-BOOT-SCREEN" out/screen-boot.ppm \
     --screenshot "SHOW-SLOW-BOOT" out/screen-slow-boot.ppm \
     --screenshot "SHOW-BAR-FULL" out/screen-bar-full.ppm \
+    --keys "PRESS-ESC-LOG" "esc" \
+    --screenshot "SHOW-ESC-LOG-SYSTEM" out/screen-esc-log-system.ppm \
+    --keys "PRESS-ESC-BACK" "esc" \
     --screenshot "SHOW-SHUTDOWN-SCREEN" out/screen-shutdown.ppm \
     --screenshot "SHOW-SLOW-SHUTDOWN" out/screen-slow-shutdown.ppm \
     --credential "branding-1=out/branding-1.sh" \
@@ -86,6 +103,10 @@ tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
     --expect "LANG-Boot screen language: it" \
     --expect "LANG-Boot keyboard: it \(it\)" \
     --expect "PASSWORD-ON" \
+    --expect "FONTS-IN-SYSTEM" \
+    --expect "FC-MATCH-BLOCKED" \
+    --expect "FONT-TEXTS-[1-9]" \
+    --expect "FONT-ERRORS-0\s" \
     --expect "REBOOT-SPLASH-STARTED" \
     --expect "REBOOT-MODE-PLYMOUTH" \
     --expect "REBOOT-UNIT-The boot screen was still running" \
@@ -100,6 +121,7 @@ tools/boot-test.sh --plymouth --efivars out/efivars-branding.fd \
 
 python3 tools/ci/check-screen.py out/screen-boot.ppm logo
 python3 tools/ci/check-screen.py out/screen-bar-full.ppm bar-full
+python3 tools/ci/check-screen.py out/screen-esc-log-system.ppm text
 python3 tools/ci/check-screen.py out/screen-slow-boot.ppm slow-boot
 python3 tools/ci/check-screen.py out/screen-shutdown.ppm black
 python3 tools/ci/check-screen.py out/screen-slow-shutdown.ppm slow-shutdown

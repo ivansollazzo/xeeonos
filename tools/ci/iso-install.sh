@@ -21,8 +21,9 @@ echo "::endgroup::"
 
 echo "::group::3. The installed system boots (with the boot menu the installer wrote)"
 tools/boot-test.sh \
-    --run "/bin/sh -c 'xctl status; xctl status --check; sed s,^,LOADER-, \$(bootctl -p)/loader/loader.conf'" \
+    --run "/bin/sh -c 'xctl status; xctl status --check; sed s,^,LOADER-, \$(bootctl -p)/loader/loader.conf; journalctl -b -o cat -u xeeonos-repart-announce.service | sed s,^,ANNOUNCE-,'" \
     --expect "LOADER-timeout menu-hidden" \
+    --expect "ANNOUNCE-Finished Announce the system disk again after repartitioning" \
     --expect "LOADER-editor no" \
     --expect "Version: +$VERSION[[:cntrl:]]*$" \
     --expect "check: sealed system OK" \

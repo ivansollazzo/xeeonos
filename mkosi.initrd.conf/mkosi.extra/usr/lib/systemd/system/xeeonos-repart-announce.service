@@ -1,0 +1,16 @@
+# After systemd-repart: ask udev to look at the system disk and its
+# partitions again, so that a data partition it has just created gets its
+# name (/dev/disk/by-designator/root-luks), which the unlock
+# (systemd-cryptsetup@root) waits for. See /usr/lib/xeeonos/repart-announce.
+# Runs in every boot of the installed system and Recovery; delays nothing
+# (nothing is ordered after it).
+[Unit]
+Description=Announce the system disk again after repartitioning
+DefaultDependencies=no
+After=systemd-repart.service systemd-udevd.service
+Conflicts=initrd-switch-root.target shutdown.target
+Before=initrd-switch-root.target shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/xeeonos/repart-announce

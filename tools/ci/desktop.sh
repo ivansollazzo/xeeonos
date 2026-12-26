@@ -244,6 +244,51 @@ echo SHOW-CAL-window
 sleep 35
 geom cal-window datemenu
 glass_window 100
+# The calendar opened while a banner is up and another app keeps updating
+# its own (Ivan on 26.12 testing: a mail banner on the screen, Sharing
+# receiving three files behind it, a click on the clock and the session
+# restarted). The menu glass laid the stage out inside the calendar's
+# repaint and St freed the buffer it was drawing into (SIGSEGV in
+# cogl_buffer_unmap). The calendar is opened and closed a few times while
+# the second notification changes every 0.3 s (urgent, with a progress
+# value, as Sharing does); the same shell must still be running.
+calnotify_pid=$(pgrep -u test -x gnome-shell | head -n 1)
+# (Closed afterwards: the later calendar pictures keep their two.)
+closenote() {
+    as_test gdbus call --session --dest org.freedesktop.Notifications \
+        --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.CloseNotification "$1" >/dev/null 2>&1 || true
+}
+banner_id=$(as_test gdbus call --session --dest org.freedesktop.Notifications \
+    --object-path /org/freedesktop/Notifications \
+    --method org.freedesktop.Notifications.Notify \
+    "'XeeonOS CI'" 0 "''" "'Mail banner'" "'Stays up while the user is idle'" "@as []" \
+    "{'desktop-entry': <'org.gnome.Settings'>}" -- -1 2>/dev/null | sed -n 's/^(uint32 \([0-9]*\),)$/\1/p')
+(
+    id=0
+    for i in $(seq 1 120); do
+        id=$(as_test gdbus call --session --dest org.freedesktop.Notifications \
+            --object-path /org/freedesktop/Notifications \
+            --method org.freedesktop.Notifications.Notify \
+            "'XeeonOS CI'" "$id" "'emblem-shared-symbolic'" "'Receiving from phone'" "'File 1 of 3, $((i % 100))%'" \
+            "@as []" "{'desktop-entry': <'org.gnome.Settings'>, 'urgency': <byte 2>, 'value': <int32 $((i % 100))>}" -- -1 2>/dev/null \
+            | sed -n 's/^(uint32 \([0-9]*\),)$/\1/p')
+        id=${id:-0}
+        sleep 0.3
+    done
+    echo "$id" >/tmp/calnotify-id
+) &
+calnotify_loop=$!
+sleep 3
+echo SHOW-CALNOTIFY
+sleep 30
+wait "$calnotify_loop" 2>/dev/null || true
+closenote "${banner_id:-0}"
+closenote "$(cat /tmp/calnotify-id 2>/dev/null || echo 0)"
+test -n "$calnotify_pid" && test "$(pgrep -u test -x gnome-shell | head -n 1)" = "$calnotify_pid" &&
+    echo CALNOTIFY-shell-alive
+journalctl -b --no-pager -o cat _UID="$uid" --since=-1min | grep -E 'Bail out|SIGSEGV|dumped core' \
+    | tail -5 | cut -c1-300 | sed s,^,CALNOTIFY-LOG-,
 # Switching workspace (to the empty one and back): the bar's veil slides
 # with its workspace (journal line checked below).
 echo SHOW-SWITCH
@@ -779,6 +824,10 @@ TIMEOUT=3000 tools/boot-test.sh \
     --keys "SHOW-CAL-window" "meta_l-v" --wait "SHOW-CAL-window" 8 \
     --shot "SHOW-CAL-window" out/screen-cal-window.ppm --keys "SHOW-CAL-window" "esc" \
     --wait "SHOW-GLASSWIN-100" 12 --shot "SHOW-GLASSWIN-100" out/screen-glasswin-100.ppm \
+    --keys "SHOW-CALNOTIFY" "meta_l-v" --wait "SHOW-CALNOTIFY" 4 --keys "SHOW-CALNOTIFY" "esc" \
+    --wait "SHOW-CALNOTIFY" 2 --keys "SHOW-CALNOTIFY" "meta_l-v" --wait "SHOW-CALNOTIFY" 4 \
+    --keys "SHOW-CALNOTIFY" "esc" --wait "SHOW-CALNOTIFY" 2 --keys "SHOW-CALNOTIFY" "meta_l-v" \
+    --wait "SHOW-CALNOTIFY" 4 --shot "SHOW-CALNOTIFY" out/screen-calnotify.ppm --keys "SHOW-CALNOTIFY" "esc" \
     --keys "SHOW-SWITCH" "meta_l-pgdn" --wait "SHOW-SWITCH" 5 \
     --keys "SHOW-SWITCH" "meta_l-pgup" \
     --keys "SHOW-QS-window125" "meta_l-s" --wait "SHOW-QS-window125" 8 \
@@ -870,6 +919,7 @@ TIMEOUT=3000 tools/boot-test.sh \
     --expect "TRASH-sidebar-none" \
     --expect "TRASH-glass-closing" \
     --expect "TRASH-shell-alive" \
+    --expect "CALNOTIFY-shell-alive" \
     --expect "TRASH-no-abort" \
     --expect "FILES-TERMINAL-loaded" \
     --expect "TERMINAL-default-org.gnome.Ptyxis.desktop" \
